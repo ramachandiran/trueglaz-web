@@ -9,6 +9,7 @@ import { Muted } from '../components/ui'
 import { Button, Field } from '../components/form'
 import { BottomSheet } from '../components/BottomSheet'
 import { API_ORIGIN } from '../config'
+import * as WebBrowser from 'expo-web-browser'
 import { disablePush, enablePush, pushIsOn, pushSupported } from '../push'
 import { Chip, lift, PageTitle } from '../components/kit'
 
@@ -156,6 +157,10 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
               <Button label={`Call ${meta.data.support.phone}`} variant="ghost" onPress={() => Linking.openURL(`tel:${meta.data!.support!.phone!.replace(/\s/g, '')}`)} />
             )}
             {!meta.data?.support?.email && !meta.data?.support?.phone && <Muted>Contact details will appear here once they are set in the company profile.</Muted>}
+            {/* TG-222: the website's pages, in an in-app browser sheet. */}
+            <Button label="Contact us" variant="ghost" onPress={() => openSitePage('/contact')} />
+            <Button label="Terms and conditions" variant="ghost" onPress={() => openSitePage('/terms')} />
+            <Button label="Returns and refund policy" variant="ghost" onPress={() => openSitePage('/refund-policy')} />
             <Muted size={t.size.xs}>
               {meta.data?.support?.legalName ? `${meta.data.support.legalName}. ` : ''}Every unit graded, every defect disclosed.
             </Muted>
@@ -165,6 +170,12 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
       )}
     </View>
   )
+}
+
+/** One of the website's public pages (Contact us, Terms), in the in-app browser. */
+function openSitePage(path: string) {
+  WebBrowser.openBrowserAsync(`${API_ORIGIN.replace(/\/$/, '')}${path}`, { dismissButtonStyle: 'done', showTitle: true })
+    .catch(() => Linking.openURL(`${API_ORIGIN.replace(/\/$/, '')}${path}`))
 }
 
 function Tile({ t, icon, title, sub, onPress, full }: { t: Theme; icon: IconName; title: string; sub: string; onPress: () => void; full?: boolean }) {
