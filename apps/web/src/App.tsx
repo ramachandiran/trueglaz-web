@@ -9,6 +9,7 @@ import { TeamPage } from './pages/TeamPage'
 import { DigilockerReturnPage } from './pages/DigilockerReturnPage'
 import { ContactPage } from './pages/ContactPage'
 import { TermsPage } from './pages/TermsPage'
+import { RefundPolicyPage } from './pages/RefundPolicyPage'
 import { BalanceSheetPage } from './pages/BalanceSheetPage'
 import { AuditPage } from './pages/AuditPage'
 import { Loading } from './components/ui'
@@ -92,6 +93,7 @@ export function App() {
           {/* Public (TG-222): linked from the footer and the app's Profile tab. */}
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/terms" element={<TermsPage />} />
+          <Route path="/refund-policy" element={<RefundPolicyPage />} />
           {/* DigiLocker's return address; not guarded, see the page. */}
           <Route path="/kyc/digilocker/return" element={<DigilockerReturnPage />} />
 

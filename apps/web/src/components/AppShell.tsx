@@ -22,6 +22,7 @@ export function AppShell() {
         <nav className="shell__footer-links" aria-label="About TrueGlaz">
           <NavLink to="/contact">Contact us</NavLink>
           <NavLink to="/terms">Terms and conditions</NavLink>
+          <NavLink to="/refund-policy">Returns and refunds</NavLink>
         </nav>
       </footer>
     </div>

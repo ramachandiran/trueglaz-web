@@ -160,6 +160,7 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
             {/* TG-222: the website's pages, in an in-app browser sheet. */}
             <Button label="Contact us" variant="ghost" onPress={() => openSitePage('/contact')} />
             <Button label="Terms and conditions" variant="ghost" onPress={() => openSitePage('/terms')} />
+            <Button label="Returns and refund policy" variant="ghost" onPress={() => openSitePage('/refund-policy')} />
             <Muted size={t.size.xs}>
               {meta.data?.support?.legalName ? `${meta.data.support.legalName}. ` : ''}Every unit graded, every defect disclosed.
             </Muted>

@@ -49,6 +49,7 @@ export function TermsPage() {
           <li><a href="#selling">Part B: Consignment Terms (selling)</a></li>
           <li><a href="#general">Part C: General terms</a></li>
           <li><a href="#grievances">Grievances</a></li>
+          <li><Link to="/refund-policy">Returns and refund policy</Link> (separate page)</li>
         </ol>
       </nav>
 
@@ -102,6 +103,7 @@ export function TermsPage() {
         </p>
 
         <h3>A6. Returns</h3>
+        <p>The steps, reasons and refund timings are set out in full in our <Link to="/refund-policy">Returns and refund policy</Link>.</p>
         <ul>
           <li>
             You may ask to return an item within <strong>{returnHours} hours of delivery</strong>, from your orders. Please record a

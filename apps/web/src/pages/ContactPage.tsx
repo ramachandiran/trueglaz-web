@@ -64,7 +64,8 @@ export function ContactPage() {
           </dl>
           <p className="contact__note">
             Have an order number? Include it and we can find your order straight away.
-            For returns and cancellations, the quickest way is from <Link to="/orders">your orders</Link>.
+            For returns and cancellations, the quickest way is from <Link to="/orders">your orders</Link>; see
+            our <Link to="/refund-policy">returns and refund policy</Link>.
           </p>
           <p className="contact__note">
             Complaints are handled as described under <Link to="/terms#grievances">Grievances</Link> in our terms.

@@ -32,3 +32,13 @@
 .contact__privacy { font-size: 0.85rem; }
 .contact__sent { display: grid; gap: var(--tg-space-2); justify-items: start; background: var(--tg-good-soft); color: var(--tg-good); border-radius: var(--tg-radius-md); padding: var(--tg-space-4); }
 .contact__sent p { margin: 0; color: var(--tg-text); }
+
+/* Returns and refund policy: the three answers people come for, first. */
+.legal__glance { padding: var(--tg-space-4) var(--tg-space-5); }
+.legal__glance h2 { margin: 0 0 var(--tg-space-3); font-size: 1.1rem; }
+.legal__glance dl { margin: 0; display: grid; gap: var(--tg-space-3); }
+.legal__glance dl > div { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: var(--tg-space-3); }
+.legal__glance dt { font-weight: 700; }
+.legal__glance dd { margin: 0; }
+.legal__section ol { margin: 0 0 var(--tg-space-3); padding-left: 1.3em; display: grid; gap: var(--tg-space-2); max-width: 70ch; }
+@media (max-width: 520px) { .legal__glance dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
