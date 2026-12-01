@@ -200,8 +200,8 @@ export function TermsPage() {
         <h2>Grievances</h2>
         <p>
           If something has gone wrong, write to {mail}
-          {s?.phone ? <> or call <a href={`tel:${s.phone.replace(/\s/g, '')}`}>{s.phone}</a></> : null}, or use
-          our <Link to="/contact">contact form</Link>. We acknowledge every complaint within 48 hours and aim to resolve it
+          {s?.phone ? <> or call <a href={`tel:${s.phone.replace(/\s/g, '')}`}>{s.phone}</a></> : null}. Every way to
+          reach us is on our <Link to="/contact">Contact us</Link> page. We acknowledge every complaint within 48 hours and aim to resolve it
           within one month of receiving it.
         </p>
       </section>
