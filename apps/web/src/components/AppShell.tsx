@@ -19,6 +19,10 @@ export function AppShell() {
       <footer className="shell__footer">
         <LogoMark className="shell__footer-mark" />
         <span className="tg-muted">TrueGlaz — every unit graded, every defect disclosed.</span>
+        <nav className="shell__footer-links" aria-label="About TrueGlaz">
+          <NavLink to="/contact">Contact us</NavLink>
+          <NavLink to="/terms">Terms and conditions</NavLink>
+        </nav>
       </footer>
     </div>
   )

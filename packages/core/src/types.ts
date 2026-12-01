@@ -1436,7 +1436,21 @@ export interface Meta {
   /** The platform's return window after delivery, in hours. */
   returnWindowHours: number
   /** How to reach us, from the company profile; for Help screens. */
-  support?: { name: string | null; legalName: string | null; email: string | null; phone: string | null; website: string | null } | null
+  support?: {
+    name: string | null; legalName: string | null; email: string | null; phone: string | null; website: string | null
+    /** Registered address and GSTIN, as printed on invoices (TG-222). */
+    address?: string | null; gstin?: string | null
+  } | null
+}
+
+/** A message from the Contact us form (TG-222). `website` is the hidden field only bots fill in. */
+export interface ContactMessage {
+  name: string
+  email: string
+  topic: 'order' | 'return' | 'selling' | 'account' | 'other'
+  orderNumber?: string
+  message: string
+  website?: string
 }
 
 /** One option on the signup form's genre box. */

@@ -7,6 +7,8 @@ import { storedMarketView } from './state/useMarketView'
 import { Guard } from './components/Guard'
 import { TeamPage } from './pages/TeamPage'
 import { DigilockerReturnPage } from './pages/DigilockerReturnPage'
+import { ContactPage } from './pages/ContactPage'
+import { TermsPage } from './pages/TermsPage'
 import { BalanceSheetPage } from './pages/BalanceSheetPage'
 import { AuditPage } from './pages/AuditPage'
 import { Loading } from './components/ui'
@@ -87,6 +89,9 @@ export function App() {
           <Route path="/sign-in" element={<SignInPage />} />
           {/* Public on purpose: Google Play links here for people without the app. */}
           <Route path="/delete-account" element={<DeleteAccountPage />} />
+          {/* Public (TG-222): linked from the footer and the app's Profile tab. */}
+          <Route path="/contact" element={<ContactPage />} />
+          <Route path="/terms" element={<TermsPage />} />
           {/* DigiLocker's return address; not guarded, see the page. */}
           <Route path="/kyc/digilocker/return" element={<DigilockerReturnPage />} />
 
