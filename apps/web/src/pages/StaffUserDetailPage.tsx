@@ -6,6 +6,7 @@ import { ErrorNote, GradeBadge, Loading } from '../components/ui'
 import { PayoutCheckPanel } from '../components/PayoutCheckPanel'
 import { KycBadge, SellingBadge } from './StaffUsersPage'
 import './StaffUsersPage.css'
+import { StaffPanPanel } from '../components/StaffPanPanel'
 import './StaffUserDetailPage.css'
 
 type Tab = 'selling' | 'buying'
@@ -82,6 +83,11 @@ export function StaffUserDetailPage() {
             We keep the last four digits and nothing more — the number itself is sent to the
             provider and discarded, so there is no fuller version of this to show.
           </p>
+        </section>
+
+        <section className="tg-card person__panel">
+          <h2 className="person__panel-title">PAN</h2>
+          <StaffPanPanel userId={id} />
         </section>
 
         <section className="tg-card person__panel">

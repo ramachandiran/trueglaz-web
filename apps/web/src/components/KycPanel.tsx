@@ -156,6 +156,7 @@ export function KycPanel({ kyc, onChanged }: {
         We take physical custody of your gear and later send you money, so we have
         to know who you are first. We keep only the <strong>last four digits</strong> of
         your document — the rest has no use to us after the check.
+        {form.idType === 'pan' && <> If you use your PAN, we also keep it, encrypted, to report tax on your sales, so you will not be asked for it again.</>}
       </p>
 
       <div className="kyc__grid">

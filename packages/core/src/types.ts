@@ -2213,3 +2213,39 @@ export interface NotificationSettings {
   /** category → channel → on */
   enabled: Record<string, Record<string, boolean>>
 }
+
+/** TG-225: a photo or PDF of the PAN card. */
+export interface PanPhoto { id: string; fileName: string | null; contentType: string; bytes: number }
+
+/** The seller's PAN as they see it: masked, never the full number. */
+export interface PanView {
+  status: 'none' | 'submitted' | 'verified' | 'rejected'
+  masked: string | null
+  nameOnPan: string | null
+  photo: PanPhoto | null
+  /** The PAN they sent as their identity document counts here too. */
+  fromIdentityCheck: boolean
+  submittedAt: string | null
+  rejectedReason: string | null
+}
+
+export interface StaffPanView {
+  status: 'submitted' | 'verified' | 'rejected'
+  masked: string | null
+  nameOnPan: string | null
+  photoUrl: string | null
+  /** A MIME type, or "identity_document" when the photo is the identity check's own. */
+  photoContentType: string | null
+  submittedAt: string | null
+  reviewedBy: string | null
+  reviewedAt: string | null
+  rejectedReason: string | null
+}
+
+/** "ABCDE1234F" from whatever was typed: letters and digits only, upper case. */
+export function normalisePan(raw: string): string {
+  return raw.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 10)
+}
+export function isValidPan(pan: string): boolean {
+  return /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)
+}

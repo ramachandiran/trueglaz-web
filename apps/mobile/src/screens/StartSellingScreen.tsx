@@ -13,12 +13,15 @@ import { ProgressSection, StatusHero } from '../components/StatusViews'
 import { demoAadhaar } from '../aadhaar'
 import { DigilockerCard } from '../components/DigilockerCard'
 import { OtpBoxes } from '../components/OtpBoxes'
+import { PanCard } from '../components/PanCard'
 
 type Step = 'aadhaar' | 'otp'
 
 export function StartSellingScreen({ navigation }: { navigation: any }) {
   const t = useTheme()
   const kyc = useApi(() => api.myKyc(), [])
+  // TG-225: the PAN comes after identity and before our review.
+  const pan = useApi(() => api.pan(), [])
   const { session } = useSession()
 
   const [step, setStep] = useState<Step>('aadhaar')
@@ -39,7 +42,9 @@ export function StartSellingScreen({ navigation }: { navigation: any }) {
   const otpOffered = methods.includes('aadhaar_otp')
   const [useOtp, setUseOtp] = useState(false)
   const showOtp = !verified && otpOffered && (!digilocker || useOtp)
-  const showForm = !verified
+  const showForm = !verified && kyc.data?.status !== 'in_review'
+  const panMissing = pan.data ? pan.data.status === 'none' || pan.data.status === 'rejected' : false
+  const panStep = !canSell && panMissing && (verified || kyc.data?.status === 'in_review')
 
   const start = async () => {
     const digits = aadhaar.replace(/\D/g, '')
@@ -82,10 +87,16 @@ export function StartSellingScreen({ navigation }: { navigation: any }) {
       meta: verified ? 'Verified' : 'In progress', tone: verified ? 'ok' : 'now',
     },
     {
+      title: 'PAN card',
+      desc: 'Needed to report tax on your sales.',
+      state: !panMissing ? 'done' : panStep ? 'current' : 'upcoming',
+      meta: !panMissing ? 'Added' : panStep ? 'Your turn' : 'Next', tone: !panMissing ? 'ok' : panStep ? 'now' : 'next',
+    },
+    {
       title: 'Under review by TrueGlaz',
       desc: 'Our team checks your account to switch on selling.',
-      state: canSell ? 'done' : verified ? 'current' : 'upcoming',
-      meta: canSell ? 'Done' : verified ? 'In progress · usually < 1 day' : 'Next', tone: canSell ? 'ok' : verified ? 'now' : 'next',
+      state: canSell ? 'done' : verified && !panMissing ? 'current' : 'upcoming',
+      meta: canSell ? 'Done' : verified && !panMissing ? 'In progress · usually < 1 day' : 'Next', tone: canSell ? 'ok' : verified && !panMissing ? 'now' : 'next',
     },
     {
       title: 'Selling enabled',
@@ -98,7 +109,7 @@ export function StartSellingScreen({ navigation }: { navigation: any }) {
   return (
     <FormScroll style={{ flex: 1, backgroundColor: t.colors.bg }} contentContainerStyle={{ padding: t.space.x4, gap: t.space.x4, paddingBottom: t.space.x7 }}>
       {/* status hero */}
-      {verified && !canSell && (
+      {verified && !canSell && !panMissing && (
         <StatusHero
           tone="warn"
           badge="Awaiting approval"
@@ -117,6 +128,10 @@ export function StartSellingScreen({ navigation }: { navigation: any }) {
 
       {/* the status tracker */}
       <ProgressSection steps={steps} />
+
+      {panStep && pan.data && (
+        <PanCard current={pan.data} defaultName={kyc.data?.legalName ?? null} onSaved={() => { pan.reload(); kyc.reload() }} />
+      )}
 
       {/* contextual action: DigiLocker first, the OTP route only where offered */}
       {showForm && digilocker && !useOtp && kyc.data && (

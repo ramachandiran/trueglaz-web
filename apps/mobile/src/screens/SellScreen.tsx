@@ -29,6 +29,9 @@ function SellerGate({ navigation, insets }: { navigation: any; insets: { top: nu
 
   const verified = kyc.data?.status === 'verified'
   const rejected = kyc.data?.status === 'rejected'
+  const pan = useApi(() => api.pan(), [])
+  const panMissing = pan.data ? pan.data.status === 'none' || pan.data.status === 'rejected' : false
+  useEffect(() => navigation.addListener('focus', () => pan.reload()), [navigation, pan.reload])
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.bg, paddingTop: insets.top }}>
@@ -36,7 +39,16 @@ function SellerGate({ navigation, insets }: { navigation: any; insets: { top: nu
     <ScrollView style={{ flex: 1 }} onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 4)} scrollEventThrottle={32}
       contentContainerStyle={{ padding: t.space.x4, paddingTop: t.space.x2, gap: t.space.x4 }}>
 
-      {verified ? (
+      {(verified || kyc.data?.status === 'in_review') && panMissing ? (
+        <StatusHero
+          tone="warn"
+          badge="Step 2 of 3"
+          title="Add your PAN card"
+          body="We need your PAN to report tax on what you earn from sales, as the law requires. You do this once."
+        >
+          <Button label="Add PAN card" variant="cta" onPress={() => navigation.navigate('StartSelling')} />
+        </StatusHero>
+      ) : verified ? (
         <StatusHero
           tone="warn"
           badge="Awaiting approval"
@@ -86,6 +98,9 @@ function SellerDashboard({ navigation, insets }: { navigation: any; insets: { to
   const [scrolled, setScrolled] = useState(false)
   const large = useLargeText()
   const home = useApi(() => api.sellerHome(), [])
+  // TG-225: a seller with no PAN on file keeps selling; payouts wait for it.
+  const pan = useApi(() => api.pan(), [])
+  const panMissing = pan.data ? pan.data.status === 'none' || pan.data.status === 'rejected' : false
   const items = useApi(() => api.myItems(), [])
   const approvals = useApi(() => api.myApprovals(), [])
   const models = useApi(() => api.models(), [])
@@ -94,7 +109,7 @@ function SellerDashboard({ navigation, insets }: { navigation: any; insets: { to
   const [createError, setCreateError] = useState<string | null>(null)
 
   useEffect(() => {
-    const unsub = navigation.addListener('focus', () => { items.reload(); approvals.reload(); home.reload() })
+    const unsub = navigation.addListener('focus', () => { items.reload(); approvals.reload(); home.reload(); pan.reload() })
     return unsub
   }, [navigation]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -172,6 +187,19 @@ function SellerDashboard({ navigation, insets }: { navigation: any; insets: { to
       contentContainerStyle={{ padding: t.space.x4, paddingTop: t.space.x2, gap: t.space.x5, paddingBottom: t.space.x7 }}>
 
       {home.error && <ErrorNote error={home.error} onRetry={home.reload} />}
+
+      {panMissing && (
+        <Pressable accessibilityRole="button" onPress={() => navigation.navigate('AddPan')}
+          accessibilityLabel={`${pan.data?.status === 'rejected' ? 'Please add your PAN card again' : 'Add your PAN card'}. Payouts wait until you add it.`}
+          style={{ backgroundColor: t.colors.warnSoft, borderWidth: 1, borderColor: t.colors.warn, borderRadius: 16, padding: 14, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+          <Ionicons name="card-outline" size={24} color={t.colors.warn} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Txt style={{ color: t.colors.text, fontWeight: t.weight.bold as never }}>{pan.data?.status === 'rejected' ? 'Please add your PAN card again' : 'Add your PAN card'}</Txt>
+            <Muted size={t.size.xs}>We report tax on what you earn against your PAN. Payouts wait until you add it.</Muted>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={t.colors.textMuted} />
+        </Pressable>
+      )}
 
       {home.data && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.x3 }}>
