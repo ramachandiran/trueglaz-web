@@ -20,6 +20,7 @@ export function AppShell() {
         <LogoMark className="shell__footer-mark" />
         <span className="tg-muted">TrueGlaz — every unit graded, every defect disclosed.</span>
         <nav className="shell__footer-links" aria-label="About TrueGlaz">
+          <NavLink to="/how-it-works">How it works</NavLink>
           <NavLink to="/contact">Contact us</NavLink>
           <NavLink to="/terms">Terms and conditions</NavLink>
           <NavLink to="/refund-policy">Returns and refunds</NavLink>
@@ -116,6 +117,13 @@ function Header() {
             </NavLink>
           )}
 
+          {/* TG-224: new visitors need the explanation most; signed-in people
+              have it in the footer and their account menu. */}
+          {!isAuthPage && ready && !session && (
+            <NavLink to="/how-it-works" className="shell__how">
+              How it works
+            </NavLink>
+          )}
           {!isAuthPage && ready && (session ? (
             <AccountMenu />
           ) : (

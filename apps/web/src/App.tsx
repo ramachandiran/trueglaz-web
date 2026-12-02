@@ -8,6 +8,7 @@ import { Guard } from './components/Guard'
 import { TeamPage } from './pages/TeamPage'
 import { DigilockerReturnPage } from './pages/DigilockerReturnPage'
 import { ContactPage } from './pages/ContactPage'
+import { HowItWorksPage } from './pages/HowItWorksPage'
 import { TermsPage } from './pages/TermsPage'
 import { RefundPolicyPage } from './pages/RefundPolicyPage'
 import { BalanceSheetPage } from './pages/BalanceSheetPage'
@@ -91,6 +92,7 @@ export function App() {
           {/* Public on purpose: Google Play links here for people without the app. */}
           <Route path="/delete-account" element={<DeleteAccountPage />} />
           {/* Public (TG-222): linked from the footer and the app's Profile tab. */}
+          <Route path="/how-it-works" element={<HowItWorksPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/refund-policy" element={<RefundPolicyPage />} />

@@ -1,0 +1,64 @@
+/* How it works (TG-224). */
+.how { max-width: 1120px; margin: 0 auto; padding: var(--tg-space-8, 40px) var(--tg-space-4) 64px; }
+.how h1, .how h2, .how h3 { font-family: var(--tg-font-heading); margin: 0; line-height: 1.15; }
+.how__kick { margin: 0; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; color: var(--tg-accent-text); }
+.how__hero h1 { font-size: clamp(28px, 4.5vw, 40px); margin: 8px 0 10px; }
+.how__lede { margin: 0; max-width: 720px; font-size: 17px; color: var(--tg-text-muted); }
+.how__muted { color: var(--tg-text-muted); margin: 0 0 var(--tg-space-4); max-width: 760px; }
+.how__jump { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.how__jump a { border: 1px solid var(--tg-border); border-radius: var(--tg-radius-pill); padding: 7px 14px; color: var(--tg-text);
+  text-decoration: none; font-weight: 600; font-size: 14px; background: var(--tg-bg-raised); }
+.how__jump a:hover { border-color: var(--tg-border-strong); }
+
+/* Seller → workshop → buyer */
+.how__flow { display: grid; grid-template-columns: 1fr 1.15fr 1fr; margin: 36px 0 12px; border-radius: 16px; overflow: hidden;
+  border: 1px solid var(--tg-border); }
+.how__col { padding: 22px; background: var(--tg-bg-sunken); }
+.how__col h2 { font-size: 18px; margin-bottom: 8px; }
+.how__col ul { margin: 0; padding-left: 18px; color: var(--tg-text-muted); }
+.how__col li { margin: 3px 0; }
+.how__col--hub { background: var(--tg-brand); color: var(--tg-on-brand); }
+.how__col--hub h2 { color: var(--tg-on-brand); }
+.how__col--hub ul { color: color-mix(in srgb, var(--tg-on-brand) 82%, transparent); }
+.how__arrow { margin: 0 0 6px; font-weight: 700; color: var(--tg-accent-text); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+.how__col--hub .how__arrow { color: var(--tg-brand-accent); }
+.how__badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+
+/* Two lanes of steps */
+.how__lanes { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 44px; }
+.how__lane h2 { font-size: 26px; margin: 6px 0 16px; }
+.how__steps { list-style: none; margin: 0 0 var(--tg-space-2); padding: 0; counter-reset: step; }
+.how__steps li { position: relative; padding: 0 0 18px 48px; counter-increment: step; display: grid; gap: 2px; justify-items: start; }
+.how__steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 50%;
+  display: grid; place-items: center; font-weight: 700; background: var(--tg-bg-sunken); border: 1px solid var(--tg-border); }
+.how__steps li:not(:last-child)::after { content: ""; position: absolute; left: 15.5px; top: 34px; bottom: 2px; width: 1px; background: var(--tg-border); }
+.how__steps li.is-grade::before { background: var(--tg-brand); color: var(--tg-on-brand); border-color: var(--tg-brand); }
+.how__steps strong { font-size: 16px; }
+.how__steps span { color: var(--tg-text-muted); }
+.how__tag { margin-top: 6px; font-style: normal; font-size: 12px; font-weight: 600; color: var(--tg-text);
+  background: color-mix(in srgb, var(--tg-text) 9%, var(--tg-bg-raised)); border-radius: 6px; padding: 2px 8px; }
+.how__cta { margin-top: 6px; }
+
+/* The grades */
+.how__grades { margin-top: 48px; border: 1px solid var(--tg-border); border-radius: 16px; padding: 26px; background: var(--tg-bg-raised); }
+.how__grades h2 { font-size: 26px; margin: 6px 0; }
+.how__grade-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 28px; }
+.how__scale { border-collapse: collapse; width: 100%; }
+.how__scale th, .how__scale td { padding: 10px 6px; border-bottom: 1px solid var(--tg-border); text-align: left; vertical-align: middle; font-weight: 400; }
+.how__scale tr:last-child th, .how__scale tr:last-child td { border-bottom: 0; }
+.how__scale th { white-space: nowrap; width: 1%; padding-right: 16px; }
+.how__checks { background: var(--tg-bg-sunken); border-radius: 12px; padding: 16px 18px; }
+.how__checks h3 { font-size: 16px; margin-bottom: 8px; }
+.how__checks ul { margin: 0; padding-left: 18px; color: var(--tg-text-muted); }
+.how__checks li { margin: 3px 0; }
+.how__checks p { margin: 12px 0 0; font-size: 14px; }
+
+/* Questions */
+.how__faq { margin-top: 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.how__faq > div { border: 1px solid var(--tg-border); border-radius: 12px; padding: 14px 16px; background: var(--tg-bg-raised); }
+.how__faq h3 { font-family: var(--tg-font); font-size: 15px; margin-bottom: 4px; }
+.how__faq p { margin: 0; color: var(--tg-text-muted); font-size: 14px; }
+
+@media (max-width: 860px) {
+  .how__flow, .how__lanes, .how__grade-grid, .how__faq { grid-template-columns: 1fr; }
+}
