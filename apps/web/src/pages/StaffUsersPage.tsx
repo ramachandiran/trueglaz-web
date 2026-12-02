@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, ApiError, dateOnly, dateTime, isAdmin, useApi, useSession, type StaffUserRow } from '@trueglaz/core'
 import { PayoutReviewStrip } from '../components/PayoutCheckPanel'
+import { StaffPanPanel } from '../components/StaffPanPanel'
 import { QueueScreen } from '../components/QueueScreen'
 import { PeopleTabs } from '../components/PeopleTabs'
 import { KpiCard, KpiRow } from '../components/KpiCard'
@@ -208,6 +209,9 @@ function PersonPeek({ id, onClose, onChanged }: { id: string; onClose: () => voi
             { label: 'Verified', value: k.verifiedAt ? dateTime(k.verifiedAt) : '—' },
             { label: 'Checked by', value: k.provider ?? '—' },
           ]} /> : <p className="tg-muted">Not started.</p>}
+        </PanelSection>
+        <PanelSection title="PAN" tone="card">
+          <StaffPanPanel userId={id} buttonClass="c-btn c-btn--sm" primaryClass="c-btn c-btn--cta c-btn--sm" />
         </PanelSection>
         <PanelSection title="Selling access" tone="card">
           {d.data!.sellingDecidedAt && (

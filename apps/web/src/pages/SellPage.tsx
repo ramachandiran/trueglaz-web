@@ -3,11 +3,12 @@ import { useEscape } from '../components/useEscape'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   api, ApiError, dateOnly, money, useApi, HAPPY_PATH, STATE_LABELS,
-  type SellerApprovalView, type KycStatus,
+  type SellerApprovalView, type KycStatus, type PanView,
 } from '@trueglaz/core'
 import { photoKindFor } from '../components/GearPhoto'
 import { Empty, ErrorNote, GradeBadge, GradeText, Loading, StateBadge } from '../components/ui'
 import { KycPanel } from '../components/KycPanel'
+import { PanStep } from '../components/PanStep'
 import { SellerPriceDecision } from '../components/SellerPriceDecision'
 import './SellPage.css'
 import { ModelPhoto } from '../components/ModelPhoto'
@@ -19,7 +20,7 @@ type Tab = 'items' | 'approvals' | 'payouts'
  * you've been paid. Approvals lead because they are the only thing here that
  * blocks money moving — an item sits unlisted until the seller answers.
  */
-type Phase = 'loading' | 'open' | 'identity' | 'awaiting' | 'declined'
+type Phase = 'loading' | 'open' | 'identity' | 'pan' | 'awaiting' | 'declined'
 
 export function SellPage() {
   const [searchParams] = useSearchParams()
@@ -31,6 +32,10 @@ export function SellPage() {
   // not_requested) lives here, not on the KYC record — it is what separates
   // "verified, waiting on us" from "not verified yet".
   const home = useApi(() => api.sellerHome(), [])
+  // TG-225: the PAN, needed before selling is approved and before any payout.
+  const pan = useApi(() => api.pan(), [])
+  const panMissing = pan.data ? pan.data.status === 'none' || pan.data.status === 'rejected' : false
+  const [panOpen, setPanOpen] = useState(false)
   const pending = (approvals.data ?? []).filter((a) => a.approval.decision === 'pending')
   const submitted = searchParams.get('submitted') === 'true'
 
@@ -46,11 +51,15 @@ export function SellPage() {
   // Three gated states, not one. A verified seller waiting on our approval must
   // not be told to "complete the identity check" — they already did; the hold
   // is on us. Only an unverified seller sees the document form.
+  const kycStatus = kyc.data?.status
   const phase: Phase =
-    !kycLoaded ? 'loading'
+    !kycLoaded || (pan.loading && !pan.data) ? 'loading'
       : canSell ? 'open'
-        : verified ? (sellingState === 'rejected' ? 'declined' : 'awaiting')
-          : 'identity'
+        : sellingState === 'rejected' && verified ? 'declined'
+          // Identity passed or being reviewed: the PAN is the next thing they can do.
+          : (verified || kycStatus === 'in_review') && panMissing ? 'pan'
+            : verified ? 'awaiting'
+              : 'identity'
 
   if (phase === 'open') {
     return (
@@ -79,6 +88,22 @@ export function SellPage() {
               <h2 className="sell__main-title">Manage inventory, approvals, and payouts</h2>
             </div>
           </div>
+
+          {panMissing && (
+            <div className="panbanner" role="region" aria-label="Add your PAN">
+              <div className="panbanner__head">
+                <div>
+                  <strong>{pan.data?.status === 'rejected' ? 'Please add your PAN card again' : 'Add your PAN card'}</strong>
+                  <p>We report tax on what you earn against your PAN. Payouts wait until you add it.</p>
+                </div>
+                {!panOpen && <button className="tg-button tg-button--primary" onClick={() => setPanOpen(true)}>Add PAN</button>}
+              </div>
+              {panOpen && (
+                <PanStep current={pan.data} defaultName={kyc.data?.legalName ?? null}
+                  onSaved={() => { setPanOpen(false); pan.reload() }} />
+              )}
+            </div>
+          )}
 
           {submitted && (
             <div className="tg-card sell__success">
@@ -110,7 +135,8 @@ export function SellPage() {
     )
   }
 
-  return <SellGate phase={phase} kyc={kyc} legalName={kyc.data?.legalName ?? null} rejectedReason={kyc.data?.rejectedReasonCode ?? null} onChanged={() => { approvals.reload(); home.reload() }} />
+  return <SellGate phase={phase} kyc={kyc} pan={pan.data} legalName={kyc.data?.legalName ?? null} rejectedReason={kyc.data?.rejectedReasonCode ?? null}
+    onChanged={() => { approvals.reload(); home.reload(); pan.reload() }} />
 }
 
 /**
@@ -119,10 +145,11 @@ export function SellPage() {
  * decline — with a four-step tracker so the hold never feels like a dead end.
  */
 function SellGate({
-  phase, kyc, legalName, rejectedReason, onChanged,
+  phase, kyc, pan, legalName, rejectedReason, onChanged,
 }: {
   phase: Phase
   kyc: ReturnType<typeof useApi<KycStatus>>
+  pan: PanView | null
   legalName: string | null
   rejectedReason: string | null
   onChanged: () => void
@@ -133,11 +160,11 @@ function SellGate({
 
   const steps = [
     { key: 'verify', label: 'Verify identity' },
+    { key: 'pan', label: 'Add PAN' },
     { key: 'review', label: 'TrueGlaz reviews' },
     { key: 'consign', label: 'Consign your gear' },
-    { key: 'paid', label: 'Get paid when it sells' },
   ]
-  const activeIndex = phase === 'identity' ? 0 : 1 // declined also sits at step 2
+  const activeIndex = phase === 'identity' ? 0 : phase === 'pan' ? 1 : 2 // declined also sits at review
 
   return (
     <div className="sell sell--gate">
@@ -145,7 +172,7 @@ function SellGate({
         <div className="tg-card sellgate__hero">
           {phase === 'identity' && (
             <>
-              <span className="tg-badge tg-badge--accent sellgate__badge">Step 1 of 2 to start selling</span>
+              <span className="tg-badge tg-badge--accent sellgate__badge">Step 1 of 3 to start selling</span>
               <h1 className="sellgate__title">Verify your identity to start selling</h1>
               <p className="tg-muted sellgate__lede">
                 We take custody of your gear and send you the money when it sells, so we confirm who we’re dealing with first.
@@ -153,6 +180,24 @@ function SellGate({
               </p>
               <div className="sellgate__panel">
                 <KycPanel kyc={kyc} onChanged={onChanged} />
+              </div>
+            </>
+          )}
+
+          {phase === 'pan' && (
+            <>
+              <span className="tg-badge tg-badge--accent sellgate__badge">Step 2 of 3 to start selling</span>
+              <h1 className="sellgate__title">Add your PAN card</h1>
+              <p className="tg-muted sellgate__lede">
+                We need your PAN to report tax on what you earn from sales, as the law requires. You do this once.
+              </p>
+              <div className="sellgate__reassure">
+                {kyc.data?.status === 'verified'
+                  ? <span>✓ Identity verified{legalName ? <> as <strong>{legalName}</strong></> : null}</span>
+                  : <span>⏳ Identity check with our team</span>}
+              </div>
+              <div className="sellgate__panel">
+                <PanStep current={pan} defaultName={legalName} onSaved={onChanged} />
               </div>
             </>
           )}
@@ -190,7 +235,7 @@ function SellGate({
 
         <ol className="sellgate__steps" aria-label="How selling works">
           {steps.map((s, i) => {
-            const state = phase === 'declined' && i === 1 ? 'error'
+            const state = phase === 'declined' && i === 2 ? 'error'
               : i < activeIndex ? 'done'
                 : i === activeIndex ? 'current'
                   : 'upcoming'

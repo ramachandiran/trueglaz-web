@@ -43,6 +43,13 @@
           "cameraPermission": "TrueGlaz uses the camera for your identity check and to photograph gear you are selling.",
           "microphonePermission": "TrueGlaz uses the microphone for the sound on your unboxing video, if you record one for a return."
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "TrueGlaz uses the camera for your identity check, your PAN card and to photograph gear you are selling.",
+          "recordAudioAndroid": false
+        }
       ]
     ]
   }

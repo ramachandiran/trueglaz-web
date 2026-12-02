@@ -11,7 +11,7 @@ import type {
   EkycStarted, HomeView, KycDocumentView, MediaView, Mount, SellerApprovalView, UploadIntent, ReceiveInput, IntakeEvidence, Session, ShipmentLeg, SoldListing, StorageBin, Submission, SubmissionView, TransitionRule,
   StaffBuyingRow, StaffSellingRow, StaffUserDetail, StaffUserRow, Technician,
   CourierCharge, MonthCount, NewCourierCharge, Statement,
-  VaultItem, AddGearInput, InsuranceRequest, InsuranceQueueRow, ListingSearchResult, InsuranceStart, InsuranceTerms, InsuranceDocument, QuoteRequestInput, AddPolicyInput, InsuranceDeskDetail, NotificationSettings, DigilockerResult, StaffPayoutAccount,
+  VaultItem, AddGearInput, InsuranceRequest, InsuranceQueueRow, ListingSearchResult, InsuranceStart, InsuranceTerms, InsuranceDocument, PanView, PanPhoto, StaffPanView, QuoteRequestInput, AddPolicyInput, InsuranceDeskDetail, NotificationSettings, DigilockerResult, StaffPayoutAccount,
   OrderLineEvent, ReturnEvidence, StaffOrderLine, DispatchInput, TeamView, TeamGrantResult, CancelRequest, StaffCancelRow, CancelDecision,
 } from './types'
 
@@ -971,6 +971,28 @@ export const api = {
     if (!put.ok) throw new ApiError(put.status, 'The upload did not go through — please try again')
     return post<InsuranceDocument>('/vault/insurance/documents/seal', { ticket: intent.ticket, fileName })
   },
+  /** TG-225: my PAN, masked. */
+  pan: () => get<PanView>('/profile/pan'),
+  /** Upload a photo or PDF of the PAN card (up to 10 MB), the same three steps as a document. */
+  uploadPanPhoto: async (body: Blob, contentType: string, fileName?: string): Promise<PanPhoto> => {
+    const intent = await post<UploadIntent>('/profile/pan/photo/intent', { contentType, bytes: body.size })
+    const put = await fetch(apiAbsolute(intent.url), { method: intent.method, headers: intent.headers, body })
+    if (!put.ok) throw new ApiError(put.status, 'The upload did not go through — please try again')
+    return post<PanPhoto>('/profile/pan/photo/seal', { ticket: intent.ticket, fileName })
+  },
+  panPhotoLink: async (photoId: string) => {
+    const l = await get<{ url: string; contentType: string; fileName: string | null }>(`/profile/pan/photo/${photoId}/link`)
+    return { ...l, url: apiAbsolute(l.url) }
+  },
+  savePan: (body: { pan: string; nameOnPan: string; photoId: string | null; consent: boolean }) => put<PanView>('/profile/pan', body),
+  staffPan: async (userId: string) => {
+    const v = await get<StaffPanView | null>(`/staff/users/${userId}/pan`)
+    return v && v.photoUrl ? { ...v, photoUrl: apiAbsolute(v.photoUrl) } : v
+  },
+  staffPanReveal: (userId: string) => post<{ pan: string }>(`/staff/users/${userId}/pan/reveal`, {}),
+  staffPanVerify: (userId: string) => post<StaffPanView | null>(`/staff/users/${userId}/pan/verify`, {}),
+  staffPanReject: (userId: string, reason: string) => post<StaffPanView | null>(`/staff/users/${userId}/pan/reject`, { reason }),
+
   /** A short-lived link to an insurance document (the owner, or staff). */
   insuranceDocumentLink: async (docId: string) => {
     const l = await get<{ url: string; contentType: string; fileName: string | null }>(`/vault/insurance/documents/${docId}/link`)
