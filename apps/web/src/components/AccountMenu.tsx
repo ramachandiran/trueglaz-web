@@ -116,6 +116,9 @@ export function AccountMenu() {
             <Link className="account__link" role="menuitem" to="/orders" onClick={() => setOpen(false)}>
               My orders
             </Link>
+            <Link className="account__link" role="menuitem" to="/how-it-works" onClick={() => setOpen(false)}>
+              How it works
+            </Link>
           </div>
 
           <button

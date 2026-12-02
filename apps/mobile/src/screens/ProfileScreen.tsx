@@ -158,6 +158,7 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
             )}
             {!meta.data?.support?.email && !meta.data?.support?.phone && <Muted>Contact details will appear here once they are set in the company profile.</Muted>}
             {/* TG-222: the website's pages, in an in-app browser sheet. */}
+            <Button label="How it works" variant="ghost" onPress={() => openSitePage('/how-it-works')} />
             <Button label="Contact us" variant="ghost" onPress={() => openSitePage('/contact')} />
             <Button label="Terms and conditions" variant="ghost" onPress={() => openSitePage('/terms')} />
             <Button label="Returns and refund policy" variant="ghost" onPress={() => openSitePage('/refund-policy')} />

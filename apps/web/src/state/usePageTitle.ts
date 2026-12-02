@@ -18,6 +18,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/vault/, 'Gear Vault'],
   [/^\/profile/, 'Your account'],
   [/^\/wanted/, 'Wanted board'],
+  [/^\/how-it-works/, 'How it works'],
   [/^\/contact/, 'Contact us'],
   [/^\/terms/, 'Terms and conditions'],
   [/^\/refund-policy/, 'Returns and refund policy'],

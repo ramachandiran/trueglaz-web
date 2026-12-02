@@ -339,3 +339,18 @@
 .shell__footer-links a { color: var(--tg-on-brand); text-decoration: underline; text-underline-offset: 3px; }
 .shell__footer-links a:hover { color: var(--tg-on-brand-muted); }
 @media (max-width: 720px) { .shell__footer-links { margin-left: 0; flex-basis: 100%; justify-content: center; } }
+
+/* TG-224: How it works, beside Sign in for visitors. A quiet link on the
+   brand bar so Sign in stays the primary action. */
+.shell__how {
+  font-size: var(--tg-text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--tg-on-brand);
+  text-decoration: none;
+  padding: var(--tg-space-2) var(--tg-space-2);
+  border-radius: var(--tg-radius-md);
+}
+.shell__how:hover { text-decoration: underline; color: var(--tg-on-brand); }
+.shell__how.active { text-decoration: underline; text-underline-offset: 4px; }
+.shell__how:focus-visible { outline: 2px solid var(--tg-brand-accent); outline-offset: 2px; }

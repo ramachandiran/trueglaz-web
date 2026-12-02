@@ -14,7 +14,7 @@ import './HomePage.css'
  * the wider one because most visitors come to buy, and Sell, which starts at
  * sign-in and the one-time ID check. Then the Gear Vault invite, then two short shelves — what sold and for how
  * much (the thing a seller and a buyer both want to know), and what just came
- * in — and the four promises last, where "How it works" in the hero points.
+ * in — and the four promises last ("Why buy here"; How it works is its own page, TG-224).
  * A signed-in person gets their own page instead: see [Me].
  *
  * Shorter on purpose: the brand and mount chips, the top models and the ask
@@ -110,7 +110,7 @@ function Doors({ d, inStock }: { d: HomeView; inStock: number }) {
         </p>
         <div className="door__ctas">
           <Link to="/catalog" className="tg-button tg-button--primary home-cta">Shop all {inStock} pieces</Link>
-          <a href="#how" className="door__ghost">How it works</a>
+          <Link to="/how-it-works" className="door__ghost">How it works</Link>
         </div>
         {picks.length > 0 && (
           <div className="door__shelf">
@@ -224,8 +224,8 @@ function Promises({ hours }: { hours: number }) {
     { title: 'Seller paid only after', body: 'Your money is held until the return window closes or you keep it.' },
   ]
   return (
-    <section id="how" className="promises" aria-labelledby="how-title">
-      <h2 id="how-title" className="home__kicker promises__title">How buying here works</h2>
+    <section id="why" className="promises" aria-labelledby="why-title">
+      <h2 id="why-title" className="home__kicker promises__title">Why buy here</h2>
       <ol className="promises__list">
         {items.map((p, i) => (
           <li key={p.title} className="promise">
