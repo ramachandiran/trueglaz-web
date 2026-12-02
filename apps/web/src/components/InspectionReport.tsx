@@ -1,4 +1,4 @@
-import type { RenderedReport, ReportAnswer } from '@trueglaz/core'
+import { gradeStaffText, type RenderedReport, type ReportAnswer } from '@trueglaz/core'
 import { dateTime } from '@trueglaz/core'
 import { GradeBadge } from './ui'
 import './InspectionReport.css'
@@ -59,9 +59,9 @@ export function InspectionReport({
 
       {audience === 'internal' && (
         <p className="tg-muted report__audit">
-          Rubric suggested <strong>{report.suggestedGradeCode ?? '—'}</strong> ·
-          technician proposed <strong>{report.proposedGradeCode ?? '—'}</strong> ·
-          QC settled on <strong>{report.finalGradeCode ?? '—'}</strong>
+          Rubric suggested <strong>{gradeStaffText(report.suggestedGradeCode)}</strong> ·
+          technician proposed <strong>{gradeStaffText(report.proposedGradeCode)}</strong> ·
+          QC settled on <strong>{gradeStaffText(report.finalGradeCode)}</strong>
           {report.submittedAt && ` · submitted ${dateTime(report.submittedAt)}`}
         </p>
       )}

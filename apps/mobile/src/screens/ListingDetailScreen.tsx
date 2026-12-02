@@ -6,7 +6,7 @@ import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
 import { ErrorNote, Loading, Muted } from '../components/ui'
 import { sizedUri } from '../components/ModelImage'
-import { Chip, Pill, RoundIcon, lift } from '../components/kit'
+import { Chip, GradeBadge, GradeSummary, Pill, RoundIcon, lift } from '../components/kit'
 
 type IconName = React.ComponentProps<typeof Ionicons>['name']
 type Fact = { icon: IconName; big: string; small: string }
@@ -52,7 +52,7 @@ export function ListingDetailScreen({ route, navigation }: { route: any; navigat
 
         <View style={{ paddingHorizontal: t.space.x4, paddingTop: t.space.x4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.x2, flexWrap: 'wrap' }}>
-            <Chip label={`${d.listing.gradeCode}${d.gradePosition ? ` · ${d.gradePosition}` : ''}`} on />
+            <GradeBadge code={d.listing.gradeCode} />
             {!buyable && <Chip label="Not available" />}
             {drop && <Chip icon="arrow-down" label={`${money(drop.amountMinor, d.listing.currency)} off · ${relative(drop.when)}`} />}
           </View>
@@ -87,17 +87,12 @@ export function ListingDetailScreen({ route, navigation }: { route: any; navigat
         )}
 
         {/* what TrueGlaz found */}
-        {(d.listing.descriptionGenerated || d.gradeDefinition) && (
+        {(d.listing.descriptionGenerated || d.listing.gradeCode) && (
           <Panel t={t} title="What TrueGlaz found">
             {d.listing.descriptionGenerated && <Muted style={{ lineHeight: 20 }}>{d.listing.descriptionGenerated}</Muted>}
-            {d.gradeDefinition && (
-              <View style={{ marginTop: t.space.x3, paddingTop: t.space.x3, borderTopWidth: 1, borderTopColor: t.colors.border }}>
-                <Txt style={{ fontSize: t.size.xs, color: t.colors.textMuted, lineHeight: 18 }}>
-                  <Txt style={{ color: t.colors.text, fontWeight: t.weight.bold as never }}>{d.listing.gradeCode} — {d.gradeDefinition.split('.')[0]}.</Txt>
-                  {d.gradeDefinition.includes('.') ? ` ${d.gradeDefinition.split('.').slice(1).join('.').trim()}` : ''}
-                </Txt>
-              </View>
-            )}
+            <View style={{ marginTop: t.space.x3, paddingTop: t.space.x3, borderTopWidth: 1, borderTopColor: t.colors.border }}>
+              <GradeSummary code={d.listing.gradeCode} />
+            </View>
           </Panel>
         )}
 

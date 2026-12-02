@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom'
-import { api, money, useApi } from '@trueglaz/core'
+import { api, money, useApi, useGrades } from '@trueglaz/core'
+import { GradeBadge } from '../components/ui'
 import './LegalPages.css'
 
 /** Bump whenever the wording changes, so people can see which version they read. */
-const UPDATED = '1 December 2026'
+const UPDATED = '2 December 2026'
 
 /**
  * Terms and conditions (TG-222): the Terms of Sale for buyers and the
@@ -15,6 +16,7 @@ const UPDATED = '1 December 2026'
  */
 export function TermsPage() {
   const meta = useApi(() => api.meta(), [])
+  const grades = useGrades()
   const settings = useApi(() => api.settings(), [])
   const n = (key: string, fallback: number) => {
     const v = Number(settings.data?.find((x) => x.key === key)?.value)
@@ -76,9 +78,18 @@ export function TermsPage() {
         <ul>
           <li>Every item is pre-owned and has been inspected by a TrueGlaz technician before it is listed.</li>
           <li>Each listing shows our grade, the defects we found and photographs of the actual unit, not stock images.</li>
-          <li>The grade is our honest assessment on the TrueGlaz grading scale. Specifications come from the manufacturer's published data.</li>
+          <li>The grade is our honest assessment on the TrueGlaz grading scale below. Specifications come from the manufacturer's published data.</li>
           <li>Any remaining manufacturer warranty is stated on the listing. Otherwise items are sold as graded, with the return rights in A6.</li>
         </ul>
+        <table className="legal__grades" id="grades">
+          <caption>The TrueGlaz grading scale</caption>
+          <thead><tr><th scope="col">Grade</th><th scope="col">What it means</th></tr></thead>
+          <tbody>
+            {grades.map((g) => (
+              <tr key={g.code}><td><GradeBadge code={g.code} /></td><td>{g.meaning}</td></tr>
+            ))}
+          </tbody>
+        </table>
 
         <h3>A3. Prices and payment</h3>
         <ul>

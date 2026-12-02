@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native'
 import { BottomSheet } from '../components/BottomSheet'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import * as ImagePicker from 'expo-image-picker'
-import { api, dateTime, money, useApi, type OrderLine, type ReturnEvidence } from '@trueglaz/core'
+import { api, dateTime, gradeText, money, useApi, type OrderLine, type ReturnEvidence } from '@trueglaz/core'
 import { historyEntries, LineReturnNote, OrderHistory } from '../components/LineHistoryList'
 import { LineCancel } from '../components/LineCancel'
 import { Txt } from '../components/Txt'
@@ -269,7 +269,7 @@ export function OrderDetailScreen({ route, navigation }: { route: any; navigatio
             image: pic(l),
             title: thingTitle(l),
             chips: [
-              { label: `Grade ${l.gradeCodeAtSale}`, tone: 'good' as const },
+              { label: `Grade ${gradeText(l.gradeCodeAtSale)}`, tone: 'good' as const },
               { label: unpaid ? 'Awaiting payment' : LINE_STATUS[l.state] ?? l.state.replace(/_/g, ' '), tone: 'neutral' as const },
             ],
             sub: l.acceptedAt ? `Accepted ${dateTime(l.acceptedAt)}` : undefined,

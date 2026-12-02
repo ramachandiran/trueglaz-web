@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { GradeBadge } from '../components/ui'
 import { api, ApiError, CANCEL_REASONS, dateOnly, dateTime, isAdmin, money, useApi, useSession, type StaffCancelRow, type StaffOrderLine } from '@trueglaz/core'
 import { QueueScreen } from '../components/QueueScreen'
 import { KpiCard, KpiRow } from '../components/KpiCard'
@@ -218,7 +219,7 @@ export function FulfilmentPage() {
                       <div>
                         <div className="ful__title">{l.title?.split('·')[0].trim() ?? 'Item'}</div>
                         <Link to={`/items/${l.consignmentItemId}`} className="tg-mono ful__sku">{l.internalSku ?? l.consignmentItemId.slice(0, 8)}</Link>
-                        {' '}<span className="tg-badge tg-badge--accent">{l.gradeCodeAtSale}</span>
+                        {' '}<GradeBadge code={l.gradeCodeAtSale} staff />
                       </div>
                     </div>
                   </td>
@@ -264,7 +265,7 @@ export function FulfilmentPage() {
             badges={<>
               {st && <span className={`c-chip2 c-chip2--${st.tone}`}>{st.label}</span>}
               {(c || l?.cancelRequested) && <span className="c-chip2 c-chip2--bad">Buyer asked to cancel</span>}
-              {l && <span className="c-chip2 c-chip2--navy">{l.gradeCodeAtSale}</span>}
+              {l && <GradeBadge code={l.gradeCodeAtSale} staff />}
             </>}
             footer={<>
               {c && <>

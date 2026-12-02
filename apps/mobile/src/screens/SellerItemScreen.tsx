@@ -6,7 +6,7 @@ import type * as ImagePicker from 'expo-image-picker'
 import { pickPhotos, type PhotoSource } from '../media/pickPhotos'
 import { PhotoTile, type UploadStatus } from '../components/PhotoUpload'
 import {
-  api, dateOnly, dateTime, HAPPY_PATH, money, OFF_PATH_TERMINALS, STATE_LABELS, useApi,
+  api, dateOnly, dateTime, gradeText, HAPPY_PATH, money, OFF_PATH_TERMINALS, STATE_LABELS, useApi,
   type ItemStateTransition, type SellerApprovalView,
 } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
@@ -107,8 +107,8 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
         image: pic ? sizedUri(pic, 200) : null,
         title,
         chips: [
-          ...(it.assignedGradeCode ? [{ label: `Graded ${it.assignedGradeCode}`, tone: 'good' as const }] : []),
-          { label: `You said ${it.declaredGradeCode}`, tone: 'neutral' as const },
+          ...(it.assignedGradeCode ? [{ label: `Graded ${gradeText(it.assignedGradeCode)}`, tone: 'good' as const }] : []),
+          { label: `You said ${gradeText(it.declaredGradeCode)}`, tone: 'neutral' as const },
           { label: statusLabel, tone: withdrawn ? 'neutral' as const : 'accent' as const },
         ],
         sub: [brandName, categoryName].filter(Boolean).join(' · ') || undefined,
@@ -175,7 +175,7 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
             <ReviewRow label="Brand" value={brandName ?? '—'} />
             <ReviewRow label="Model" value={title} />
             <ReviewRow label="Serial number" value={it.serialNumber ?? '—'} mono />
-            <ReviewRow label="Condition you think it is" value={it.declaredGradeCode} last />
+            <ReviewRow label="Condition you think it is" value={gradeText(it.declaredGradeCode)} last />
           </ReviewSection>
 
           <ReviewSection title="Description" onEdit={edit}>
@@ -267,7 +267,7 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
                 <View style={{ flexDirection: 'row', gap: t.space.x2, flexWrap: 'wrap' }}>
                   <Badge label={r.purpose} />
                   <Badge label={`QC ${r.qcState}`} tone={r.qcState === 'confirmed' ? 'good' : r.qcState === 'overridden' ? 'warn' : 'neutral'} />
-                  {r.finalGradeCode && <Badge label={`Grade ${r.finalGradeCode}`} tone="accent" />}
+                  {r.finalGradeCode && <Badge label={`Grade ${gradeText(r.finalGradeCode)}`} tone="accent" />}
                 </View>
                 <Muted size={t.size.xs}>Submitted {dateTime(r.submittedAt)}{r.qcAt ? ` · QC ${dateTime(r.qcAt)}` : ''}</Muted>
               </View>
@@ -488,7 +488,7 @@ function PriceDecision({ a, onDone }: { a: SellerApprovalView; onDone: () => voi
         <Row label="Our commission" value={money(a.commissionMinor)} />
         <Row label="You'd receive" value={money(a.expectedNetMinor)} strong />
       </View>
-      <Muted size={t.size.xs}>You declared {a.declaredGradeCode}; we graded {a.assignedGradeCode ?? '—'}. These figures are locked in.</Muted>
+      <Muted size={t.size.xs}>You declared {gradeText(a.declaredGradeCode)}; we graded {a.assignedGradeCode ? gradeText(a.assignedGradeCode) : '—'}. These figures are locked in.</Muted>
       {error && <Txt style={{ color: t.colors.bad, fontSize: t.size.sm }}>{error}</Txt>}
       <Button label="Accept and list" variant="cta" loading={busy} onPress={() => decide('accepted')} />
       {canCounter && (

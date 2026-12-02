@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { api, ApiError, dateTime, money, relative, STATE_LABELS, useApi, isStaff, useSession, type ChecklistItem, type MediaView } from '@trueglaz/core'
-import { ErrorNote, Loading, SeverityBadge } from '../components/ui'
+import { api, ApiError, dateTime, gradeStaffText, useGrades, money, relative, STATE_LABELS, useApi, isStaff, useSession, type ChecklistItem, type MediaView } from '@trueglaz/core'
+import { ErrorNote, GradeBadge, Loading, SeverityBadge } from '../components/ui'
 import { PhotoUpload } from '../components/PhotoUpload'
 import { PageHead } from '../components/PageHead'
 import { Icon, ICONS } from '../components/StaffShell'
@@ -24,7 +24,7 @@ export function InspectPage() {
 
   const item = useApi(() => api.item(itemId), [itemId])
   const reports = useApi(() => api.itemInspections(itemId), [itemId])
-  const grades = useApi(() => api.grades(), [])
+  const grades = useGrades()
 
   const report = reports.data?.[0] ?? null
   const templateId = report?.checklistTemplateId ?? null
@@ -197,7 +197,7 @@ export function InspectPage() {
         crumbs={[{ label: 'Operations', to: '/admin/operations' }, { label: 'Inspection', to: '/admin/operations?tab=inspect' }, { label: name }]}
         title={name}
         badge={status}
-        subtitle={<>{it.internalSku} · seller declared <b>{it.declaredGradeCode}</b>{report.startedAt ? ` · on the bench since ${dateTime(report.startedAt)}` : ''}</>}
+        subtitle={<>{it.internalSku} · seller declared <b>{gradeStaffText(it.declaredGradeCode)}</b>{report.startedAt ? ` · on the bench since ${dateTime(report.startedAt)}` : ''}</>}
         actions={!submitted ? <>
           <button type="button" className="c-btn" disabled={busy || save.state === 'saving'} onClick={() => { void persist() }}>
             {save.state === 'saving' ? 'Saving…' : 'Save now'}
@@ -215,8 +215,8 @@ export function InspectPage() {
       {submitted && (
         <p className={`insp__state${qcDone ? ' insp__state--done' : ''}`} role="status">
           {qcDone
-            ? <>QC {report.qcState} · final grade <strong>{report.finalGradeCode ?? '—'}</strong>. This report is closed; answers and defects are read-only.</>
-            : <>Submitted for QC{report.submittedAt ? ` on ${dateTime(report.submittedAt)}` : ''} · proposed <strong>{report.proposedGradeCode}</strong>. Answers are locked.</>}
+            ? <>QC {report.qcState} · final grade <strong>{gradeStaffText(report.finalGradeCode)}</strong>. This report is closed; answers and defects are read-only.</>
+            : <>Submitted for QC{report.submittedAt ? ` on ${dateTime(report.submittedAt)}` : ''} · proposed <strong>{gradeStaffText(report.proposedGradeCode)}</strong>. Answers are locked.</>}
         </p>
       )}
 
@@ -331,7 +331,7 @@ export function InspectPage() {
             </div>
             <dl className="insp__kv">
               <div><dt>Serial number</dt><dd className="tg-mono">{it.serialNumber ?? '—'}</dd></div>
-              <div><dt>Declared grade</dt><dd><span className="c-chip2">{it.declaredGradeCode}</span></dd></div>
+              <div><dt>Declared grade</dt><dd><GradeBadge code={it.declaredGradeCode} staff /></dd></div>
               <div><dt>Your grade</dt><dd>{proposed ? <span className="c-chip2 c-chip2--warn">{proposed}</span> : <span className="tg-muted">not chosen</span>}</dd></div>
               {suggested && <div><dt>Rubric suggests</dt><dd><span className="c-chip2 c-chip2--navy">{suggested}</span></dd></div>}
               <div><dt>Defects</dt><dd>{item.data.defects.length || 'None'}</dd></div>
@@ -349,8 +349,8 @@ export function InspectPage() {
             <div className="ops__grade-row">
               <select className="tg-select" value={proposed} onChange={(e) => setProposed(e.target.value)} disabled={submitted && (qcDone || sameTechnician || !isStaff(session))} aria-label="Grade">
                 <option value="">Choose a grade</option>
-                {(grades.data ?? []).filter((g) => g.isActive).sort((a, b) => b.rank - a.rank).map((g) => (
-                  <option key={g.code} value={g.code}>{g.code} · {g.label}</option>
+                {grades.map((g) => (
+                  <option key={g.code} value={g.code}>{gradeStaffText(g.code)}</option>
                 ))}
               </select>
               {suggested && proposed && proposed !== suggested && (
@@ -368,7 +368,7 @@ export function InspectPage() {
             ) : !qcDone ? (
               <div className="ops__qc">
                 <p className="tg-muted ops__fineprint">
-                  Proposed <strong>{report.proposedGradeCode}</strong>, waiting on QC.
+                  Proposed <strong>{gradeStaffText(report.proposedGradeCode)}</strong>, waiting on QC.
                 </p>
                 {sameTechnician ? (
                   <p className="ops__warn">
@@ -380,7 +380,7 @@ export function InspectPage() {
                 ) : (
                   <div className="ops__actions">
                     <button className="tg-button tg-button--primary" disabled={busy} onClick={() => signOff(true, 'graded')}>
-                      Confirm {report.proposedGradeCode}
+                      Confirm {gradeStaffText(report.proposedGradeCode)}
                     </button>
                     <button className="tg-button" disabled={busy || !proposed} onClick={() => signOff(false, 'graded')}>
                       Override to {proposed || '…'}
@@ -392,7 +392,7 @@ export function InspectPage() {
                 )}
               </div>
             ) : (
-              <p className="ops__result">QC {report.qcState} — final grade {report.finalGradeCode ?? '—'}.</p>
+              <p className="ops__result">QC {report.qcState} — final grade {gradeStaffText(report.finalGradeCode)}.</p>
             )}
           </section>
 

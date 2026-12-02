@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, money, relative, STATE_LABELS, useApi, useSession, type InspectionSla, type SalesPoint, type StaffHome } from '@trueglaz/core'
-import { ErrorNote, Loading } from '../components/ui'
+import { ErrorNote, GradeBadge, Loading } from '../components/ui'
 import { ModelPhoto } from '../components/ModelPhoto'
 import { Icon, ICONS, staffHref } from '../components/StaffShell'
 import { PageHead } from '../components/PageHead'
@@ -121,7 +121,7 @@ export function StaffHomePage() {
                   </span>
                 </span>
                 <span className="home__moved-side">
-                  {r.grade && <span className="c-chip">{r.grade}</span>}
+                  {r.grade && <GradeBadge code={r.grade} staff />}
                   <time className="c-row__side" dateTime={r.at ?? undefined}>{relative(r.at)}</time>
                 </span>
               </Link>

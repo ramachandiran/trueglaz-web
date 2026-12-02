@@ -4,7 +4,7 @@ import type { BuyerHome, HomeListing, HomeSale, HomeView, MediaView, VaultItem }
 import { photoKindFor } from '../components/GearPhoto'
 import { ModelPhoto } from '../components/ModelPhoto'
 import { srcSet } from '../components/Gallery'
-import { ErrorNote, GradeBadge, Loading } from '../components/ui'
+import { ErrorNote, GradeBadge, GradeText, Loading } from '../components/ui'
 import './HomePage.css'
 
 /**
@@ -153,7 +153,7 @@ function Pick({ l }: { l: HomeListing }) {
       <Link to={`/listings/${l.id}`} className="pick">
         <Cover cover={l.cover} categorySlug={l.categorySlug} alt="" modelSlug={l.modelSlug} />
         <span className="pick__name">{name}</span>
-        <span className="pick__meta">{l.gradeCode} · {money(l.priceMinor)}</span>
+        <span className="pick__meta"><GradeText code={l.gradeCode} /> · {money(l.priceMinor)}</span>
       </Link>
     </li>
   )
@@ -200,7 +200,7 @@ function VaultInvite({ sales }: { sales: HomeSale[] }) {
                   <Cover cover={s.cover} categorySlug={s.categorySlug} alt="" modelSlug={s.modelSlug} />
                   <span className="vault-card__name">
                     <strong>{name}</strong>
-                    <span className="tg-muted">{s.gradeCode}{s.soldAt ? ` · sold here ${relative(s.soldAt)}` : ''}</span>
+                    <span className="tg-muted"><GradeText code={s.gradeCode} />{s.soldAt ? ` · sold here ${relative(s.soldAt)}` : ''}</span>
                   </span>
                   <strong className="vault-card__value">~{money(s.priceMinor)}</strong>
                 </li>
@@ -285,7 +285,7 @@ function Me({ b, vault, name }: { b: BuyerHome | null; vault: VaultItem[] | null
             </h2>
             {ask.matches.slice(0, 2).map((m) => (
               <Link key={m.listingId} to={`/listings/${m.listingId}`} className="tile__match">
-                <span><i>{m.gradeCode}</i>{m.title}</span><b>{money(m.priceMinor)}</b>
+                <span><i><GradeText code={m.gradeCode} /></i>{m.title.split('·')[0].trim()}</span><b>{money(m.priceMinor)}</b>
               </Link>
             ))}
             <Link to="/wanted" className="tg-button tg-button--primary tile__cta">See matches</Link>
@@ -375,7 +375,6 @@ function GearCard({ listing, showSaving }: { listing: HomeListing; showSaving?: 
       <span className="card__brand tg-muted">{listing.brandName ?? 'Unlisted model'}</span>
       <span className="card__grade">
         <GradeBadge code={listing.gradeCode} />
-        {listing.gradeLabel && <span className="tg-muted">{listing.gradeLabel}</span>}
       </span>
       <strong className="card__price">{money(listing.priceMinor)}</strong>
       {/* Only shown where it is the point of the row. A saving on every card
@@ -398,7 +397,6 @@ function SoldCard({ sale }: { sale: HomeSale }) {
       </Link>
       <span className="card__grade">
         <GradeBadge code={sale.gradeCode} />
-        {sale.gradeLabel && <span className="tg-muted">{sale.gradeLabel}</span>}
       </span>
       <strong className="card__price">{money(sale.priceMinor)}</strong>
       {sale.soldAt && <span className="card__when tg-muted">Sold {relative(sale.soldAt)}</span>}

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, isStaff, useSession } from '@trueglaz/core'
 import { useApi } from '@trueglaz/core'
@@ -10,7 +10,7 @@ import { ShipToUs } from '../components/ShipToUs'
 import { AssignTechnician } from '../components/AssignTechnician'
 import { WithdrawListing } from '../components/WithdrawListing'
 import { Timeline } from '../components/Timeline'
-import { ErrorNote, GradeBadge, Loading, SeverityBadge, StateBadge } from '../components/ui'
+import { ErrorNote, GradeBadge, GradeText, Loading, SeverityBadge, StateBadge } from '../components/ui'
 import { buildTimeline, progressOf, STATE_BLURBS, STATE_LABELS } from '@trueglaz/core'
 import { dateTime, money } from '@trueglaz/core'
 import './DetailPage.css'
@@ -102,7 +102,7 @@ export function ItemDetailPage() {
           {item.floorAmountMinor != null && (
             <Figure label="Floor" value={money(item.floorAmountMinor)} />
           )}
-          <Figure label="Declared" value={item.declaredGradeCode} />
+          <Figure label="Declared" value={<GradeText code={item.declaredGradeCode} />} />
         </div>
       </header>
 
@@ -252,9 +252,9 @@ export function ItemDetailPage() {
                 {inspections.map((r) => (
                   <tr key={r.id}>
                     <td>{r.purpose}</td>
-                    <td>{r.suggestedGradeCode ?? '—'}</td>
-                    <td>{r.proposedGradeCode ?? '—'}</td>
-                    <td>{r.finalGradeCode ?? '—'}</td>
+                    <td><GradeText code={r.suggestedGradeCode} staff /></td>
+                    <td><GradeText code={r.proposedGradeCode} staff /></td>
+                    <td><GradeText code={r.finalGradeCode} staff /></td>
                     <td>{r.qcState}</td>
                     <td>{r.outcome ?? '—'}</td>
                     <td className="tg-muted">{dateTime(r.submittedAt ?? r.startedAt)}</td>
@@ -290,7 +290,7 @@ export function ItemDetailPage() {
   )
 }
 
-function Figure({ label, value }: { label: string; value: string }) {
+function Figure({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="detail__figure">
       <span className="detail__figure-label tg-muted">{label}</span>

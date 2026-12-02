@@ -151,6 +151,8 @@ export interface ItemDetail {
 
 export interface Grade {
   code: string
+  /** What people see: A+, A, B, C, D (TG-223). `code` stays the key. */
+  letter: string
   label: string
   rank: number
   definitionPublic: string | null

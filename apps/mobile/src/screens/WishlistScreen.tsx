@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { api, ApiError, dateOnly, money, useApi, type BuyerAsk, type MyRequest, type ProductModel, type Theme } from '@trueglaz/core'
+import { api, ApiError, dateOnly, gradeOf, money, useGrades, useApi, type BuyerAsk, type MyRequest, type ProductModel, type Theme } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
 import { Field } from '../components/form'
@@ -131,7 +131,7 @@ function WishCard({ t, r, ask, uri, img, busy, onRemove, onShop, onOpen }: {
           <GearArt uri={uri} width={104} height={104} radius={14} icon={34} lens={lens} />
           {r.minGradeCode && (
             <View style={{ position: 'absolute', top: 6, left: 6, backgroundColor: t.colors.text, borderRadius: t.radius.pill, paddingHorizontal: 7, paddingVertical: 2 }}>
-              <Txt style={{ color: t.colors.bg, fontSize: 10, fontWeight: t.weight.bold as never }}>{r.minGradeCode}+</Txt>
+              <Txt style={{ color: t.colors.bg, fontSize: 10, fontWeight: t.weight.bold as never }}>{gradeOf(r.minGradeCode)?.letter ?? r.minGradeCode} or better</Txt>
             </View>
           )}
         </View>
@@ -273,7 +273,7 @@ function EmptyHero({ t, onAdd }: { t: Theme; onAdd: () => void }) {
 }
 
 function AddSheet({ t, days, onDone, onClose }: { t: Theme; days: number; onDone: () => void; onClose: () => void }) {
-  const grades = useApi(() => api.grades(), [])
+  const grades = useGrades()
   const brands = useApi(() => api.brands(), [])
   const pictures = useModelImages()
   const [wanted, setWanted] = useState('')
@@ -373,8 +373,8 @@ function AddSheet({ t, days, onDone, onClose }: { t: Theme; days: number; onDone
         <Txt style={{ color: t.colors.textMuted, fontSize: t.size.xs }}>Lowest condition you'd take</Txt>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Chip label="Any" on={!grade} onPress={() => setGrade('')} />
-          {(grades.data ?? []).filter((g) => g.isActive).map((g) => (
-            <Chip key={g.code} label={g.label} on={grade === g.code} onPress={() => setGrade(g.code)} />
+          {grades.map((g) => (
+            <Chip key={g.code} label={`${g.letter} ${g.label}`} on={grade === g.code} onPress={() => setGrade(g.code)} />
           ))}
         </View>
       </View>

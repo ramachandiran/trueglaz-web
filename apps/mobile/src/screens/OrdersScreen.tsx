@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { FlatList, RefreshControl, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { api, dateOnly, money, useApi, type OrderSummary, type Theme } from '@trueglaz/core'
+import { api, dateOnly, gradeText, money, useApi, type OrderSummary, type Theme } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
 import { Empty, ErrorNote, Loading } from '../components/ui'
@@ -127,7 +127,7 @@ function OrderCard({ t, o, img, onOpen, onInvoice }: { t: Theme; o: OrderSummary
           </Txt>
           {first && (
             <Txt style={{ color: t.colors.textMuted, fontSize: t.size.xs }}>
-              Grade {first.gradeCodeAtSale}{o.invoiceNumber ? ` · Invoice ${o.invoiceNumber}` : ''}
+              Grade {gradeText(first.gradeCodeAtSale)}{o.invoiceNumber ? ` · Invoice ${o.invoiceNumber}` : ''}
             </Txt>
           )}
         </View>

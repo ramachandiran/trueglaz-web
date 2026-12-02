@@ -192,7 +192,7 @@ function SellingTab({ userId }: { userId: string }) {
           <tr key={r.itemId}>
             <td><Link to={`/items/${r.itemId}`} className="people__name">{withoutGrade(r.title)}</Link></td>
             <td><span className="tg-badge">{label(r.state)}</span></td>
-            <td>{r.gradeCode ? <GradeBadge code={r.gradeCode} /> : '—'}</td>
+            <td>{r.gradeCode ? <GradeBadge code={r.gradeCode} staff /> : '—'}</td>
             <td className="people__num">{r.askingMinor ? money(r.askingMinor) : '—'}</td>
             <td className="people__num">{r.listedPriceMinor ? money(r.listedPriceMinor) : '—'}</td>
             <td className="people__num">{r.soldPriceMinor ? money(r.soldPriceMinor) : '—'}</td>
@@ -230,7 +230,7 @@ function BuyingTab({ userId }: { userId: string }) {
           <tr key={`${r.orderId}-${i}`}>
             <td className="tg-mono">{r.orderNumber}</td>
             <td>{withoutGrade(r.title)}</td>
-            <td>{r.gradeCode ? <GradeBadge code={r.gradeCode} /> : '—'}</td>
+            <td>{r.gradeCode ? <GradeBadge code={r.gradeCode} staff /> : '—'}</td>
             <td><span className="tg-badge">{label(r.orderState)}</span></td>
             <td><span className="tg-badge">{label(r.lineState)}</span></td>
             <td className="people__num">{money(r.pricePaidMinor)}</td>
@@ -304,9 +304,9 @@ function label(v: string) {
 }
 
 /**
- * A catalogue title carries the grade ("X-T5 · TG-10"), which is useful on a
+ * A catalogue title carries the grade ("X-T5 · Grade A+", once "X-T5 · TG-10"), which is useful on a
  * listing and repetitive in a table that already has a grade column.
  */
 function withoutGrade(title: string) {
-  return title.replace(/\s*·\s*TG-\d+\s*$/, '')
+  return title.replace(/\s*·\s*(Grade\s+\S+|TG-\d+)\s*$/, '')
 }

@@ -32,3 +32,9 @@
 .reach__facts { margin: 0; display: grid; gap: var(--tg-space-2); }
 .reach__facts dt { font-size: 0.85rem; color: var(--tg-text-muted); }
 .reach__facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Grading scale in the Terms (TG-223). */
+.legal__grades { border-collapse: collapse; width: 100%; max-width: 640px; margin: var(--tg-space-3) 0; }
+.legal__grades caption { text-align: left; font-weight: 600; margin-bottom: var(--tg-space-2); }
+.legal__grades th, .legal__grades td { text-align: left; padding: 8px; border-bottom: 1px solid var(--tg-border); vertical-align: middle; }
+.legal__grades th { font-size: var(--tg-text-sm); color: var(--tg-text-muted); font-weight: 600; }

@@ -46,7 +46,6 @@ export function CatalogPage() {
     } finally { setLoadingMore(false) }
   }
   const setFilters = setFiltersState
-  const grades = useApi(() => api.grades(), [])
   const brands = useApi(() => api.brands(), [])
   const mounts = useApi(() => api.mounts(), [])
   const categories = useApi(() => api.categories(), [])
@@ -56,11 +55,6 @@ export function CatalogPage() {
   const brandById = useMemo(
     () => new Map((brands.data ?? []).map((b) => [b.id, b.name])),
     [brands.data],
-  )
-
-  const gradeRank = useMemo(
-    () => new Map((grades.data ?? []).map((g) => [g.code, g.rank])),
-    [grades.data],
   )
 
   // The URL is what the header search and the category strip write to, so it
@@ -187,7 +181,7 @@ export function CatalogPage() {
                     </p>
 
                     <div className="result__grade">
-                      <GradeBadge code={listing.gradeCode} rank={gradeRank.get(listing.gradeCode)} />
+                      <GradeBadge code={listing.gradeCode} />
                       <span className="tg-muted">
                         graded and disclosed by TrueGlaz
                       </span>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   api, ApiError, dateOnly, money, relative, useApi, useSession,
-  isSeller, type BuyerAsk, type MyRequest, type WantedMatch, type WantedRequest,
+  isSeller, type BuyerAsk, type MyRequest, type WantedMatch, type WantedRequest, useGrades,
 } from '@trueglaz/core'
 import { useConfirm } from '../components/ConfirmDialog'
 import { Empty, ErrorNote, GradeBadge, Loading } from '../components/ui'
@@ -128,7 +128,7 @@ function BoardCard({ request, match, canConsign }: { request: WantedRequest; mat
         {request.minGradeCode && (
           <span className="want__grade">
             <GradeBadge code={request.minGradeCode} />
-            <span className="tg-muted">{request.minGradeLabel} or better</span>
+            <span className="tg-muted">or better</span>
           </span>
         )}
       </div>
@@ -155,7 +155,7 @@ function BoardCard({ request, match, canConsign }: { request: WantedRequest; mat
 const EMPTY_ASK = { modelFreeText: '', minGradeCode: '', maxPrice: '', note: '' }
 
 function MySlots({ mine, signal }: { mine: ReturnType<typeof useApi<import('@trueglaz/core').MyRequests | null>>; signal: number }) {
-  const grades = useApi(() => api.grades(), [])
+  const grades = useGrades()
   // The buyer home carries each live wish's model and what in stock fits it (TG-155).
   const home = useApi(() => api.buyerHome(), [])
   const asks = new Map<string, BuyerAsk>((home.data?.asks ?? []).map((a) => [a.id, a]))
@@ -297,8 +297,8 @@ function MySlots({ mine, signal }: { mine: ReturnType<typeof useApi<import('@tru
               onChange={(e) => setForm({ ...form, minGradeCode: e.target.value })}
             >
               <option value="">Any condition</option>
-              {(grades.data ?? []).filter((g) => g.isActive).map((g) => (
-                <option key={g.code} value={g.code}>{g.code} · {g.label}</option>
+              {grades.map((g) => (
+                <option key={g.code} value={g.code}>{g.letter} {g.label} or better</option>
               ))}
             </select>
           </label>
