@@ -25,10 +25,7 @@
 
 /* Contact us: one card per way to reach us. */
 .reach { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--tg-space-4); }
-.reach__card { display: flex; flex-direction: column; gap: 6px; padding: var(--tg-space-5); color: inherit; text-decoration: none; min-width: 0; }
-a.reach__card:hover { border-color: var(--tg-border-strong); }
-a.reach__card:hover .reach__value { text-decoration: underline; }
-a.reach__card:focus-visible { outline: 2px solid var(--tg-accent); outline-offset: 2px; }
+.reach__card { display: flex; flex-direction: column; gap: 6px; padding: var(--tg-space-5); min-width: 0; }
 .reach__label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--tg-text-muted); }
 .reach__value { font-size: 1.15rem; font-weight: 600; overflow-wrap: anywhere; }
 .reach__address { font-style: normal; font-weight: 500; font-size: 1rem; line-height: 1.5; }

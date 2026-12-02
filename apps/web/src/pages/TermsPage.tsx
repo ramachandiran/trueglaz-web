@@ -29,7 +29,6 @@ export function TermsPage() {
   const shipByDays = n('submission_ship_by_days', 10)
   const gst = n('commission_gst_percent', 18)
   const email = s?.email
-  const mail = email ? <a href={`mailto:${email}`}>{email}</a> : <Link to="/contact">our support team</Link>
 
   return (
     <article className="legal">
@@ -199,8 +198,8 @@ export function TermsPage() {
       <section id="grievances" className="legal__section">
         <h2>Grievances</h2>
         <p>
-          If something has gone wrong, write to {mail}
-          {s?.phone ? <> or call <a href={`tel:${s.phone.replace(/\s/g, '')}`}>{s.phone}</a></> : null}. Every way to
+          If something has gone wrong, write to {email ?? 'our support team'}
+          {s?.phone ? <> or call {s.phone}</> : null}. Every way to
           reach us is on our <Link to="/contact">Contact us</Link> page. We acknowledge every complaint within 48 hours and aim to resolve it
           within one month of receiving it.
         </p>
