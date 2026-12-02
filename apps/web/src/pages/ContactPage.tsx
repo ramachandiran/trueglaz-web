@@ -29,7 +29,6 @@ export function ContactPage() {
           <div className="tg-card reach__card">
             <span className="reach__label">Email</span>
             <strong className="reach__value">{s.email}</strong>
-            <span className="reach__hint">Include your order number if you have one.</span>
           </div>
         )}
         {s?.phone && (

@@ -29,7 +29,6 @@
 .reach__label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--tg-text-muted); }
 .reach__value { font-size: 1.15rem; font-weight: 600; overflow-wrap: anywhere; }
 .reach__address { font-style: normal; font-weight: 500; font-size: 1rem; line-height: 1.5; }
-.reach__hint { font-size: 0.9rem; color: var(--tg-text-muted); }
 .reach__facts { margin: 0; display: grid; gap: var(--tg-space-2); }
 .reach__facts dt { font-size: 0.85rem; color: var(--tg-text-muted); }
 .reach__facts dd { margin: 0; overflow-wrap: anywhere; }
