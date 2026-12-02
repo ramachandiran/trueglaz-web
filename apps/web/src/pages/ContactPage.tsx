@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom'
 import { api, useApi } from '@trueglaz/core'
 import './LegalPages.css'
 
@@ -10,7 +9,6 @@ import './LegalPages.css'
 export function ContactPage() {
   const meta = useApi(() => api.meta(), [])
   const s = meta.data?.support
-  const phoneHref = s?.phone ? `tel:${s.phone.replace(/\s/g, '')}` : null
   const company = s?.legalName ?? s?.name
   const nothing = !meta.loading && !s?.email && !s?.phone && !s?.address
 
@@ -28,18 +26,17 @@ export function ContactPage() {
 
       <div className="reach">
         {s?.email && (
-          <a className="tg-card reach__card" href={`mailto:${s.email}`}>
+          <div className="tg-card reach__card">
             <span className="reach__label">Email</span>
             <strong className="reach__value">{s.email}</strong>
             <span className="reach__hint">Include your order number if you have one.</span>
-          </a>
+          </div>
         )}
-        {s?.phone && phoneHref && (
-          <a className="tg-card reach__card" href={phoneHref}>
+        {s?.phone && (
+          <div className="tg-card reach__card">
             <span className="reach__label">Phone</span>
             <strong className="reach__value">{s.phone}</strong>
-            <span className="reach__hint">Tap to call.</span>
-          </a>
+          </div>
         )}
         {s?.address && (
           <div className="tg-card reach__card">
@@ -56,7 +53,7 @@ export function ContactPage() {
             <dl className="reach__facts">
               {company && <div><dt>Name</dt><dd>{company}</dd></div>}
               {s?.gstin && <div><dt>GSTIN</dt><dd className="tg-mono">{s.gstin}</dd></div>}
-              {s?.website && <div><dt>Website</dt><dd><a href={s.website}>{s.website.replace(/^https?:\/\//, '')}</a></dd></div>}
+              {s?.website && <div><dt>Website</dt><dd>{s.website.replace(/^https?:\/\//, '')}</dd></div>}
             </dl>
           </div>
         )}
@@ -65,9 +62,9 @@ export function ContactPage() {
       <section className="legal__section">
         <h2>Quicker routes</h2>
         <ul>
-          <li>To cancel an order or return an item, use <Link to="/orders">your orders</Link>; see our <Link to="/refund-policy">returns and refund policy</Link>.</li>
-          <li>Selling with us? Your items, price approvals and payouts are all in <Link to="/sell">your selling dashboard</Link>.</li>
-          <li>Complaints are handled as described under <Link to="/terms#grievances">Grievances</Link> in our terms.</li>
+          <li>To cancel an order or return an item, use My orders; see our Returns and refund policy.</li>
+          <li>Selling with us? Your items, price approvals and payouts are all in your selling dashboard.</li>
+          <li>Complaints are handled as described under Grievances in our Terms and conditions.</li>
         </ul>
       </section>
     </article>
