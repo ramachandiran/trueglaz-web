@@ -94,7 +94,7 @@ export function SellerHomePage() {
                         <span className={`sl__dot sl__dot--${dotFor(r.toState)}`} aria-hidden="true" />
                         <ModelPhoto slug={r.modelSlug} kind="gear" size="mini" alt="" />
                         <span className="sl__feed-body">
-                          <span className="sl__feed-title">{r.title}{r.grade && <span className="sl__grade">{r.grade}</span>}</span>
+                          <span className="sl__feed-title">{r.title}{r.grade && <span className="sl__grade"><GradeBadge code={r.grade} /></span>}</span>
                           <span className="sl__feed-meta">
                             {STATE_LABELS[r.toState] ?? r.toState}
                             {r.priceMinor != null && ['LISTED', 'SOLD', 'DISPATCHED', 'DELIVERED', 'ACCEPTED'].includes(r.toState) && ` · ${money(r.priceMinor)}`}

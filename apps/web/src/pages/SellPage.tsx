@@ -6,7 +6,7 @@ import {
   type SellerApprovalView, type KycStatus,
 } from '@trueglaz/core'
 import { photoKindFor } from '../components/GearPhoto'
-import { Empty, ErrorNote, GradeBadge, Loading, StateBadge } from '../components/ui'
+import { Empty, ErrorNote, GradeBadge, GradeText, Loading, StateBadge } from '../components/ui'
 import { KycPanel } from '../components/KycPanel'
 import { SellerPriceDecision } from '../components/SellerPriceDecision'
 import './SellPage.css'
@@ -406,7 +406,7 @@ function MyItems() {
                 <div className="sell__widget-prices">
                   <div className="sell__widget-price-item">
                     <span className="tg-muted">Declared</span>
-                    <strong>{item.declaredGradeCode}</strong>
+                    <strong><GradeText code={item.declaredGradeCode} /></strong>
                   </div>
                   <div className="sell__widget-price-item">
                     <span className="tg-muted">Asking</span>

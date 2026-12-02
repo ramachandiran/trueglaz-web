@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api, ApiError, money, type SellerApprovalView } from '@trueglaz/core'
+import { GradeText } from './ui'
 import './SellerPriceDecision.css'
 
 /**
@@ -46,7 +47,7 @@ export function SellerPriceDecision({ a, onDone }: { a: SellerApprovalView; onDo
       </div>
 
       <p className="tg-muted spd__fineprint">
-        You declared {a.declaredGradeCode}; we graded {a.assignedGradeCode ?? '—'}.
+        You declared <GradeText code={a.declaredGradeCode} />; we graded <GradeText code={a.assignedGradeCode} />.
         These figures are locked in — changing our fee table later cannot alter them.
       </p>
 

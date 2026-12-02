@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, ApiError, singularCategory, useApi } from '@trueglaz/core'
 import { ModelPicker } from '../components/ModelPicker'
 import { PhotoPicker } from '../components/PhotoPicker'
+import { GradePicker } from '../components/ui'
 import './SellPage.css'
 
 /**
@@ -16,30 +17,14 @@ import './SellPage.css'
 export function NewSubmissionPage() {
   const nav = useNavigate()
   const [params] = useSearchParams()
-  const tooltipRef = useRef<HTMLDivElement>(null)
 
   const models = useApi(() => api.models(), [])
-  const grades = useApi(() => api.grades(), [])
   const categories = useApi(() => api.categories(), [])
   const brands = useApi(() => api.brands(), [])
 
   const [busy, setBusy] = useState(false)
-  const [showGradeTooltip, setShowGradeTooltip] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Close tooltip when clicking outside
-  useEffect(() => {
-    if (!showGradeTooltip) return
-
-    function handleClickOutside(e: MouseEvent) {
-      if (tooltipRef.current && !tooltipRef.current.contains(e.target as Node)) {
-        setShowGradeTooltip(false)
-      }
-    }
-
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [showGradeTooltip])
 
   const [item, setItem] = useState({
     categoryId: '',
@@ -352,54 +337,17 @@ export function NewSubmissionPage() {
             </span>
           </fieldset>
 
-          <div ref={tooltipRef} className="sell__field-container">
-            <label className="sell__field">
-              <div className="sell__field-header">
-                <span className="sell__field-label">Condition, in your view</span>
-                <button
-                  type="button"
-                  className="sell__info-icon"
-                  onClick={() => setShowGradeTooltip(!showGradeTooltip)}
-                  aria-label="Show condition grades"
-                >
-                  ℹ️
-                </button>
-              </div>
-            <select
-              className="tg-select"
+          <fieldset className="sell__field sell__fieldset">
+            <legend className="sell__field-label">What condition is it in?</legend>
+            <GradePicker
+              name="declaredGrade"
               value={item.declaredGradeCode}
-              onChange={(e) => setItem({ ...item, declaredGradeCode: e.target.value })}
-            >
-              <option value="">Choose a condition…</option>
-              {(grades.data ?? []).filter((g) => g.isActive).sort((a, b) => b.rank - a.rank).map((g) => (
-                <option key={g.code} value={g.code}>{g.code} · {g.label}</option>
-              ))}
-            </select>
-            {showGradeTooltip && (
-              <div className="sell__grade-tooltip">
-                <table className="sell__grade-table">
-                  <thead>
-                    <tr>
-                      <th>Grade</th>
-                      <th>Description</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(grades.data ?? []).filter((g) => g.isActive).sort((a, b) => b.rank - a.rank).map((g) => (
-                      <tr key={g.code}>
-                        <td className="sell__grade-code">{g.code}</td>
-                        <td>{g.label}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+              onChange={(code) => setItem({ ...item, declaredGradeCode: code })}
+            />
             <span className="tg-muted sell__hint">
               Ours is what the listing carries — a technician grades it on arrival.
             </span>
-            </label>
-          </div>
+          </fieldset>
 
           <label className="sell__field">
             <span className="sell__field-label">Asking price (₹)</span>

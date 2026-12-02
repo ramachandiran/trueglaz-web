@@ -13,6 +13,7 @@ import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
 import { Button, Field } from '../components/form'
 import { Card, Loading, Muted, SectionTitle } from '../components/ui'
+import { GradePicker } from '../components/kit'
 
 /** How many photos one item can carry. */
 const MAX_PHOTOS = 12
@@ -35,7 +36,6 @@ export function NewItemScreen({ route, navigation }: { route: any; navigation: a
 
   const categories = useApi(() => api.categories(), [])
   const brands = useApi(() => api.brands(), [])
-  const grades = useApi(() => api.grades(), [])
   const models = useApi(() => api.models(), [])
 
   const [categoryId, setCategoryId] = useState<string | null>(null)
@@ -177,7 +177,7 @@ export function NewItemScreen({ route, navigation }: { route: any; navigation: a
     } finally { setBusy(false) }
   }
 
-  if (categories.loading || brands.loading || grades.loading || (editItemId && !editing.data)) {
+  if (categories.loading || brands.loading || (editItemId && !editing.data)) {
     return <View style={{ flex: 1, backgroundColor: t.colors.bg }}><Loading /></View>
   }
 
@@ -220,8 +220,8 @@ export function NewItemScreen({ route, navigation }: { route: any; navigation: a
       </View>
 
       <Card style={{ gap: t.space.x3 }}>
-        <SectionTitle>Condition you think it is</SectionTitle>
-        <ChipRow options={(grades.data ?? []).filter((g) => g.isActive).sort((a, b) => b.rank - a.rank).map((g) => ({ value: g.code, label: g.code }))} selected={declaredGradeCode} onSelect={setDeclaredGradeCode} />
+        <SectionTitle>What condition is it in?</SectionTitle>
+        <GradePicker value={declaredGradeCode} onChange={setDeclaredGradeCode} />
         <Muted size={t.size.xs}>We'll inspect and grade it independently — this is just your estimate.</Muted>
       </Card>
 

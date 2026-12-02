@@ -3,7 +3,7 @@ import { notify } from '../components/Confirm'
 import { Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { api, isSeller, money, STATE_LABELS, useApi, useSession, type ConsignmentItem, type Theme } from '@trueglaz/core'
+import { api, gradeText, isSeller, money, STATE_LABELS, useApi, useSession, type ConsignmentItem, type Theme } from '@trueglaz/core'
 import { PageTitle } from '../components/kit'
 import { Txt, useLargeText } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
@@ -147,7 +147,7 @@ function SellerDashboard({ navigation, insets }: { navigation: any; insets: { to
               <Txt style={{ color: look.fg, fontSize: 11, fontWeight: t.weight.bold as never }}>{look.label}</Txt>
             </View>
             <Muted size={t.size.xs}>
-              {money(i.askingAmountMinor)} asking{i.assignedGradeCode ? ` · graded ${i.assignedGradeCode}` : ''}{' · '}
+              {money(i.askingAmountMinor)} asking{i.assignedGradeCode ? ` · graded ${gradeText(i.assignedGradeCode)}` : ''}{' · '}
               <Txt style={{ color: t.colors.textMuted, fontFamily: t.font.mono, fontSize: 11 }}>{i.internalSku}</Txt>
             </Muted>
           </View>

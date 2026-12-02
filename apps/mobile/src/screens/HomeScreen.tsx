@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { api, isSeller, money, useApi, useSession, type BuyerHome, type HomeListing, type HomeSale, type Theme, type VaultItem } from '@trueglaz/core'
+import { api, gradeText, isSeller, money, useApi, useSession, type BuyerHome, type HomeListing, type HomeSale, type Theme, type VaultItem } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
 import { mediaUri, sizedUri } from '../components/ModelImage'
@@ -207,7 +207,7 @@ function SoldCard({ s, t, img }: { s: HomeSale; t: Theme; img: string | null }) 
         <PhotoBadge label="Sold" />
       </View>
       <Txt numberOfLines={1} style={{ color: t.colors.text, fontSize: t.size.sm, fontWeight: t.weight.bold as never, marginTop: 8 }}>{s.title.split('·')[0].trim()}</Txt>
-      <Txt style={{ color: t.colors.textMuted, fontSize: t.size.xs }}>{s.gradeCode} · {money(s.priceMinor)}</Txt>
+      <Txt style={{ color: t.colors.textMuted, fontSize: t.size.xs }}>{gradeText(s.gradeCode)} · {money(s.priceMinor)}</Txt>
     </View>
   )
 }

@@ -7,7 +7,7 @@
  */
 import { Image, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { money, PHOTO_BG, type Theme } from '@trueglaz/core'
+import { gradeOf, gradeText, money, PHOTO_BG, useGrades, type Theme } from '@trueglaz/core'
 import { TIGHT_FONT_SCALE, Txt } from './Txt'
 import { useTheme } from '../theme/ThemeContext'
 
@@ -178,6 +178,81 @@ export function PhotoBadge({ label, tone = 'dark', right }: { label: string; ton
   )
 }
 
+/**
+ * Grade badge (TG-223): the letter in a filled circle, then the word, "A+ Like new".
+ * Green for A+ and A, navy for B and C, amber for D. Never the TG code.
+ */
+export function GradeBadge({ code, size = 'md', style }: { code: string | null | undefined; size?: 'sm' | 'md' | 'lg'; style?: StyleProp<ViewStyle> }) {
+  const t = useTheme()
+  const grades = useGrades()
+  const g = gradeOf(code, grades)
+  if (!g) return null
+  const solid = g.tone === 'top' ? t.colors.good : g.tone === 'low' ? t.colors.warn : t.colors.text
+  const soft = g.tone === 'top' ? t.colors.goodSoft : g.tone === 'low' ? t.colors.warnSoft : t.colors.bgSunken
+  const fg = g.tone === 'mid' ? t.colors.text : solid
+  const font = size === 'lg' ? 15 : size === 'sm' ? 11 : 12
+  const circle = size === 'lg' ? 26 : size === 'sm' ? 18 : 20
+  return (
+    <View accessible accessibilityLabel={`Grade ${gradeText(code, grades)}`}
+      style={[{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5, paddingLeft: 2, paddingRight: 9, paddingVertical: 2,
+        borderRadius: t.radius.pill, backgroundColor: soft }, style]}>
+      <View style={{ minWidth: circle + 4, height: circle, paddingHorizontal: 4, borderRadius: circle, backgroundColor: solid, alignItems: 'center', justifyContent: 'center' }}>
+        <Txt maxFontSizeMultiplier={TIGHT_FONT_SCALE} style={{ color: t.colors.bgRaised, fontSize: font - 1, fontWeight: t.weight.bold as never }}>{g.letter}</Txt>
+      </View>
+      {!!g.label && <Txt maxFontSizeMultiplier={TIGHT_FONT_SCALE} style={{ color: fg, fontSize: font, fontWeight: t.weight.bold as never }}>{g.label}</Txt>}
+    </View>
+  )
+}
+
+/** Where a grade sits on the D to A+ scale (TG-223), with what it means. */
+export function GradeSummary({ code }: { code: string }) {
+  const t = useTheme()
+  const grades = useGrades()
+  const g = gradeOf(code, grades)
+  if (!g) return null
+  const scale = [...grades].sort((a, b) => a.rank - b.rank)
+  const on = g.tone === 'top' ? t.colors.good : g.tone === 'low' ? t.colors.warn : t.colors.text
+  return (
+    <View style={{ gap: t.space.x2 }}>
+      <GradeBadge code={code} size="lg" />
+      <Txt style={{ fontSize: t.size.sm, color: t.colors.textMuted }}>{g.meaning} Checked by a TrueGlaz technician.</Txt>
+      <View accessible accessibilityLabel={`Grade ${g.letter} on a scale from ${scale[0]?.letter} to ${scale[scale.length - 1]?.letter}`}
+        style={{ flexDirection: 'row', gap: 4 }}>
+        {scale.map((x) => (
+          <View key={x.code} style={{ flex: 1, paddingVertical: 3, borderRadius: 6, alignItems: 'center', backgroundColor: x.code === g.code ? on : t.colors.bgSunken }}>
+            <Txt maxFontSizeMultiplier={TIGHT_FONT_SCALE} style={{ fontSize: 11, fontWeight: t.weight.bold as never, color: x.code === g.code ? t.colors.bgRaised : t.colors.textMuted }}>{x.letter}</Txt>
+          </View>
+        ))}
+      </View>
+    </View>
+  )
+}
+
+/** Choosing a condition (TG-223): one card per grade, letter and word, with what it means. */
+export function GradePicker({ value, onChange }: { value: string | null; onChange: (code: string) => void }) {
+  const t = useTheme()
+  const grades = useGrades()
+  return (
+    <View accessibilityRole="radiogroup" style={{ gap: t.space.x2 }}>
+      {grades.map((g) => {
+        const on = value === g.code
+        return (
+          <Pressable key={g.code} onPress={() => onChange(g.code)} accessibilityRole="radio" accessibilityState={{ checked: on }}
+            accessibilityLabel={`${gradeText(g.code, grades)}. ${g.meaning}`}
+            style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start', padding: 12, borderRadius: t.radius.md, backgroundColor: t.colors.bgRaised,
+              borderWidth: on ? 2 : 1, borderColor: on ? t.colors.text : t.colors.border }}>
+            <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={20} color={on ? t.colors.text : t.colors.textMuted} style={{ marginTop: 1 }} />
+            <View style={{ flex: 1, gap: 4 }}>
+              <GradeBadge code={g.code} />
+              <Txt style={{ fontSize: t.size.sm, color: t.colors.textMuted }}>{g.meaning}</Txt>
+            </View>
+          </Pressable>
+        )
+      })}
+    </View>
+  )
+}
+
 export type CardGear = {
   title: string; brandName?: string | null; gradeCode: string; priceMinor: number
   msrpMinor?: number | null; savedPct?: number | null; categorySlug?: string | null
@@ -203,10 +278,10 @@ export function ProductCard({ g, img, width, height = 176, onPress, onAction, ac
     // inside it: a button inside a button is one element to VoiceOver and TalkBack, and
     // Buy could not be reached on its own.
     <View style={[{ width }, style]}>
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${name}, ${g.gradeCode}, ${money(g.priceMinor)}`}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${name}, grade ${gradeText(g.gradeCode)}, ${money(g.priceMinor)}`}>
       <View>
         <GearArt uri={img} lens={isLens(g)} brand={g.brandName} width={width} height={height} />
-        <PhotoBadge label={g.gradeCode} />
+        <GradeBadge code={g.gradeCode} size="sm" style={{ position: 'absolute', top: 8, left: 8 }} />
         {g.savedPct != null && g.savedPct > 0 && <PhotoBadge label={`-${g.savedPct}%`} tone="cta" right />}
       </View>
       <View style={{ marginTop: 18, gap: 2 }}>

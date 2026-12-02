@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  gradeStaffText,
   api, money, useApi, useSession, isStaff,
   type ConsignmentItem, type NextState,
 } from '@trueglaz/core'
@@ -240,7 +241,7 @@ export function InventoryDashboard() {
                   </span>
                 )}
               </td>
-              <td>{(item as any).assignedGradeCode ?? (item as any).declaredGradeCode ?? '—'}</td>
+              <td>{gradeStaffText((item as any).assignedGradeCode ?? (item as any).declaredGradeCode)}</td>
               <td className="q__num">
                 <span className="inv__price">{money((item as any).askingAmountMinor || 0)}</span>
                 <span className="inv__floor tg-muted">

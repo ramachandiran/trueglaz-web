@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { STATE_LABELS, dateOnly, dateTime, money, type InventoryRow } from '@trueglaz/core'
-import { StateBadge } from './ui'
+import { STATE_LABELS, dateOnly, gradeStaffText, dateTime, money, type InventoryRow } from '@trueglaz/core'
+import { GradeBadge, StateBadge } from './ui'
 import './InventoryTable.css'
 
 /**
@@ -122,7 +122,7 @@ export function InventoryTable({ rows }: { rows: InventoryRow[] }) {
                   <td>{r.categoryName ?? '—'}</td>
                   <td><StateBadge state={r.currentState} /></td>
                   <td>
-                    {r.assignedGradeCode ?? <span className="tg-muted">{r.declaredGradeCode} declared</span>}
+                    {r.assignedGradeCode ? <GradeBadge code={r.assignedGradeCode} staff /> : <span className="tg-muted">{gradeStaffText(r.declaredGradeCode)} declared</span>}
                   </td>
                   <td>{r.sellerName ?? '—'}</td>
                   <td>{r.binCode ?? <span className="tg-muted">—</span>}</td>
@@ -181,8 +181,8 @@ function ItemDossier({ row: r, onClose }: { row: InventoryRow; onClose: () => vo
         </Group>
 
         <Group title="Condition">
-          <Fact k="Seller declared" v={r.declaredGradeCode} />
-          <Fact k="Graded by us" v={r.assignedGradeCode} />
+          <Fact k="Seller declared" v={r.declaredGradeCode ? gradeStaffText(r.declaredGradeCode) : null} />
+          <Fact k="Graded by us" v={r.assignedGradeCode ? gradeStaffText(r.assignedGradeCode) : null} />
           <Fact k="Under warranty" v={yesNo(r.underWarranty)} />
           <Fact k="Comes with" v={comesWith(r)} />
           <Fact k="Shutter count" v={r.shutterCount?.toLocaleString()} />

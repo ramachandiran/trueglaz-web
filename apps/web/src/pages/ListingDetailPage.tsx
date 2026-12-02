@@ -5,7 +5,7 @@ import { useApi } from '@trueglaz/core'
 import { Timeline } from '../components/Timeline'
 import { InspectionReport } from '../components/InspectionReport'
 import { photoKindFor } from '../components/GearPhoto'
-import { ErrorNote, GradeBadge, Loading, SeverityBadge } from '../components/ui'
+import { ErrorNote, GradeSummary, Loading, SeverityBadge } from '../components/ui'
 import { buildTimeline, type RenderedReport } from '@trueglaz/core'
 import { dateOnly, dateTime, money } from '@trueglaz/core'
 import './DetailPage.css'
@@ -74,12 +74,7 @@ export function ListingDetailPage() {
           <h1 className="product__title">{title}</h1>
           <p className="product__sku tg-mono tg-muted">{d.internalSku}</p>
 
-          <div className="product__grade">
-            <GradeBadge code={d.listing.gradeCode} />
-            {d.gradeLabel && <strong>{d.gradeLabel}</strong>}
-            {d.gradePosition && <span className="tg-muted">· {d.gradePosition}</span>}
-          </div>
-          {d.gradeDefinition && <p className="product__grade-def tg-muted">{d.gradeDefinition}</p>}
+          <GradeSummary code={d.listing.gradeCode} />
 
           <hr className="product__rule" />
 

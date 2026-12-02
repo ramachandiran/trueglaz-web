@@ -5,7 +5,7 @@ import {
   type OrderLineSummary, type OrderSummary, type ReturnForBuyer, type ReturnEvidence,
 } from '@trueglaz/core'
 import { photoKindFor } from '../components/GearPhoto'
-import { Empty, ErrorNote, Loading } from '../components/ui'
+import { Empty, ErrorNote, GradeBadge, Loading } from '../components/ui'
 import './OrdersPage.css'
 import { ModelPhoto } from '../components/ModelPhoto'
 import { LineHistory } from '../components/LineHistory'
@@ -232,7 +232,7 @@ function OrderCard({ order, onChanged }: { order: OrderSummary; onChanged: () =>
 }
 
 /** "bluedart" is a code; the buyer is told to hand a parcel to Blue Dart. */
-/** What the buyer bought, without the grade code the listing title ends in: "EOS R5 · TG-9" -> "EOS R5". */
+/** What the buyer bought, without the grade the listing title ends in: "EOS R5 · Grade A" -> "EOS R5". */
 function modelText(title: string): string {
   return title.split('·')[0].trim()
 }
@@ -270,16 +270,11 @@ function LineRow({
 
       <div className="line__main">
         {itemLink
-          ? <Link to={itemLink.pathname} state={itemLink.state} className="line__title">{line.title}</Link>
-          : <span className="line__title">{line.title}</span>}
+          ? <Link to={itemLink.pathname} state={itemLink.state} className="line__title">{modelText(line.title)}</Link>
+          : <span className="line__title">{modelText(line.title)}</span>}
 
         <p className="line__facts">
-          {line.gradeLabel && <span className="line__grade">{line.gradeLabel}</span>}
-          {/* Titles generated at listing time already end in the grade code, and
-              repeating it beside them reads as a stutter. */}
-          {!line.title.endsWith(line.gradeCodeAtSale) && (
-            <span className="tg-mono line__code">{line.gradeCodeAtSale}</span>
-          )}
+          <GradeBadge code={line.gradeCodeAtSale} />
           <span className="line__price">{money(line.itemPriceMinor)}</span>
         </p>
 

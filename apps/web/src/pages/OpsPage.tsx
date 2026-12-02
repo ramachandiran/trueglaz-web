@@ -1,10 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
+  gradeStaffText, titleWithoutGrade,
   api, ApiError, dateOnly, dateTime, isStaff, money, relative, useApi, useSession,
   type ConsignmentItem, type InboundClock, type ManagedListing, type ReviewRequest, type Submission, type Technician,
 } from '@trueglaz/core'
-import { StateBadge } from '../components/ui'
+import { GradeBadge, StateBadge } from '../components/ui'
 import { QueueScreen } from '../components/QueueScreen'
 import { pageOf, useClearParams, useQueryState } from '../components/useQueryState'
 import { ActionDialog, Comment, Facts, Field, ReceiveDialog } from '../components/OpsDialogs'
@@ -707,7 +708,7 @@ function InspectTable({
               </td>
             )}
             <ItemCell item={i} names={names} />
-            <td>{i.declaredGradeCode}</td>
+            <td><GradeBadge code={i.declaredGradeCode} staff /></td>
             <td onClick={(e) => e.stopPropagation()}>
               {i.currentState === 'RECEIVED' && staff
                 ? <AssignSelect item={i} title={label(i)} roster={roster} reload={reload} dialog={d} />
@@ -725,7 +726,7 @@ function InspectTable({
                   <button className="tg-button tg-button--primary" onClick={() => d.open(
                     <ActionDialog key={i.id} title={`Start inspecting ${label(i)}?`} confirmLabel="Start inspection"
                       run={() => api.startInspection(i.id)} onClose={d.close} onDone={() => navigate(`/admin/operations/inspect/${i.id}`)}>
-                      <Facts rows={[['Unit', i.internalSku], ['Declared', i.declaredGradeCode], ['Bench', bench(i.assignedTechnicianUserId) ?? 'unassigned']]} />
+                      <Facts rows={[['Unit', i.internalSku], ['Declared', gradeStaffText(i.declaredGradeCode)], ['Bench', bench(i.assignedTechnicianUserId) ?? 'unassigned']]} />
                       <p className="opsd__hint">Opens the inspection report. Answers save as you go.</p>
                     </ActionDialog>,
                   )}>Start inspection</button>
@@ -755,7 +756,7 @@ function PricingTable({ rows, names, reload }: { rows: ConsignmentItem[]; names:
   const d = useDialog()
   const label = (i: ConsignmentItem) => itemTitle(i, names) ?? i.internalSku
   const facts = (i: ConsignmentItem): Array<[string, ReactNode]> => [
-    ['Unit', i.internalSku], ['Grade', i.assignedGradeCode ?? '—'], ['Seller asked', money(i.askingAmountMinor)],
+    ['Unit', i.internalSku], ['Grade', gradeStaffText(i.assignedGradeCode)], ['Seller asked', money(i.askingAmountMinor)],
     ['Seller floor', i.floorAmountMinor != null ? money(i.floorAmountMinor) : '—'],
   ]
   return (
@@ -775,8 +776,8 @@ function PricingTable({ rows, names, reload }: { rows: ConsignmentItem[]; names:
           {rows.map((i) => (
             <tr key={i.id} className="q__row--click" onClick={() => navigate(`/items/${i.id}`)}>
               {/* Pricing takes the fee snapshot: it is what the payout will read, whatever the fee table says later. */}
-              <ItemCell item={i} names={names} meta={`declared ${i.declaredGradeCode} · takes the fee snapshot`} />
-              <td><span className="tg-badge tg-badge--accent">{i.assignedGradeCode}</span></td>
+              <ItemCell item={i} names={names} meta={`declared ${gradeStaffText(i.declaredGradeCode)} · takes the fee snapshot`} />
+              <td><GradeBadge code={i.assignedGradeCode} staff /></td>
               <td className="q__num">{money(i.askingAmountMinor)}</td>
               <td className="q__num">{i.floorAmountMinor != null ? money(i.floorAmountMinor) : '—'}</td>
               <UpdatedCell at={i.updatedAt} />
@@ -848,10 +849,10 @@ function ListedTable({ rows, reload }: { rows: ManagedListing[]; reload: () => v
           {rows.map((l) => (
             <tr key={l.listingId}>
               <td>
-                <Link to={`/listings/${l.listingId}`} className="ops__id">{l.title}</Link>
+                <Link to={`/listings/${l.listingId}`} className="ops__id">{titleWithoutGrade(l.title)}</Link>
                 <span className="ops__gear tg-mono">{l.internalSku}</span>
               </td>
-              <td><span className="tg-badge tg-badge--accent">{l.gradeCode}</span></td>
+              <td><GradeBadge code={l.gradeCode} staff /></td>
               <td>{l.sellerName ?? '—'}</td>
               <td className="q__num">{l.floorMinor != null ? money(l.floorMinor) : '—'}</td>
               <td className="q__num"><strong>{money(l.priceMinor)}</strong></td>
@@ -875,7 +876,7 @@ function RepriceDialog({ l, onClose, onDone }: { l: ManagedListing; onClose: () 
   const minor = Math.round(Number(amount) * 100)
   const belowFloor = l.floorMinor != null && minor < l.floorMinor
   return (
-    <ActionDialog title={`Change the price of ${l.title}?`} confirmLabel="Change price" ready={minor > 0 && !belowFloor && minor !== l.priceMinor}
+    <ActionDialog title={`Change the price of ${titleWithoutGrade(l.title)}?`} confirmLabel="Change price" ready={minor > 0 && !belowFloor && minor !== l.priceMinor}
       onClose={onClose} onDone={onDone} run={() => api.changeListingPrice(l.listingId, minor, 'staff_override')}>
       <Facts rows={[['Unit', l.internalSku], ['Seller', l.sellerName ?? '—'], ['Now', money(l.priceMinor)], ['Seller floor', l.floorMinor != null ? money(l.floorMinor) : '—']]} />
       <Field label="New price (₹)" required hint={belowFloor ? "Below the seller's floor; it would be refused." : 'The seller is told.'}>
@@ -917,7 +918,7 @@ function RequestTable({ rows, reload }: { rows: ReviewRequest[]; reload: () => v
               </td>
               <td className="q__num">
                 {r.maxPriceMinor != null ? money(r.maxPriceMinor) : '—'}
-                {r.minGradeCode && <span className="ops__gear">{r.minGradeCode} or better</span>}
+                {r.minGradeCode && <span className="ops__gear">{gradeStaffText(r.minGradeCode)} or better</span>}
               </td>
               <td className="tg-muted">{r.createdAt ? dateOnly(r.createdAt) : '—'}</td>
               <UpdatedCell at={latest(r.updatedAt, r.createdAt)} />

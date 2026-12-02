@@ -609,7 +609,6 @@ export function CheckoutPage() {
         <p className="co__sum-title">{title}</p>
         <div className="co__sum-badges">
           <GradeBadge code={d.listing.gradeCode} />
-          {d.gradeLabel && <span className="co__muted">{d.gradeLabel}</span>}
         </div>
         <dl className="co__lines">
           <div><dt>Item</dt><dd>{money(subtotal)}</dd></div>

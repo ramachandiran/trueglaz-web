@@ -23,3 +23,39 @@
   text-align: center;
 }
 .ui-empty__hint { margin: var(--tg-space-2) 0 0; font-size: var(--tg-text-sm); }
+
+/* Grade badge (TG-223): letter in a circle, then the word. */
+.grade { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 2px; border-radius: var(--tg-radius-pill);
+  font-size: var(--tg-text-sm); font-weight: 600; line-height: 1.2; white-space: nowrap; vertical-align: middle; }
+.grade__letter { display: inline-grid; place-items: center; min-width: 24px; height: 20px; padding: 0 5px; border-radius: var(--tg-radius-pill);
+  font-size: 12px; font-weight: 700; }
+.grade__code { font-family: var(--tg-font-mono); font-size: 11px; font-weight: 500; color: var(--tg-text-muted); }
+.grade--top { background: var(--tg-good-soft); color: var(--tg-good); }
+.grade--top .grade__letter { background: var(--tg-good); color: var(--tg-bg-raised); }
+.grade--mid { background: color-mix(in srgb, var(--tg-text) 9%, var(--tg-bg-raised)); color: var(--tg-text); }
+.grade--mid .grade__letter { background: var(--tg-text); color: var(--tg-bg-raised); }
+.grade--low { background: var(--tg-warn-soft); color: var(--tg-warn); }
+.grade--low .grade__letter { background: var(--tg-warn); color: var(--tg-bg-raised); }
+.grade--lg { font-size: var(--tg-text-md); padding: 3px 12px 3px 3px; gap: 8px; }
+.grade--lg .grade__letter { min-width: 30px; height: 26px; font-size: 14px; }
+
+/* Listing condition block (TG-223). */
+.grade-sum { display: grid; gap: var(--tg-space-2); justify-items: start; margin: var(--tg-space-2) 0; }
+.grade-sum__meaning { margin: 0; color: var(--tg-text-muted); }
+.grade-sum__scale { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; width: 100%; max-width: 360px; }
+.grade-sum__scale li { flex: 1; text-align: center; font-size: 11px; font-weight: 700; padding: 3px 0; border-radius: 6px;
+  background: var(--tg-bg-sunken); color: var(--tg-text-muted); }
+.grade-sum__scale li.is-on.is-top { background: var(--tg-good); color: var(--tg-bg-raised); }
+.grade-sum__scale li.is-on.is-mid { background: var(--tg-text); color: var(--tg-bg-raised); }
+.grade-sum__scale li.is-on.is-low { background: var(--tg-warn); color: var(--tg-bg-raised); }
+
+/* Condition picker (TG-223). */
+.grade-pick { display: grid; gap: var(--tg-space-2); }
+.grade-pick__opt { display: flex; gap: var(--tg-space-3); align-items: flex-start; padding: 10px 12px; border: 1px solid var(--tg-border);
+  border-radius: var(--tg-radius-md); background: var(--tg-bg-raised); cursor: pointer; }
+.grade-pick__opt:hover { border-color: var(--tg-border-strong); }
+.grade-pick__opt.is-on { border-color: var(--tg-text); box-shadow: inset 0 0 0 1px var(--tg-text); }
+.grade-pick__opt input { margin-top: 4px; accent-color: var(--tg-brand); }
+.grade-pick__opt:has(input:focus-visible) { outline: 2px solid var(--tg-accent); outline-offset: 2px; }
+.grade-pick__body { display: grid; gap: 4px; justify-items: start; }
+.grade-pick__meaning { font-size: var(--tg-text-sm); color: var(--tg-text-muted); }
