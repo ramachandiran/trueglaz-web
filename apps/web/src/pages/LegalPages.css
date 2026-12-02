@@ -12,26 +12,6 @@
 .legal__section p { margin: 0 0 var(--tg-space-3); max-width: 70ch; }
 .legal__section ul { margin: 0 0 var(--tg-space-3); padding-left: 1.3em; display: grid; gap: var(--tg-space-2); max-width: 70ch; }
 
-.contact { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: var(--tg-space-4); align-items: start; }
-@media (max-width: 800px) { .contact { grid-template-columns: minmax(0, 1fr); } }
-.contact__card { padding: var(--tg-space-5); }
-.contact__card h2 { margin: 0 0 var(--tg-space-3); font-size: 1.15rem; }
-.contact__list { margin: 0; display: grid; gap: var(--tg-space-3); }
-.contact__list dt { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--tg-text-muted); }
-.contact__list dd { margin: 2px 0 0; overflow-wrap: anywhere; }
-.contact__note { margin: var(--tg-space-4) 0 0; font-size: 0.92rem; color: var(--tg-text-muted); line-height: 1.5; }
-.contact__form { display: grid; grid-template-columns: 1fr 1fr; gap: var(--tg-space-3); }
-@media (max-width: 520px) { .contact__form { grid-template-columns: minmax(0, 1fr); } }
-.contact__field { display: flex; flex-direction: column; gap: 6px; font-size: 0.92rem; font-weight: 500; min-width: 0; }
-.contact__field--wide, .contact__error, .contact__actions { grid-column: 1 / -1; }
-.contact__msg { resize: vertical; min-height: 140px; font: inherit; line-height: 1.5; }
-.contact__count { align-self: flex-end; font-weight: 400; }
-.contact__trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
-.contact__error { margin: 0; color: var(--tg-bad); font-size: 0.92rem; }
-.contact__actions { display: flex; align-items: center; gap: var(--tg-space-3); flex-wrap: wrap; }
-.contact__privacy { font-size: 0.85rem; }
-.contact__sent { display: grid; gap: var(--tg-space-2); justify-items: start; background: var(--tg-good-soft); color: var(--tg-good); border-radius: var(--tg-radius-md); padding: var(--tg-space-4); }
-.contact__sent p { margin: 0; color: var(--tg-text); }
 
 /* Returns and refund policy: the three answers people come for, first. */
 .legal__glance { padding: var(--tg-space-4) var(--tg-space-5); }
@@ -42,3 +22,17 @@
 .legal__glance dd { margin: 0; }
 .legal__section ol { margin: 0 0 var(--tg-space-3); padding-left: 1.3em; display: grid; gap: var(--tg-space-2); max-width: 70ch; }
 @media (max-width: 520px) { .legal__glance dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+/* Contact us: one card per way to reach us. */
+.reach { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--tg-space-4); }
+.reach__card { display: flex; flex-direction: column; gap: 6px; padding: var(--tg-space-5); color: inherit; text-decoration: none; min-width: 0; }
+a.reach__card:hover { border-color: var(--tg-border-strong); }
+a.reach__card:hover .reach__value { text-decoration: underline; }
+a.reach__card:focus-visible { outline: 2px solid var(--tg-accent); outline-offset: 2px; }
+.reach__label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--tg-text-muted); }
+.reach__value { font-size: 1.15rem; font-weight: 600; overflow-wrap: anywhere; }
+.reach__address { font-style: normal; font-weight: 500; font-size: 1rem; line-height: 1.5; }
+.reach__hint { font-size: 0.9rem; color: var(--tg-text-muted); }
+.reach__facts { margin: 0; display: grid; gap: var(--tg-space-2); }
+.reach__facts dt { font-size: 0.85rem; color: var(--tg-text-muted); }
+.reach__facts dd { margin: 0; overflow-wrap: anywhere; }

@@ -96,8 +96,8 @@ export function RefundPolicyPage() {
       <section id="help" className="legal__section">
         <h2>Need help?</h2>
         <p>
-          Write to {email ? <a href={`mailto:${email}`}>{email}</a> : 'our support team'}, or use our{' '}
-          <Link to="/contact">contact form</Link> and include your order number. Complaints are handled as described under{' '}
+          Write to {email ? <a href={`mailto:${email}`}>{email}</a> : 'our support team'} and include your order number, or see
+          our <Link to="/contact">Contact us</Link> page for every way to reach us. Complaints are handled as described under{' '}
           <Link to="/terms#grievances">Grievances</Link>.
         </p>
         <p className="tg-muted">

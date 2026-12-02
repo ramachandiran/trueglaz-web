@@ -1443,15 +1443,6 @@ export interface Meta {
   } | null
 }
 
-/** A message from the Contact us form (TG-222). `website` is the hidden field only bots fill in. */
-export interface ContactMessage {
-  name: string
-  email: string
-  topic: 'order' | 'return' | 'selling' | 'account' | 'other'
-  orderNumber?: string
-  message: string
-  website?: string
-}
 
 /** One option on the signup form's genre box. */
 export interface PhotographyGenre {
