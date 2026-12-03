@@ -76,11 +76,11 @@ export function PanCard({ current, defaultName, onSaved }: {
       {current?.status === 'rejected' && (
         <View style={{ backgroundColor: t.colors.warnSoft, borderRadius: t.radius.md, padding: t.space.x3 }}>
           <Txt style={{ color: t.colors.warn, fontWeight: t.weight.bold as never, fontSize: t.size.sm }}>
-            We could not accept the PAN you sent{current.rejectedReason ? `: ${current.rejectedReason}` : ''}. Please add it again.
+            {current.rejectedReason ? `Please upload your PAN card again. ${current.rejectedReason}` : 'Please upload your PAN card again.'}
           </Txt>
         </View>
       )}
-      <SectionTitle>Add your PAN card</SectionTitle>
+      <SectionTitle>{current && current.status !== 'none' ? 'Update your PAN card' : 'Add your PAN card'}</SectionTitle>
       <Muted size={t.size.xs}>Type your PAN, then add a photo of the front of the card.</Muted>
 
       <Field label="PAN number" value={pan} onChangeText={(v) => setPan(normalisePan(v))} placeholder="ABCDE1234F"

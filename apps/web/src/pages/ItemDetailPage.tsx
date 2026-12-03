@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, isStaff, useSession } from '@trueglaz/core'
 import { useApi } from '@trueglaz/core'
@@ -9,6 +9,7 @@ import { SellerPriceDecision } from '../components/SellerPriceDecision'
 import { ShipToUs } from '../components/ShipToUs'
 import { AssignTechnician } from '../components/AssignTechnician'
 import { WithdrawListing } from '../components/WithdrawListing'
+import { PriceCutDialog } from '../components/PriceCutDialog'
 import { Timeline } from '../components/Timeline'
 import { ErrorNote, GradeBadge, GradeText, Loading, SeverityBadge, StateBadge } from '../components/ui'
 import { buildTimeline, progressOf, STATE_BLURBS, STATE_LABELS } from '@trueglaz/core'
@@ -21,6 +22,7 @@ const BENCH_STATES = ['RECEIVED', 'IN_INSPECTION', 'RE_INSPECTION', 'RETURN_RECE
 
 export function ItemDetailPage() {
   const { id = '' } = useParams()
+  const [cutOpen, setCutOpen] = useState(false)
   const nav = useNavigate()
   const { session } = useSession()
   const { data, error, loading, reload } = useApi(() => api.item(id), [id])
@@ -156,6 +158,15 @@ export function ItemDetailPage() {
           onDone={() => { reload(); report.reload() }}
           suppressEmptyNote={!!pendingApproval}
         />
+
+        {/* TG-227: the owner can lower the price to sell faster. */}
+        {session?.userId === item.sellerUserId && item.currentState === 'LISTED' && (
+          <button className="tg-button tg-button--primary" onClick={() => setCutOpen(true)}>Lower the price</button>
+        )}
+        {cutOpen && (
+          <PriceCutDialog itemId={id} title={modelName ?? item.modelFreeText ?? item.internalSku} onClose={() => setCutOpen(false)}
+            onDone={() => { setCutOpen(false); reload() }} />
+        )}
 
         {/* The owner's own exit, only while the item is simply on sale. */}
         {session?.userId === item.sellerUserId && ['LISTED', 'UNSOLD_REVIEW'].includes(item.currentState) && (

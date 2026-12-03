@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ActivityIndicator, Linking, Pressable, ScrollView, Switch, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { api, dateOnly, isSeller, useApi, useSession, type Theme } from '@trueglaz/core'
+import { api, dateOnly, isSeller, panStatusLabel, useApi, useSession, type Theme } from '@trueglaz/core'
 import { Txt, useLargeText } from '../components/Txt'
 import { useTheme, useThemeMode, type ThemeMode } from '../theme/ThemeContext'
 import { Muted } from '../components/ui'
@@ -32,6 +32,8 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
   const orders = useApi(() => api.myOrders(), [])
   const wanted = useApi(() => api.myRequests(), [])
   const items = useApi(() => (seller ? api.myItems() : Promise.resolve(null)), [seller])
+  // TG-226: sellers see where their PAN stands and can update it.
+  const pan = useApi(() => (seller ? api.pan() : Promise.resolve(null)), [seller])
   const meta = useApi(() => api.meta(), [])
   const [sheet, setSheet] = useState<'edit' | 'appearance' | 'help' | null>(null)
   const [push, setPush] = useState<boolean | null>(null)
@@ -40,7 +42,7 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
 
   useEffect(() => {
     const refresh = () => {
-      profile.reload(); orders.reload(); wanted.reload()
+      profile.reload(); orders.reload(); wanted.reload(); pan.reload()
       pushIsOn().then(setPush).catch(() => setPush(false))
     }
     pushIsOn().then(setPush).catch(() => setPush(false))
@@ -98,6 +100,11 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
             <Row t={t} icon="card-outline" title="Payout account"
               value={p ? (p.payoutAccount ? (p.payoutAccount.method === 'upi' ? 'UPI' : `Bank ··${p.payoutAccount.accountLast4 ?? ''}`) : 'Not set') : undefined}
               onPress={() => navigation.navigate('PayoutAccount')} />
+          )}
+          {seller && (
+            <Row t={t} icon="id-card-outline" title="PAN card"
+              value={pan.data ? panStatusLabel(pan.data.status).text : undefined}
+              onPress={() => navigation.navigate('AddPan')} />
           )}
           <Row t={t} icon="mail-unread-outline" title="Notifications" onPress={() => navigation.navigate('Notifications')}
             right={unread > 0 ? (

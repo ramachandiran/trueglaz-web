@@ -11,7 +11,7 @@ import type {
   EkycStarted, HomeView, KycDocumentView, MediaView, Mount, SellerApprovalView, UploadIntent, ReceiveInput, IntakeEvidence, Session, ShipmentLeg, SoldListing, StorageBin, Submission, SubmissionView, TransitionRule,
   StaffBuyingRow, StaffSellingRow, StaffUserDetail, StaffUserRow, Technician,
   CourierCharge, MonthCount, NewCourierCharge, Statement,
-  VaultItem, AddGearInput, InsuranceRequest, InsuranceQueueRow, ListingSearchResult, InsuranceStart, InsuranceTerms, InsuranceDocument, PanView, PanPhoto, StaffPanView, QuoteRequestInput, AddPolicyInput, InsuranceDeskDetail, NotificationSettings, DigilockerResult, StaffPayoutAccount,
+  VaultItem, AddGearInput, InsuranceRequest, InsuranceQueueRow, ListingSearchResult, InsuranceStart, InsuranceTerms, InsuranceDocument, PanView, PanPhoto, StaffPanView, PriceCutView, QuoteRequestInput, AddPolicyInput, InsuranceDeskDetail, NotificationSettings, DigilockerResult, StaffPayoutAccount,
   OrderLineEvent, ReturnEvidence, StaffOrderLine, DispatchInput, TeamView, TeamGrantResult, CancelRequest, StaffCancelRow, CancelDecision,
 } from './types'
 
@@ -991,7 +991,14 @@ export const api = {
   },
   staffPanReveal: (userId: string) => post<{ pan: string }>(`/staff/users/${userId}/pan/reveal`, {}),
   staffPanVerify: (userId: string) => post<StaffPanView | null>(`/staff/users/${userId}/pan/verify`, {}),
-  staffPanReject: (userId: string, reason: string) => post<StaffPanView | null>(`/staff/users/${userId}/pan/reject`, { reason }),
+  /** TG-226: ask the seller for a new upload; reason is one of PAN_REUPLOAD_REASONS. */
+  staffPanRequestUpload: (userId: string, reason: string, note?: string) =>
+    post<StaffPanView | null>(`/staff/users/${userId}/pan/request-upload`, { reason, note }),
+  /** TG-227: the seller lowers the price of their listed item. */
+  priceCut: (itemId: string, amountMinor?: number) =>
+    get<PriceCutView>(`/items/${itemId}/price-cut${amountMinor ? `?amount=${amountMinor}` : ''}`),
+  lowerPrice: (itemId: string, newAmountMinor: number, tellBuyers: boolean) =>
+    post<PriceCutView>(`/items/${itemId}/price-cut`, { newAmountMinor, tellBuyers }),
 
   /** A short-lived link to an insurance document (the owner, or staff). */
   insuranceDocumentLink: async (docId: string) => {

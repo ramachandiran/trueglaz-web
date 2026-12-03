@@ -23,6 +23,7 @@ import { OrderHistory, type HistoryEntry } from '../components/LineHistoryList'
 import { GearArt } from '../components/kit'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { confirm } from '../components/Confirm'
+import { PriceCutSheet } from '../components/PriceCutSheet'
 
 /** Where a seller can still call it off (TG-139), and how. */
 const WITHDRAW_BOX = ['SUBMITTED', 'PRE_APPROVED']
@@ -40,6 +41,7 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
   const photos = useApi(() => api.itemMedia(id), [id])
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [cutOpen, setCutOpen] = useState(false)
   
   // Back from Edit: read the draft again.
   useEffect(() => navigation.addListener('focus', () => { item.reload(); photos.reload() }), [navigation]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -296,10 +298,17 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
 
       {canWithdraw ? (
         <StickyFooter>
-          <Button label={WITHDRAW_LISTED.includes(state) ? 'Take it off sale' : 'Withdraw item'} variant="danger"
+          {state === 'LISTED' && live && (
+            <Button label="Lower the price" onPress={() => setCutOpen(true)} disabled={!!busy} style={{ flex: 1 }} />
+          )}
+          <Button label={WITHDRAW_LISTED.includes(state) ? 'Take it off sale' : 'Withdraw item'} variant={state === 'LISTED' && live ? 'ghost' : 'danger'}
             onPress={withdraw} loading={busy === 'withdraw'} disabled={!!busy} style={{ flex: 1 }} />
         </StickyFooter>
       ) : null}
+      {state === 'LISTED' && live && (
+        <PriceCutSheet itemId={id} title={title} visible={cutOpen} onClose={() => setCutOpen(false)}
+          onDone={() => { setCutOpen(false); item.reload() }} />
+      )}
     </View>
   )
 }

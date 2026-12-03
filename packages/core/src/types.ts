@@ -2231,6 +2231,8 @@ export interface PanView {
 
 export interface StaffPanView {
   status: 'submitted' | 'verified' | 'rejected'
+  /** The name the identity check confirmed, to compare with the card. */
+  identityName: string | null
   masked: string | null
   nameOnPan: string | null
   photoUrl: string | null
@@ -2248,4 +2250,53 @@ export function normalisePan(raw: string): string {
 }
 export function isValidPan(pan: string): boolean {
   return /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)
+}
+
+/** Why staff ask for a new PAN upload (TG-226), in their words. */
+export const PAN_REUPLOAD_REASONS: { code: string; label: string }[] = [
+  { code: 'blurred', label: 'Photo blurred' },
+  { code: 'corners', label: 'Corners cut off' },
+  { code: 'glare', label: 'Glare on the card' },
+  { code: 'name_mismatch', label: 'Name does not match' },
+  { code: 'number_mismatch', label: 'Number does not match' },
+  { code: 'other', label: 'Other' },
+]
+
+/** How a PAN status reads to the seller. */
+export function panStatusLabel(status: PanView['status']): { text: string; tone: 'good' | 'warn' | 'neutral' } {
+  switch (status) {
+    case 'verified': return { text: 'Verified', tone: 'good' }
+    case 'submitted': return { text: 'Waiting for our check', tone: 'neutral' }
+    case 'rejected': return { text: 'New upload needed', tone: 'warn' }
+    default: return { text: 'Not added', tone: 'warn' }
+  }
+}
+
+/** Why a payout is waiting, in the seller's words. */
+export function payoutHoldText(code: string | null | undefined): string | null {
+  switch (code) {
+    case 'pan_missing': return 'Waiting for your PAN'
+    case 'pan_unverified': return 'Waiting for our PAN check'
+    case 'payout_account_unverified': return 'Waiting for your bank details'
+    case 'kyc_lapsed': return 'Waiting for your identity check'
+    case 'open_return': return 'Return in progress'
+    case 'open_dispute': return 'Dispute in progress'
+    default: return code ? code.replace(/_/g, ' ') : null
+  }
+}
+
+export interface PriceCutOption { percent: number | null; amountMinor: number; netMinor: number; belowFloor: boolean }
+
+/** TG-227: what the seller sees on "Lower the price". */
+export interface PriceCutView {
+  listingId: string
+  currentMinor: number
+  currentNetMinor: number
+  floorMinor: number | null
+  listedSince: string | null
+  /** Set while the last cut is under 24 hours old. */
+  nextCutAt: string | null
+  buyersAsking: number
+  options: PriceCutOption[]
+  quote: PriceCutOption | null
 }

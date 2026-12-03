@@ -167,7 +167,7 @@ function AppStack() {
       <Root.Screen name="SellerItem" component={SellerItemScreen} options={{ headerShown: false }} />
       <Root.Screen name="NewItem" component={NewItemScreen} options={{ title: 'Add an item' }} />
       <Root.Screen name="StartSelling" component={StartSellingScreen} options={{ title: 'Start selling' }} />
-      <Root.Screen name="AddPan" component={AddPanScreen} options={{ title: 'Your PAN' }} />
+      <Root.Screen name="AddPan" component={AddPanScreen} options={{ title: 'PAN card' }} />
       <Root.Screen name="Notifications" component={NotificationsScreen} options={{ title: 'Notifications' }} />
       <Root.Screen name="Addresses" component={AddressesScreen} options={{ title: 'Addresses' }} />
       <Root.Screen name="Wishlist" component={WishlistScreen} options={{ headerShown: false }} />

@@ -24,7 +24,7 @@ export function routeForLink(link?: string | null): AppRoute | null {
     case 'sell': return { tab: 'Sell' }
     case 'vault': return { tab: 'Vault', params: id ? { itemId: id } : undefined }
     case 'catalog': return { tab: 'Shop' }
-    case 'profile': return hash === 'bank' ? { screen: 'PayoutAccount' } : hash === 'addresses' ? { screen: 'Addresses' } : { tab: 'Profile' }
+    case 'profile': return hash === 'bank' ? { screen: 'PayoutAccount' } : hash === 'pan' ? { screen: 'AddPan' } : hash === 'addresses' ? { screen: 'Addresses' } : { tab: 'Profile' }
     default: return null
   }
 }

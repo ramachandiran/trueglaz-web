@@ -3,7 +3,7 @@ import { useEscape } from '../components/useEscape'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   api, ApiError, dateOnly, money, useApi, HAPPY_PATH, STATE_LABELS,
-  type SellerApprovalView, type KycStatus, type PanView,
+  type SellerApprovalView, type KycStatus, type PanView, payoutHoldText,
 } from '@trueglaz/core'
 import { photoKindFor } from '../components/GearPhoto'
 import { Empty, ErrorNote, GradeBadge, GradeText, Loading, StateBadge } from '../components/ui'
@@ -575,9 +575,8 @@ function Payouts() {
                   <td><strong>{money(p.netMinor)}</strong></td>
                   <td>
                     <span className={`tg-badge ${p.state === 'paid' ? 'tg-badge--good' : p.state === 'on_hold' ? 'tg-badge--warn' : ''}`}>
-                      {p.state.replace(/_/g, ' ')}
+                      {p.state === 'on_hold' && p.holdReasonCode ? payoutHoldText(p.holdReasonCode) : p.state.replace(/_/g, ' ')}
                     </span>
-                    {p.holdReasonCode && <span className="tg-muted"> {p.holdReasonCode.replace(/_/g, ' ')}</span>}
                   </td>
                   <td className="tg-muted">{p.paidAt ? dateOnly(p.paidAt) : '—'}</td>
                 </tr>

@@ -2,10 +2,11 @@ import { ConfirmDialog, useConfirm } from '../components/ConfirmDialog'
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
-  api, ApiError, dateOnly, dateTime, useApi, useSession,
+  api, ApiError, dateOnly, dateTime, panStatusLabel, useApi, useSession, type PanView,
   type Address, type CodeSent, type Profile, type SessionInfo,
 } from '@trueglaz/core'
 import { KycPanel } from '../components/KycPanel'
+import { PanStep } from '../components/PanStep'
 import { NotificationsPanel } from '../components/NotificationsPanel'
 import { NotificationChoices } from '../components/NotificationChoices'
 import { AccountData } from '../components/AccountData'
@@ -22,6 +23,9 @@ import './ProfilePage.css'
 export function ProfilePage() {
   const profile = useApi(() => api.profile(), [])
   const kyc = useApi(() => api.myKyc(), [])
+  // TG-226: the PAN lives in the profile too, for sellers and people becoming one.
+  const pan = useApi(() => api.pan(), [])
+  const showPan = (pan.data?.status ?? 'none') !== 'none' || (kyc.data?.status ?? 'not_started') !== 'not_started'
   const { hash } = useLocation()
 
   // The account menu links straight to a section; without this the page just
@@ -67,6 +71,7 @@ export function ProfilePage() {
         <a href="#addresses">Addresses</a>
         <a href="#bank">Bank details</a>
         <a href="#identity">Identity</a>
+        {showPan && <a href="#pan">PAN card</a>}
         <a href="#security">Sign-in &amp; security</a>
         <a href="#your-data">Your data</a>
       </nav>
@@ -89,9 +94,60 @@ export function ProfilePage() {
         <KycPanel kyc={kyc} onChanged={profile.reload} />
       </section>
 
+      {showPan && <PanSection pan={pan} defaultName={kyc.data?.legalName ?? null} />}
+
       <Security me={me} onChanged={profile.reload} />
       <AccountData />
     </div>
+  )
+}
+
+/* -- PAN card (TG-226) -------------------------------------------------------- */
+
+/**
+ * The seller's PAN: its status, what staff asked for if they asked, and a way
+ * to update it. Every update goes back to our team, and payouts wait for it.
+ */
+function PanSection({ pan, defaultName }: { pan: ReturnType<typeof useApi<PanView>>; defaultName: string | null }) {
+  const [editing, setEditing] = useState(false)
+  const v = pan.data
+  if (!v) return null
+  const label = panStatusLabel(v.status)
+  const needs = v.status === 'none' || v.status === 'rejected'
+  return (
+    <section className="tg-card profile__section" id="pan">
+      <div className="panprof__head">
+        <h2 className="profile__section-title">PAN card</h2>
+        <span className={`panprof__chip panprof__chip--${label.tone}`}>{label.text}</span>
+      </div>
+      {v.status === 'rejected' && (
+        <div className="panprof__ask" role="alert">
+          <strong>Please upload your PAN card again</strong>
+          {v.rejectedReason && <p>Our team said: “{v.rejectedReason}”</p>}
+        </div>
+      )}
+      {v.status !== 'none' && (
+        <dl className="panprof__facts">
+          <div><dt>PAN</dt><dd className="span__full">{v.masked}</dd></div>
+          <div><dt>Name on the card</dt><dd>{v.nameOnPan ?? '—'}</dd></div>
+          <div><dt>Added</dt><dd>{v.submittedAt ? dateOnly(v.submittedAt) : '—'}</dd></div>
+          <div><dt>Payouts</dt><dd>{v.status === 'verified' ? 'Released as normal' : v.status === 'submitted' ? 'Waiting for our check' : 'Waiting for your PAN'}</dd></div>
+        </dl>
+      )}
+      {v.status === 'none' && <p className="tg-muted profile__blurb">We report tax on what you earn from sales against your PAN. Payouts wait until you add it.</p>}
+      {!editing ? (
+        <>
+          <button className={`tg-button${needs ? ' tg-button--primary' : ''}`} onClick={() => setEditing(true)}>
+            {v.status === 'rejected' ? 'Upload again' : v.status === 'none' ? 'Add PAN card' : 'Update PAN'}
+          </button>
+          {v.status === 'verified' && (
+            <p className="tg-muted profile__blurb">Changing it sends the new PAN to our team. Payouts wait until they check it, usually within a working day.</p>
+          )}
+        </>
+      ) : (
+        <PanStep current={v} defaultName={v.nameOnPan ?? defaultName} onSaved={() => { setEditing(false); pan.reload() }} />
+      )}
+    </section>
   )
 }
 
