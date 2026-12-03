@@ -88,7 +88,8 @@ function MainTabs() {
     const off = onPushReceived(() => notif.reload())
     return () => { clearInterval(id); app.remove(); off() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const unread = notif.data?.unread || undefined
+  // Capped like the Profile row badge: the tab badge has no room for three digits.
+  const unread = notif.data?.unread ? (notif.data.unread > 99 ? '99+' : notif.data.unread) : undefined
   // Pushes: register this phone if already allowed, and open what a tapped one is about.
   usePushWhileSignedIn(navigation)
   useEffect(() => {
@@ -125,7 +126,7 @@ function MainTabs() {
       <Tabs.Screen name="Vault" component={VaultScreen} options={{ tabBarIcon: tabIcon('shield-checkmark-outline', 'shield-checkmark') }} />
       <Tabs.Screen name="Profile" component={ProfileScreen} options={{ tabBarIcon: tabIcon('person-outline', 'person'), tabBarBadge: unread,
         // The brand orange with dark navy on it (6.1:1), not the stock red with white (3.6:1).
-        tabBarBadgeStyle: { backgroundColor: t.colors.cta, color: t.colors.onCta } }} />
+        tabBarBadgeStyle: { backgroundColor: t.colors.cta, color: t.colors.onCta, fontSize: 10, minWidth: 18, maxWidth: 40, paddingHorizontal: 4 } }} />
     </Tabs.Navigator>
     </>
   )

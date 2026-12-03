@@ -254,7 +254,9 @@ function Tile({ t, label, value, highlight, full }: { t: Theme; label: string; v
   return (
     <View style={{ flex: 1, flexBasis: full ? '100%' : 0, backgroundColor: highlight ? t.colors.brand : t.colors.bgRaised, borderWidth: 1, borderColor: highlight ? 'transparent' : t.colors.border, borderRadius: 15, padding: 13, gap: 3 }}>
       <Txt style={{ color: highlight ? t.colors.onBrandMuted : t.colors.textMuted, fontSize: 10.5, fontWeight: t.weight.medium as never }}>{label}</Txt>
-      <Txt style={{ color: highlight ? t.colors.onBrand : t.colors.text, fontSize: t.size.lg, fontWeight: t.weight.bold as never, letterSpacing: -0.4 }}>{value}</Txt>
+      {/* One line always: a long amount (₹3,06,269) steps down a size rather than breaking mid-number. */}
+      <Txt numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}
+        style={{ color: highlight ? t.colors.onBrand : t.colors.text, fontSize: !full && value.length > 8 ? t.size.md : t.size.lg, fontWeight: t.weight.bold as never, letterSpacing: -0.4 }}>{value}</Txt>
     </View>
   )
 }
