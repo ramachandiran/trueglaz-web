@@ -47,3 +47,26 @@
   .pan { padding: 16px; }
   .pan__row { grid-template-columns: 1fr; }
 }
+
+/* Staff: ask for a new upload (TG-226). */
+.span__wide { grid-column: 1 / -1; }
+.span__ask { border: 1px solid var(--tg-border); border-radius: 10px; padding: 10px 12px; margin: 12px 0 0; display: grid; gap: 8px; }
+.span__ask legend { font-weight: 700; padding: 0 4px; }
+.span__reasons { display: flex; flex-wrap: wrap; gap: 6px; }
+.span__reason { border: 1px solid var(--tg-border-strong); border-radius: 999px; padding: 4px 10px; font-size: 13px; background: var(--tg-bg); color: var(--tg-text); cursor: pointer; }
+.span__reason.is-on { background: var(--tg-text); color: var(--tg-bg-raised); border-color: var(--tg-text); }
+.span__reason:focus-visible { outline: 2px solid var(--tg-accent); outline-offset: 2px; }
+.span__done { color: var(--tg-good); font-weight: 600; margin: 8px 0 0; }
+
+/* Profile → PAN card (TG-226). */
+.panprof__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.panprof__chip { border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; }
+.panprof__chip--good { background: var(--tg-good-soft); color: var(--tg-good); }
+.panprof__chip--warn { background: var(--tg-warn-soft); color: var(--tg-warn); }
+.panprof__chip--neutral { background: var(--tg-bg-sunken); color: var(--tg-text-muted); }
+.panprof__facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px 16px; margin: 12px 0; }
+.panprof__facts dt { font-size: 12px; color: var(--tg-text-muted); }
+.panprof__facts dd { margin: 0; font-weight: 600; }
+.panprof__ask { border: 1px solid var(--tg-warn); background: var(--tg-warn-soft); border-radius: 12px; padding: 12px 14px; margin: 10px 0; }
+.panprof__ask strong { display: block; color: var(--tg-text); }
+.panprof__ask p { margin: 4px 0 0; color: var(--tg-text); font-size: var(--tg-text-sm); }

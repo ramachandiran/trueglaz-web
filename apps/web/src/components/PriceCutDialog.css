@@ -1,0 +1,28 @@
+/* TG-227: Lower the price. */
+.pcut__scrim { position: fixed; inset: 0; background: rgba(10, 18, 26, 0.5); display: grid; place-items: center; padding: 16px; z-index: 60; }
+.pcut { width: min(440px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--tg-bg-raised); border-radius: 16px; padding: 22px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25); display: grid; gap: 8px; }
+.pcut h2 { font-family: var(--tg-font-heading); font-size: 22px; margin: 0; }
+.pcut__sub, .pcut__ctx { margin: 0; font-size: var(--tg-text-sm); }
+.pcut__sub { font-weight: 600; color: var(--tg-text); }
+.pcut__wait { margin: 6px 0; padding: 10px 12px; border-radius: 10px; background: var(--tg-warn-soft); color: var(--tg-warn); font-weight: 600; font-size: var(--tg-text-sm); }
+.pcut__chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 2px; }
+.pcut__chip { border: 1.5px solid var(--tg-border-strong); border-radius: 12px; padding: 10px 4px; background: var(--tg-bg); font-weight: 700; font-size: 16px;
+  color: var(--tg-text); cursor: pointer; display: grid; gap: 2px; }
+.pcut__chip small { font-weight: 500; font-size: 12px; color: var(--tg-text-muted); }
+.pcut__chip.is-on { border-color: var(--tg-text); box-shadow: inset 0 0 0 1px var(--tg-text); }
+.pcut__chip:disabled { opacity: 0.5; cursor: not-allowed; }
+.pcut__chip:focus-visible { outline: 2px solid var(--tg-accent); outline-offset: 2px; }
+.pcut__field { display: grid; gap: 4px; font-size: var(--tg-text-sm); font-weight: 600; }
+.pcut__input { display: flex; align-items: center; gap: 6px; border: 1px solid var(--tg-border-input); border-radius: 8px; padding: 0 12px; background: var(--tg-bg); height: 42px; }
+.pcut__input input { border: 0; outline: 0; background: transparent; font: inherit; font-weight: 600; color: var(--tg-text); width: 100%; }
+.pcut__input:focus-within { outline: 2px solid var(--tg-accent); outline-offset: 1px; }
+.pcut__sum { margin: 6px 0 0; background: var(--tg-bg-sunken); border-radius: 12px; padding: 12px 14px; display: grid; gap: 4px; font-size: var(--tg-text-sm); }
+.pcut__sum div { display: flex; justify-content: space-between; gap: 12px; }
+.pcut__sum dd { margin: 0; }
+.pcut__big { font-weight: 700; font-size: var(--tg-text-md); }
+.pcut__was { color: var(--tg-text-muted); }
+.pcut__floor { margin: 0; font-size: var(--tg-text-sm); }
+.pcut__tell { display: flex; gap: 8px; align-items: flex-start; font-size: var(--tg-text-sm); }
+.pcut__tell input { margin-top: 3px; accent-color: var(--tg-brand); }
+.pcut__act { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; flex-wrap: wrap; }

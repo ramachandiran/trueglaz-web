@@ -190,12 +190,12 @@ function SellerDashboard({ navigation, insets }: { navigation: any; insets: { to
 
       {panMissing && (
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('AddPan')}
-          accessibilityLabel={`${pan.data?.status === 'rejected' ? 'Please add your PAN card again' : 'Add your PAN card'}. Payouts wait until you add it.`}
+          accessibilityLabel={`${pan.data?.status === 'rejected' ? 'Please upload your PAN card again' : 'Add your PAN card'}. Payouts wait until you add it.`}
           style={{ backgroundColor: t.colors.warnSoft, borderWidth: 1, borderColor: t.colors.warn, borderRadius: 16, padding: 14, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
           <Ionicons name="card-outline" size={24} color={t.colors.warn} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Txt style={{ color: t.colors.text, fontWeight: t.weight.bold as never }}>{pan.data?.status === 'rejected' ? 'Please add your PAN card again' : 'Add your PAN card'}</Txt>
-            <Muted size={t.size.xs}>We report tax on what you earn against your PAN. Payouts wait until you add it.</Muted>
+            <Txt style={{ color: t.colors.text, fontWeight: t.weight.bold as never }}>{pan.data?.status === 'rejected' ? 'Please upload your PAN card again' : 'Add your PAN card'}</Txt>
+            <Muted size={t.size.xs}>{pan.data?.status === 'rejected' && pan.data.rejectedReason ? `${pan.data.rejectedReason} Payouts wait until then.` : 'We report tax on what you earn against your PAN. Payouts wait until you add it.'}</Muted>
           </View>
           <Ionicons name="chevron-forward" size={18} color={t.colors.textMuted} />
         </Pressable>
@@ -254,7 +254,9 @@ function Tile({ t, label, value, highlight, full }: { t: Theme; label: string; v
   return (
     <View style={{ flex: 1, flexBasis: full ? '100%' : 0, backgroundColor: highlight ? t.colors.brand : t.colors.bgRaised, borderWidth: 1, borderColor: highlight ? 'transparent' : t.colors.border, borderRadius: 15, padding: 13, gap: 3 }}>
       <Txt style={{ color: highlight ? t.colors.onBrandMuted : t.colors.textMuted, fontSize: 10.5, fontWeight: t.weight.medium as never }}>{label}</Txt>
-      <Txt style={{ color: highlight ? t.colors.onBrand : t.colors.text, fontSize: t.size.lg, fontWeight: t.weight.bold as never, letterSpacing: -0.4 }}>{value}</Txt>
+      {/* One line always: a long amount (₹3,06,269) steps down a size rather than breaking mid-number. */}
+      <Txt numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}
+        style={{ color: highlight ? t.colors.onBrand : t.colors.text, fontSize: !full && value.length > 8 ? t.size.md : t.size.lg, fontWeight: t.weight.bold as never, letterSpacing: -0.4 }}>{value}</Txt>
     </View>
   )
 }
