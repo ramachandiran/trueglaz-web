@@ -390,6 +390,8 @@ export const api = {
   /** What has recently gone, and for how much. Public; carries no identities. */
   /** The whole shop front in one call. Public; carries no identities. */
   home: () => get<HomeView>('/home'),
+  homeBrowse: () => get<import('./types').HomeBrowse>('/home/browse'),
+  suggest: (q: string) => get<import('./types').SearchSuggestions>(`/search/suggest?q=${encodeURIComponent(q)}`),
 
   /** Ask UIDAI to send a code to the mobile registered against this Aadhaar. */
   startEkyc: (aadhaarNumber: string) =>
@@ -992,6 +994,13 @@ export const api = {
   staffPanReveal: (userId: string) => post<{ pan: string }>(`/staff/users/${userId}/pan/reveal`, {}),
   staffPanVerify: (userId: string) => post<StaffPanView | null>(`/staff/users/${userId}/pan/verify`, {}),
   /** TG-226: ask the seller for a new upload; reason is one of PAN_REUPLOAD_REASONS. */
+  // TG-230: staff asking a seller to redo a step, and the seller's own view.
+  staffRequests: (userId: string) => get<import('./types').SellerRequestView[]>(`/staff/users/${userId}/requests`),
+  staffCreateRequest: (userId: string, kind: string, reason: string, note?: string) =>
+    post<import('./types').SellerRequestView>(`/staff/users/${userId}/requests`, { kind, reason, note }),
+  staffCancelRequest: (userId: string, requestId: string) =>
+    post<import('./types').SellerRequestView>(`/staff/users/${userId}/requests/${requestId}/cancel`, {}),
+  mySellerRequests: () => get<import('./types').SellerRequestView[]>('/profile/requests'),
   staffPanRequestUpload: (userId: string, reason: string, note?: string) =>
     post<StaffPanView | null>(`/staff/users/${userId}/pan/request-upload`, { reason, note }),
   /** TG-227: the seller lowers the price of their listed item. */

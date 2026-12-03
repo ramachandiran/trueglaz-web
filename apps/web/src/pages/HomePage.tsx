@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom'
 import { api, money, relative, useApi, useSession } from '@trueglaz/core'
-import type { BuyerHome, HomeListing, HomeSale, HomeView, MediaView, VaultItem } from '@trueglaz/core'
+import type { BrowseTile, BuyerHome, HomeBrowse, HomeListing, HomeSale, MediaView, VaultItem } from '@trueglaz/core'
 import { photoKindFor } from '../components/GearPhoto'
+import { HomeSearch } from '../components/HomeSearch'
 import { ModelPhoto } from '../components/ModelPhoto'
 import { srcSet } from '../components/Gallery'
 import { ErrorNote, GradeBadge, GradeText, Loading } from '../components/ui'
@@ -24,6 +25,7 @@ import './HomePage.css'
 export function HomePage() {
   const { session } = useSession()
   const home = useApi(() => api.home(), [])
+  const browse = useApi(() => api.homeBrowse(), [])
   const mine = useApi(() => (session ? api.buyerHome() : Promise.resolve(null)), [session?.userId])
   const vault = useApi(() => (session ? api.vault() : Promise.resolve(null)), [session?.userId])
 
@@ -35,6 +37,7 @@ export function HomePage() {
   const inStock = d.brands.reduce((n, b) => n + b.liveCount, 0)
   const first = (session?.displayName ?? '').split(' ')[0]
   const signedIn = !!session
+  const b = browse.data
 
   const sold = d.recentlySold.length > 0 && (
     <Shelf
@@ -65,12 +68,17 @@ export function HomePage() {
   // Someone signed in has already chosen to be here: their own tiles lead, new
   // arrivals come before sold prices, and the visitor's pitch (the Buy / Sell
   // doors, the vault invite, how it works) is left out.
+  // TG-228: search leads, for visitors and buyers alike. A signed-in buyer's
+  // own tiles follow it; a visitor gets the browse tiles, then the pitch.
   if (signedIn) {
     return (
       <div className="home">
+        <Hero inStock={inStock} hours={d.returnWindowHours} popular={b?.popular ?? []}
+          title={`${greeting()}${first ? `, ${first}` : ''}. What are you looking for?`} />
         {mine.error
           ? <ErrorNote error={mine.error} onRetry={mine.reload} />
-          : <Me b={mine.data ?? null} vault={vault.data ?? null} name={first} />}
+          : <Me b={mine.data ?? null} vault={vault.data ?? null} />}
+        {b && <Browse b={b} />}
         {justIn}
         {sold}
       </div>
@@ -79,83 +87,126 @@ export function HomePage() {
 
   return (
     <div className="home">
-      <Doors d={d} inStock={inStock} />
-      <VaultInvite sales={d.recentlySold} />
-      {sold}
+      <Hero inStock={inStock} hours={d.returnWindowHours} popular={b?.popular ?? []} title="Find certified used camera gear." />
+      {b && <Browse b={b} />}
       {justIn}
+      <SellBand />
+      {sold}
+      <VaultInvite sales={d.recentlySold} />
       <Promises hours={d.returnWindowHours} />
     </div>
   )
 }
 
-// ------------------------------------------------------------------ doors --
+// ------------------------------------------------------------------- hero --
 
-function Doors({ d, inStock }: { d: HomeView; inStock: number }) {
-  // Real units, so the first screen shows the thing rather than describing it:
-  // the biggest saving first, then what came in last. Four show on a wide
-  // screen; a phone gets all six as a rail it can push sideways.
-  const seen = new Set<string>()
-  const picks = [...d.bestSavings.slice(0, 1), ...d.justIn, ...d.bestSavings]
-    .filter((l) => (seen.has(l.id) ? false : (seen.add(l.id), true)))
-    .slice(0, 6)
-
+function Hero({ inStock, hours, popular, title }: { inStock: number; hours: number; popular: string[]; title: string }) {
   return (
-    <div className="doors">
-      <section className="door door--buy" aria-labelledby="door-buy">
-        <p className="door__kicker">Buy</p>
-        <h1 id="door-buy" className="door__title">Certified used gear. No guesswork.</h1>
-        <p className="door__lede">
-          Inspected and graded in our workshop, every defect photographed. {windowText(d.returnWindowHours)} to
-          return it, and the seller is paid only after you keep it.
-        </p>
-        <div className="door__ctas">
-          <Link to="/catalog" className="tg-button tg-button--primary home-cta">Shop all {inStock} pieces</Link>
-          <Link to="/how-it-works" className="door__ghost">How it works</Link>
-        </div>
-        {picks.length > 0 && (
-          <div className="door__shelf">
-            <div className="door__shelf-head">
-              <span>Just in</span>
-              <Link to="/catalog?sort=newest">See all {inStock} →</Link>
-            </div>
-            <ul className="door__picks">
-              {picks.map((l) => <Pick key={l.id} l={l} />)}
-            </ul>
-          </div>
-        )}
-      </section>
+    <section className="hero" aria-labelledby="hero-title">
+      <h1 id="hero-title" className="hero__title">{title}</h1>
+      <p className="hero__lede">{inStock} pieces in stock, every one inspected and graded in our workshop.</p>
+      <HomeSearch popular={popular} />
+      <ul className="hero__trust">
+        <li>Inspected by us</li>
+        <li>Every defect photographed</li>
+        <li>{windowText(hours)} to return</li>
+        <li>Seller paid only after you keep it</li>
+      </ul>
+    </section>
+  )
+}
 
-      <section className="door door--sell" aria-labelledby="door-sell">
-        <p className="door__kicker">Sell</p>
-        <h2 id="door-sell" className="door__title">Selling gear? Skip the haggling.</h2>
-        <p className="door__lede">We inspect it, price it and sell it. No meet-ups, no time-wasters.</p>
-        <div className="door__ctas">
-          {/* /sell is signed-in only: a visitor goes through sign-in and comes
-              straight back, and selling asks for the one-time ID check before
-              the first listing. */}
-          <Link to="/sell" className="tg-button tg-button--primary home-cta">Start selling</Link>
-        </div>
-        <p className="door__note">One sign-in and ID check, then list freely.</p>
-        <ol className="door__steps">
-          <li><strong>Sign in and verify</strong><span>A one-time ID check, required to sell.</span></li>
-          <li><strong>Send it in</strong><span>We inspect, grade and price it from real sales.</span></li>
-          <li><strong>Get paid</strong><span>To your bank once the buyer keeps it.</span></li>
-        </ol>
+// ----------------------------------------------------------------- browse --
+
+const shopLink = (t: BrowseTile) => `/catalog?${new URLSearchParams(t.params)}`
+const stock = (n: number) => `${n} in stock`
+
+/** Shop by type, brand, condition and budget: every tile opens the Shop already filtered (TG-228). */
+function Browse({ b }: { b: HomeBrowse }) {
+  return (
+    <div className="browse">
+      {b.types.length > 0 && (
+        <section aria-labelledby="by-type">
+          <h2 id="by-type" className="home__kicker">Shop by type</h2>
+          <ul className="browse__types">
+            {b.types.map((t) => (
+              <li key={t.key}>
+                <Link to={shopLink(t)} className="btile">
+                  <TypeIcon k={t.key} />
+                  <strong>{t.label}</strong>
+                  <span className="tg-muted">{stock(t.count)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <div className="browse__pair">
+        {b.brands.length > 0 && (
+          <section aria-labelledby="by-brand">
+            <h2 id="by-brand" className="home__kicker">Shop by brand</h2>
+            <ul className="browse__chips">
+              {b.brands.map((t) => (
+                <li key={t.key}><Link to={shopLink(t)} className="bchip bchip--brand" aria-label={`${t.label}, ${stock(t.count)}`}>
+                  <span>{t.label}</span><small>{t.count}</small></Link></li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {b.grades.length > 0 && (
+          <section aria-labelledby="by-grade">
+            <h2 id="by-grade" className="home__kicker">Shop by condition</h2>
+            <ul className="browse__chips">
+              {b.grades.map((t) => (
+                <li key={t.key}><Link to={shopLink(t)} className="bchip" aria-label={`${t.label}, ${stock(t.count)}`}>
+                  <GradeBadge code={t.params.grade} /><small>{t.count}</small></Link></li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+      <section aria-labelledby="by-budget">
+        <h2 id="by-budget" className="home__kicker">Shop by budget</h2>
+        <ul className="browse__budget">
+          {b.budgets.map((t) => (
+            <li key={t.key}>
+              {t.count > 0
+                ? <Link to={shopLink(t)} className="bbudget"><strong>{t.label}</strong><span className="tg-muted">{t.count} {t.count === 1 ? 'piece' : 'pieces'}</span></Link>
+                : <span className="bbudget is-empty"><strong>{t.label}</strong><span className="tg-muted">None right now</span></span>}
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
   )
 }
 
-function Pick({ l }: { l: HomeListing }) {
-  const name = l.title.split('·')[0].trim()
+/** A small line drawing for each kind of tile, so six tiles do not read as one grey wall. */
+function TypeIcon({ k }: { k: string }) {
+  const lens = k.startsWith('lens-') || k.startsWith('range-') || k === 'cat-lenses'
   return (
-    <li>
-      <Link to={`/listings/${l.id}`} className="pick">
-        <Cover cover={l.cover} categorySlug={l.categorySlug} alt="" modelSlug={l.modelSlug} />
-        <span className="pick__name">{name}</span>
-        <span className="pick__meta"><GradeText code={l.gradeCode} /> · {money(l.priceMinor)}</span>
-      </Link>
-    </li>
+    <span className="btile__icon" aria-hidden="true">
+      <svg viewBox="0 0 32 32">
+        {lens
+          ? <><rect x="6" y="9" width="20" height="16" rx="3" /><path d="M10 9V6h12v3M6 15h20M6 19h20" /></>
+          : <><rect x="4" y="10" width="24" height="16" rx="3" /><circle cx="16" cy="18" r="5" /><path d="M11 10l2-3h6l2 3" /></>}
+      </svg>
+    </span>
+  )
+}
+
+function SellBand() {
+  return (
+    <section className="sellband" aria-labelledby="sellband-title">
+      <div>
+        <h2 id="sellband-title" className="sellband__title">Selling gear? Skip the haggling.</h2>
+        <p className="tg-muted sellband__lede">We inspect it, price it from real sales and sell it. Paid to your bank once the buyer keeps it.</p>
+      </div>
+      <div className="sellband__ctas">
+        <Link to="/vault" className="tg-button">What is my gear worth?</Link>
+        <Link to="/sell" className="tg-button tg-button--primary">Start selling</Link>
+      </div>
+    </section>
   )
 }
 
@@ -256,7 +307,7 @@ function greeting(): string {
  * - what their most valuable item could sell for (hidden if nothing valued).
  * Empty data never shows an empty box: every tile has a fallback or is left out.
  */
-function Me({ b, vault, name }: { b: BuyerHome | null; vault: VaultItem[] | null; name: string }) {
+function Me({ b, vault }: { b: BuyerHome | null; vault: VaultItem[] | null }) {
   const onTheWay = b?.stats.inProgress ?? 0
   const ask = b?.asks.find((a) => (a.matchCount ?? 0) > 0) ?? null
   const items = vault ?? []
@@ -267,7 +318,7 @@ function Me({ b, vault, name }: { b: BuyerHome | null; vault: VaultItem[] | null
   return (
     <section className="me" aria-labelledby="me-title">
       <div className="me__top">
-        <h1 id="me-title" className="me__hi">{greeting()}{name ? `, ${name}` : ''}</h1>
+        <h2 id="me-title" className="me__hi">For you</h2>
         {onTheWay > 0 && (
           <Link to="/orders" className="me__chip">
             <span className="me__dot" aria-hidden="true" />

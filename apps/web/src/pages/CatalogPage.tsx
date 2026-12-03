@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { api } from '@trueglaz/core'
+import { api, gradeText } from '@trueglaz/core'
 import { useApi } from '@trueglaz/core'
 import { FilterSidebar } from '../components/FilterSidebar'
 import { photoKindFor } from '../components/GearPhoto'
@@ -68,6 +68,12 @@ export function CatalogPage() {
   // something: a mount by name, and a sort the results header already offers.
   const mountName = params.get('mount')
   const sortParam = params.get('sort')
+  // TG-228: the home page's browse tiles (condition, budget, lens kind and reach).
+  const gradeParam = params.get('grade')
+  const lensParam = params.get('lens')
+  const rangeParam = params.get('range')
+  const minParam = params.get('min')
+  const maxParam = params.get('max')
 
   useEffect(() => {
     const category = categories.data?.find((c) => c.slug === catSlug)
@@ -83,11 +89,16 @@ export function CatalogPage() {
       categoryIds: category ? [category.id] : [],
       brandIds: brand ? [brand.id] : [],
       mountIds: mount ? [mount.id] : [],
+      grades: gradeParam ? [gradeParam] : [],
+      lensTypes: lensParam ? [lensParam] : [],
+      lensRanges: rangeParam ? [rangeParam] : [],
+      minPriceMinor: minParam && /^\d+$/.test(minParam) ? Number(minParam) * 100 : null,
+      maxPriceMinor: maxParam && /^\d+$/.test(maxParam) ? Number(maxParam) * 100 : null,
       // An unrecognised sort is ignored rather than defaulted over, so a stale
       // link cannot silently reorder the shelf.
       sort: SORTS.includes(sortParam as Sort) ? (sortParam as Sort) : current.sort,
     }))
-  }, [q, catSlug, brandName, mountName, sortParam, categories.data, brands.data, mounts.data])
+  }, [q, catSlug, brandName, mountName, sortParam, gradeParam, lensParam, rangeParam, minParam, maxParam, categories.data, brands.data, mounts.data])
 
   const hits = [...(search.data?.hits ?? []), ...extra.hits]
   const total = search.data?.total ?? 0
@@ -98,8 +109,17 @@ export function CatalogPage() {
     if (category) return category.name
     if (brandName) return brandName
     if (mountName) return `${mountName} mount`
+    // TG-228: what a home tile filtered by, in words.
+    const words = (code: string) => code.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
+    if (lensParam) return `${words(lensParam)} lenses`
+    if (rangeParam) return `${words(rangeParam)} lenses`
+    if (gradeParam) return gradeText(gradeParam)
+    const rupees = (v: string) => money(Number(v) * 100)
+    if (minParam && maxParam) return `${rupees(minParam)} – ${rupees(String(Number(maxParam) + 1))}`
+    if (maxParam) return `under ${rupees(String(Number(maxParam) + 1))}`
+    if (minParam) return `above ${rupees(minParam)}`
     return 'All gear'
-  }, [q, catSlug, brandName, mountName, categories.data])
+  }, [q, catSlug, brandName, mountName, lensParam, rangeParam, gradeParam, minParam, maxParam, categories.data])
 
   return (
     <div className="catalog">

@@ -283,8 +283,9 @@ export function SignInPage() {
                 required
                 value={contact}
                 onChange={(e) => setContact(e.target.value)}
-                placeholder="you@example.com"
+                aria-describedby="contact-hint"
               />
+              <p id="contact-hint" className="tg-muted signin__hint">Your email address, or your 10-digit mobile number.</p>
               <button className="tg-button tg-button--primary signin__submit" disabled={busy || !contact.trim()}>
                 {busy ? 'Sending…' : 'Send code'}
               </button>
@@ -310,8 +311,9 @@ export function SignInPage() {
                 disabled={expired}
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-                placeholder="123456"
+                aria-describedby="code-hint"
               />
+              <p id="code-hint" className="tg-muted signin__hint">The 6 digits we sent you.</p>
 
               {devCode && (
                 // Only ever present when the API runs with EXPOSE_DEV_CODE on.
@@ -362,7 +364,7 @@ export function SignInPage() {
                     maxLength={80}
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
-                    placeholder="Priya"
+                    aria-describedby="name-hint"
                   />
                 </div>
                 <div className="signin__field">
@@ -376,10 +378,11 @@ export function SignInPage() {
                     maxLength={80}
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
-                    placeholder="Nair"
+                    aria-describedby="name-hint"
                   />
                 </div>
               </div>
+              <p id="name-hint" className="tg-muted signin__hint">As on your ID, if you plan to sell.</p>
 
               <label className="signin__label" htmlFor="email">
                 Email
@@ -397,8 +400,9 @@ export function SignInPage() {
                 readOnly={provedIsEmail}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
+                aria-describedby={provedIsEmail ? undefined : 'email-hint'}
               />
+              {!provedIsEmail && <p id="email-hint" className="tg-muted signin__hint">For order updates and receipts.</p>}
 
               <label className="signin__label" htmlFor="mobile">
                 Mobile
@@ -416,18 +420,18 @@ export function SignInPage() {
                     autoComplete="tel-national"
                     required
                     aria-label="Mobile number, after +91"
+                    aria-describedby="mobile-hint"
                     value={localMobile(mobile)}
                     onChange={(e) => setMobile(localMobile(e.target.value))}
-                    placeholder="98765 43210"
                     maxLength={10}
                   />
                 </div>
               ) : (
                 <input id="mobile" className="tg-input" type="tel" readOnly value={mobile} />
               )}
-              <p className="tg-muted signin__hint">
+              <p id="mobile-hint" className="tg-muted signin__hint">
                 {provedIsEmail
-                  ? 'We use your mobile for delivery updates. You will confirm it later, from your profile.'
+                  ? '10 digits. We use your mobile for delivery updates. You will confirm it later, from your profile.'
                   : 'We send order confirmations and invoices to your email. You will confirm it later, from your profile.'}
               </p>
 

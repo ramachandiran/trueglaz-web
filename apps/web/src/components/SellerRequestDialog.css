@@ -1,0 +1,23 @@
+/* TG-230: staff asking a seller to redo a step. */
+.sreq__scrim { position: fixed; inset: 0; background: rgba(10, 18, 26, 0.5); display: grid; place-items: center; padding: 16px; z-index: 70; }
+.sreq { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--tg-bg-raised); border-radius: 18px; padding: 24px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.3); display: grid; gap: 12px; }
+.sreq h2 { font-family: var(--tg-font-heading); font-size: 21px; margin: 0; }
+.sreq__sub { margin: -6px 0 0; font-size: var(--tg-text-sm); }
+.sreq__field { display: grid; gap: 6px; border: 0; padding: 0; margin: 0; font-weight: 600; font-size: var(--tg-text-sm); }
+.sreq__field legend { padding: 0; margin-bottom: 6px; }
+.sreq__reasons { display: flex; flex-wrap: wrap; gap: 6px; font-weight: 400; }
+.sreq__reason { border: 1px solid var(--tg-border-strong); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; background: var(--tg-bg); color: var(--tg-text); cursor: pointer; }
+.sreq__reason.is-on { background: var(--tg-text); color: var(--tg-bg-raised); border-color: var(--tg-text); }
+.sreq__reason:focus-visible { outline: 2px solid var(--tg-accent); outline-offset: 2px; }
+.sreq__note { min-height: 72px; resize: vertical; font: inherit; font-weight: 400; }
+.sreq__effect { background: var(--tg-bg-sunken); border-radius: 12px; padding: 12px 14px; font-size: var(--tg-text-sm); }
+.sreq__effect ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.sreq__preview { border: 1px solid var(--tg-border); border-radius: 12px; padding: 12px 14px; background: var(--tg-bg); display: grid; gap: 3px; font-weight: 400; }
+.sreq__error { color: var(--tg-bad); margin: 0; font-size: var(--tg-text-sm); }
+.sreq__act { display: flex; justify-content: flex-end; gap: 8px; }
+.sreq__ask { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--tg-border); display: flex; gap: 8px; flex-wrap: wrap; }
+
+.sreq__open { border: 1px solid var(--tg-warn); background: var(--tg-warn-soft); border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; font-size: var(--tg-text-sm); }
+.sreq__open ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.sreq__open li { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
