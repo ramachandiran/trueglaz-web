@@ -103,6 +103,10 @@ export function KycPanel({ kyc, onChanged }: {
 
   const rejected = status === 'rejected'
   const expired = status === 'expired'
+  // TG-230: staff asked for a redo; say so, with their reason, rather than "did not pass".
+  const redo = rejected && kyc.data?.rejectedReasonCode === 'kyc_redo_requested'
+  const ask = useApi(() => (redo ? api.mySellerRequests() : Promise.resolve([])), [redo])
+  const redoMessage = (ask.data ?? []).find((r) => r.kind === 'kyc')?.message
   // An older API sends no list and still offers only the OTP route.
   const methods = kyc.data?.methods ?? ['aadhaar_otp', 'documents']
   const digilocker = methods.includes('digilocker')
@@ -110,10 +114,15 @@ export function KycPanel({ kyc, onChanged }: {
   return (
     <section className="tg-card kyc">
       <h2 className="kyc__title">
-        {rejected ? 'That check did not pass' : expired ? 'Your identity check has expired' : 'Verify your identity to sell'}
+        {redo ? 'Please redo your identity check' : rejected ? 'That check did not pass' : expired ? 'Your identity check has expired' : 'Verify your identity to sell'}
       </h2>
 
-      {rejected && (
+      {redo && (
+        <p className="kyc__rejected">
+          Our team asked you to redo it{redoMessage ? `: ${redoMessage}` : '.'} New items and payouts wait until then.
+        </p>
+      )}
+      {rejected && !redo && (
         <p className="kyc__rejected">
           Reason: {kyc.data?.rejectedReasonCode?.replace(/_/g, ' ') ?? 'not given'}. Send it again below.
         </p>

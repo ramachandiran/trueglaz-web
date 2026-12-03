@@ -1,9 +1,9 @@
 import { ConfirmDialog, useConfirm } from '../components/ConfirmDialog'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
   api, ApiError, dateOnly, dateTime, panStatusLabel, useApi, useSession, type PanView,
-  type Address, type CodeSent, type Profile, type SessionInfo,
+  type Address, type CodeSent, type Profile, type SellerRequestView, type SessionInfo,
 } from '@trueglaz/core'
 import { KycPanel } from '../components/KycPanel'
 import { PanStep } from '../components/PanStep'
@@ -13,26 +13,33 @@ import { AccountData } from '../components/AccountData'
 import { ErrorNote, Loading } from '../components/ui'
 import './ProfilePage.css'
 
+type SectionKey = 'overview' | 'details' | 'addresses' | 'security' | 'identity' | 'pan' | 'bank'
+  | 'notifications' | 'notification-choices' | 'your-data'
+const SECTIONS: SectionKey[] = ['overview', 'details', 'addresses', 'security', 'identity', 'pan', 'bank', 'notifications', 'notification-choices', 'your-data']
+
 /**
- * Everything a person owns about themselves, in one place.
- *
- * Grouped by what someone would come here to change rather than by which table
- * it lives in, and ordered by how often that is: name first, then where parcels
- * go, then where money goes, then the things you touch once.
+ * Everything a person owns about themselves (TG-231): a menu on the left, an
+ * overview first, and one section open at a time rather than one very long
+ * page. Links like /profile#pan open that section. On a phone the menu is its
+ * own screen and each section has a way back to it, as in the app.
  */
 export function ProfilePage() {
+  const { session } = useSession()
   const profile = useApi(() => api.profile(), [])
   const kyc = useApi(() => api.myKyc(), [])
   // TG-226: the PAN lives in the profile too, for sellers and people becoming one.
   const pan = useApi(() => api.pan(), [])
+  const requests = useApi(() => (session ? api.mySellerRequests() : Promise.resolve([])), [session?.userId])
   const showPan = (pan.data?.status ?? 'none') !== 'none' || (kyc.data?.status ?? 'not_started') !== 'not_started'
   const { hash } = useLocation()
+  const key = hash.slice(1) as SectionKey
+  const active: SectionKey = SECTIONS.includes(key) ? key : 'overview'
+  const top = useRef<HTMLDivElement>(null)
 
-  // The account menu links straight to a section; without this the page just
-  // opens at the top and the person has to hunt for what they clicked.
+  // Opening a section shows it from its top, not wherever the last one was scrolled to.
   useEffect(() => {
     if (!hash || !profile.data) return
-    document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    top.current?.scrollIntoView({ block: 'start' })
   }, [hash, profile.data])
 
   // Only the first load takes over the page. Reloading after a save must not
@@ -43,62 +50,246 @@ export function ProfilePage() {
   if (!profile.data) return null
 
   const me = profile.data
+  const open = requests.data ?? []
+  const seller = !!me.sellerActivatedAt || showPan
+  const kycTone = kyc.data?.status === 'verified' ? 'good' : kyc.data?.status === 'not_started' || !kyc.data ? 'none' : 'warn'
+  const panTone = !pan.data || pan.data.status === 'none' ? 'warn' : pan.data.status === 'verified' ? 'good' : 'warn'
+  const bankTone = !me.payoutAccount ? 'warn' : me.payoutAccount.verificationState === 'verified' ? 'good' : 'warn'
+  const asked = (k: string) => open.some((r) => r.kind === k)
+
+  const item = (k: SectionKey, label: string, mark?: React.ReactNode) => (
+    <li key={k}>
+      <a href={`#${k}`} className={`pnav__item${active === k ? ' is-on' : ''}`} aria-current={active === k ? 'page' : undefined}>
+        <span>{label}</span>{mark}
+      </a>
+    </li>
+  )
+  const tick = <span className="pnav__ok" aria-label="done">✓</span>
+  const dot = (label: string) => <span className="pnav__dot" aria-label={label} />
+  const count = (n: number) => n > 0 ? <span className="pnav__count" aria-label={`${n} unread`}>{n > 99 ? '99+' : n}</span> : null
+  const mark = (tone: string, isAsked: boolean) => isAsked || tone === 'warn' ? dot('needs you') : tone === 'good' ? tick : undefined
 
   return (
-    <div className="profile">
-      <header className="profile__head">
-        <div>
-          <h1 className="profile__title">Your account</h1>
-          <p className="tg-muted profile__sub">
-            {me.email ?? me.phone ?? 'No contact on file'}
-            {me.memberSince && ` · with TrueGlaz since ${dateOnly(me.memberSince)}`}
-          </p>
+    <div className={`profile pro${active === 'overview' && !hash ? ' pro--home' : ''}`} ref={top}>
+      <nav className="pnav" aria-label="Your account">
+        <div className="pnav__me">
+          <span className="pnav__av" aria-hidden="true">{initials(me.displayName)}</span>
+          <div><strong>{me.displayName}</strong>{me.memberSince && <span className="tg-muted">Member since {monthYear(me.memberSince)}</span>}</div>
         </div>
-        {me.roles.length > 0 && (
-          <div className="profile__roles">
-            {me.roles.map((r) => <span key={r} className="tg-badge tg-badge--accent">{r}</span>)}
-          </div>
-        )}
-      </header>
-
-      <nav className="profile__jump" aria-label="Sections">
-        <a href="#notifications">
-          Notifications
-          {me.unreadNotifications > 0 && ` (${me.unreadNotifications})`}
-        </a>
-        <a href="#notification-choices">Notification settings</a>
-        <a href="#details">Personal details</a>
-        <a href="#addresses">Addresses</a>
-        <a href="#bank">Bank details</a>
-        <a href="#identity">Identity</a>
-        {showPan && <a href="#pan">PAN card</a>}
-        <a href="#security">Sign-in &amp; security</a>
-        <a href="#your-data">Your data</a>
+        <ul>
+          {item('overview', 'Overview')}
+          <li className="pnav__group">Account</li>
+          {item('details', 'Personal details')}
+          {item('addresses', 'Addresses', me.addressCount > 0 ? <span className="pnav__count pnav__count--quiet">{me.addressCount}</span> : undefined)}
+          {item('security', 'Sign-in & security')}
+          {seller && <>
+            <li className="pnav__group">Selling</li>
+            {item('identity', 'Identity check', mark(kycTone, asked('kyc')))}
+            {showPan && item('pan', 'PAN card', mark(panTone, asked('pan')))}
+            {item('bank', 'Payout account', mark(bankTone, asked('payout_account')))}
+          </>}
+          <li className="pnav__group">Updates</li>
+          {item('notifications', 'Notifications', count(me.unreadNotifications))}
+          {item('notification-choices', 'Notification settings')}
+          <li className="pnav__group">Privacy</li>
+          {item('your-data', 'Your data')}
+          {!seller && <>
+            <li className="pnav__group">Selling</li>
+            {item('identity', 'Start selling')}
+          </>}
+        </ul>
       </nav>
 
-      {/* First, above the details: it is the only section that can be waiting on
-          them, and the one they came here to check. */}
-      <NotificationsPanel onChanged={profile.reload} />
-      <NotificationChoices />
+      <div className="pro__main">
+        {hash && <Link to="/profile" className="pro__back">← Your account</Link>}
+        {active !== 'overview' && <h1 className="tg-visually-hidden">Your account</h1>}
+        {active === 'overview' && (
+          <Overview me={me} seller={seller} requests={open} kycStatus={kyc.data?.status ?? 'not_started'} kycLabel={kycLine(kyc.data)}
+            pan={pan.data ?? null} showPan={showPan} />
+        )}
+        {active === 'notifications' && <NotificationsPanel onChanged={profile.reload} />}
+        {active === 'notification-choices' && <NotificationChoices />}
+        {active === 'details' && <PersonalDetails me={me} onSaved={profile.reload} />}
+        {active === 'addresses' && <Addresses />}
+        {active === 'bank' && <>
+          <RequestNote requests={open} kind="payout_account" />
+          <BankDetails me={me} onSaved={() => { profile.reload(); requests.reload() }} />
+        </>}
+        {active === 'identity' && (
+          <section className="tg-card profile__section" id="identity">
+            <h2 className="profile__section-title">Identity check</h2>
+            <p className="tg-muted profile__blurb">
+              Required before you can consign anything. We keep only the last four digits
+              of whatever document you show us.
+            </p>
+            <KycPanel kyc={kyc} onChanged={() => { profile.reload(); requests.reload() }} />
+          </section>
+        )}
+        {active === 'pan' && (showPan
+          ? <PanSection pan={pan} defaultName={kyc.data?.legalName ?? null} />
+          : <section className="tg-card profile__section"><h2 className="profile__section-title">PAN card</h2>
+              <p className="tg-muted">You add your PAN once your identity check has started. <a href="#identity">Start the identity check</a>.</p></section>)}
+        {active === 'security' && <Security me={me} onChanged={profile.reload} />}
+        {active === 'your-data' && <AccountData />}
+      </div>
+    </div>
+  )
+}
 
-      <PersonalDetails me={me} onSaved={profile.reload} />
-      <Addresses />
-      <BankDetails me={me} onSaved={profile.reload} />
+function initials(name: string): string {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?'
+}
+function monthYear(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
+}
+function kycLine(k: { status: string; idType?: string | null; idLast4?: string | null; expiresAt?: string | null } | null | undefined): string {
+  if (!k || k.status === 'not_started') return 'Not started'
+  const doc = k.idType ? `${k.idType === 'aadhaar' ? 'Aadhaar' : k.idType.toUpperCase()} ending ${k.idLast4 ?? '····'}` : ''
+  if (k.status === 'verified') return [doc, k.expiresAt ? `valid to ${dateOnly(k.expiresAt)}` : ''].filter(Boolean).join(' · ')
+  if (k.status === 'in_review') return 'Being reviewed by our team'
+  if (k.status === 'expired') return 'Expired. Please do it again.'
+  return 'Needs doing again'
+}
 
-      <section className="tg-card profile__section" id="identity">
-        <h2 className="profile__section-title">Identity check</h2>
-        <p className="tg-muted profile__blurb">
-          Required before you can consign anything. We keep only the last four digits
-          of whatever document you show us.
-        </p>
-        <KycPanel kyc={kyc} onChanged={profile.reload} />
+const REQUEST_HEADING: Record<string, string> = {
+  pan: 'Please upload your PAN card again', kyc: 'Please redo your identity check', payout_account: 'Please update your payout account',
+}
+const REQUEST_LINK: Record<string, string> = { pan: '#pan', kyc: '#identity', payout_account: '#bank' }
+
+/** What our team asked for in this section, at its top (TG-230). */
+function RequestNote({ requests, kind }: { requests: SellerRequestView[]; kind: string }) {
+  const r = requests.find((x) => x.kind === kind)
+  if (!r) return null
+  return (
+    <div className="panprof__ask" role="alert">
+      <strong>{REQUEST_HEADING[kind]}</strong>
+      <p>Our team said: “{r.message}” Payouts wait until then.</p>
+    </div>
+  )
+}
+
+/* -- Overview (TG-231) ------------------------------------------------------- */
+
+function greeting(): string {
+  const h = new Date().getHours()
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+}
+
+function Overview({ me, seller, requests, kycStatus, kycLabel, pan, showPan }: {
+  me: Profile; seller: boolean; requests: SellerRequestView[]; kycStatus: string; kycLabel: string; pan: PanView | null; showPan: boolean
+}) {
+  const orders = useApi(() => api.myOrders(), [])
+  const home = useApi(() => (seller ? api.sellerHome() : Promise.resolve(null)), [seller])
+  const items = useApi(() => (seller ? api.myItems() : Promise.resolve(null)), [seller])
+  const vault = useApi(() => api.vault(), [])
+  const notes = useApi(() => api.notifications(), [])
+
+  const live = (orders.data ?? []).filter((o) => ['pending_payment', 'paid', 'dispatched', 'delivered'].includes(o.state)).length
+  const listed = (items.data ?? []).filter((i) => i.currentState === 'LISTED').length
+  const worth = (vault.data ?? []).reduce((n, i) => n + (i.valuation?.midMinor ?? i.costMinor ?? 0), 0)
+  const money = home.data?.money
+
+  // What is waiting on them, most important first: staff requests, then checks.
+  const needs: { text: string; href: string; cta: string }[] = [
+    ...requests.map((r) => ({ text: `${REQUEST_HEADING[r.kind]}. ${r.message}`, href: REQUEST_LINK[r.kind], cta: 'Open' })),
+    ...(seller && !requests.some((r) => r.kind === 'pan') && pan?.status === 'submitted'
+      ? [{ text: 'Our team is checking your PAN card. Payouts wait until it is approved, usually within a working day.', href: '#pan', cta: 'View PAN' }] : []),
+    ...(seller && showPan && (pan?.status ?? 'none') === 'none'
+      ? [{ text: 'Add your PAN card. We report tax on your sales against it, and payouts wait until it is added.', href: '#pan', cta: 'Add PAN' }] : []),
+    ...(seller && !me.payoutAccount ? [{ text: 'Add where we should send your money.', href: '#bank', cta: 'Add account' }] : []),
+  ]
+
+  return (
+    <div className="ov">
+      <section className="ov__banner" aria-labelledby="ov-name">
+        <div>
+          <span className="ov__hi">{greeting()}</span>
+          <h1 id="ov-name" className="ov__name">{me.displayName}</h1>
+          <span className="ov__contact">{[me.email, me.phone].filter(Boolean).join(' · ') || 'No contact on file'}</span>
+        </div>
+        <a href="#details" className="tg-button ov__edit">Edit details</a>
       </section>
 
-      {showPan && <PanSection pan={pan} defaultName={kyc.data?.legalName ?? null} />}
+      {needs.length > 0 && (
+        <ul className="ov__needs" aria-label="Needs you">
+          {needs.map((n) => (
+            <li key={n.text}><span><strong>Needs you:</strong> {n.text}</span><a href={n.href} className="tg-button">{n.cta}</a></li>
+          ))}
+        </ul>
+      )}
 
-      <Security me={me} onChanged={profile.reload} />
-      <AccountData />
+      <div className="ov__stats">
+        <Link to="/orders" className="ov__stat"><span className="tg-muted">Orders</span><b>{orders.data ? orders.data.length : '–'}</b><small className="tg-muted">{live ? `${live} on the way` : 'None on the way'}</small></Link>
+        {seller ? (
+          <>
+            <Link to="/sell/manage" className="ov__stat"><span className="tg-muted">Selling</span><b>{items.data ? `${listed} listed` : '–'}</b><small className="tg-muted">{money ? `${money.soldCount} sold so far` : ' '}</small></Link>
+            <Link to="/sell/manage" className="ov__stat"><span className="tg-muted">Paid out to you</span><b>{money ? fmt(money.paidOutMinor) : '–'}</b><small className="tg-muted">{money && money.owedMinor > 0 ? `${fmt(money.owedMinor)} on its way` : 'Nothing waiting'}</small></Link>
+          </>
+        ) : (
+          <Link to="/sell" className="ov__stat"><span className="tg-muted">Selling</span><b>Start</b><small className="tg-muted">We inspect, price and sell it</small></Link>
+        )}
+        <Link to="/vault" className="ov__stat"><span className="tg-muted">Gear Vault</span><b>{vault.data ? (worth ? `~${fmt(worth)}` : 'Empty') : '–'}</b><small className="tg-muted">{vault.data ? `${vault.data.length} ${vault.data.length === 1 ? 'item' : 'items'}` : ' '}</small></Link>
+      </div>
+
+      {seller && (
+        <section aria-labelledby="ov-checks">
+          <div className="ov__head"><h2 id="ov-checks">Selling checks</h2><span className="tg-muted">Needed to get paid</span></div>
+          <div className="ov__checks">
+            <Check title="Identity check" href="#identity" asked={requests.some((r) => r.kind === 'kyc')}
+              tone={kycStatus === 'verified' ? 'good' : 'warn'} status={kycStatus === 'verified' ? 'Verified' : kycStatus === 'in_review' ? 'Being reviewed' : 'Needs you'}
+              line={kycLabel} />
+            {showPan && <Check title="PAN card" href="#pan" asked={requests.some((r) => r.kind === 'pan')}
+              tone={pan?.status === 'verified' ? 'good' : 'warn'} status={panStatusLabel(pan?.status ?? 'none').text}
+              line={pan?.masked ? `${pan.masked}${pan.submittedAt ? ` · added ${dateOnly(pan.submittedAt)}` : ''}` : 'Not added'} cta={pan?.status === 'none' ? 'Add PAN' : 'Update PAN'} />}
+            <Check title="Payout account" href="#bank" asked={requests.some((r) => r.kind === 'payout_account')}
+              tone={me.payoutAccount?.verificationState === 'verified' ? 'good' : 'warn'}
+              status={!me.payoutAccount ? 'Not added' : me.payoutAccount.verificationState === 'verified' ? 'Verified' : me.payoutAccount.verificationState === 'pending' ? 'Being checked' : 'Not accepted'}
+              line={me.payoutAccount ? (me.payoutAccount.method === 'upi' ? `UPI · ${me.payoutAccount.upiVpa ?? ''}` : `Bank ··${me.payoutAccount.accountLast4 ?? ''}`) : 'Where we send your money'}
+              cta={me.payoutAccount ? 'Change' : 'Add account'} />
+          </div>
+        </section>
+      )}
+
+      <div className="ov__pair">
+        <section aria-labelledby="ov-updates">
+          <div className="ov__head"><h2 id="ov-updates">Latest updates</h2><a href="#notifications">All notifications</a></div>
+          <ul className="ov__list">
+            {(notes.data?.items ?? []).slice(0, 4).map((n) => (
+              <li key={n.id}>
+                {n.link ? <Link to={n.link}>{!n.readAt && <span className="pnav__dot" aria-label="unread" />}{n.title}</Link>
+                  : <span>{!n.readAt && <span className="pnav__dot" aria-label="unread" />}{n.title}</span>}
+                <span className="tg-muted">{n.at ? dateOnly(n.at) : ''}</span>
+              </li>
+            ))}
+            {notes.data && notes.data.items.length === 0 && <li><span className="tg-muted">Nothing yet. We tell you here when something happens.</span></li>}
+          </ul>
+        </section>
+        <section aria-labelledby="ov-account">
+          <div className="ov__head"><h2 id="ov-account">Account</h2></div>
+          <ul className="ov__list">
+            <li><a href="#addresses">Addresses</a><span className="tg-muted">{me.addressCount ? `${me.addressCount} saved` : 'None yet'} ›</span></li>
+            <li><a href="#security">Sign-in &amp; security</a><span className="tg-muted">Devices ›</span></li>
+            <li><a href="#notification-choices">Notification settings</a><span className="tg-muted">Push, email ›</span></li>
+            <li><a href="#your-data">Your data</a><span className="tg-muted">Download, delete ›</span></li>
+          </ul>
+        </section>
+      </div>
     </div>
+  )
+}
+
+function fmt(minor: number): string { return `₹${Math.round(minor / 100).toLocaleString('en-IN')}` }
+
+function Check({ title, href, tone, status, line, cta, asked }: {
+  title: string; href: string; tone: 'good' | 'warn'; status: string; line: string; cta?: string; asked: boolean
+}) {
+  return (
+    <a href={href} className={`ov__check${tone === 'warn' || asked ? ' is-warn' : ''}`}>
+      <span className={`panprof__chip panprof__chip--${asked ? 'warn' : tone}`}>{asked ? 'Our team asked' : status}</span>
+      <strong>{title}</strong>
+      <span className="tg-muted">{line}</span>
+      {cta && <u>{cta}</u>}
+    </a>
   )
 }
 

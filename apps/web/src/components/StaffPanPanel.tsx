@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { api, ApiError, dateTime, isAdmin, PAN_REUPLOAD_REASONS, useApi, useSession } from '@trueglaz/core'
+import { useEffect, useState } from 'react'
+import { api, ApiError, dateTime, isAdmin, useApi, useSession } from '@trueglaz/core'
+import { SellerRequestDialog } from './SellerRequestDialog'
 import './PanStep.css'
 
 const STATUS: Record<string, string> = {
@@ -21,12 +22,17 @@ export function StaffPanPanel({ userId, buttonClass = 'tg-button', primaryClass 
   const { session } = useSession()
   const v = useApi(() => api.staffPan(userId), [userId])
   const [full, setFull] = useState<string | null>(null)
-  const [reason, setReason] = useState<string | null>(null)
-  const [note, setNote] = useState('')
+  const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
   const p = v.data
+  // A request cancelled elsewhere on the page puts the PAN back as it was.
+  const reload = v.reload
+  useEffect(() => {
+    window.addEventListener('tg:seller-requests-changed', reload)
+    return () => window.removeEventListener('tg:seller-requests-changed', reload)
+  }, [reload])
 
   async function run(f: () => Promise<unknown>, said: string) {
     setBusy(true); setErr(null); setDone(null)
@@ -64,23 +70,15 @@ export function StaffPanPanel({ userId, buttonClass = 'tg-button', primaryClass 
           </button>
         )}
       </div>
-      {p.status === 'submitted' && (
-        <fieldset className="span__ask">
-          <legend>Ask for a new upload</legend>
-          <div className="span__reasons" role="radiogroup" aria-label="Why">
-            {PAN_REUPLOAD_REASONS.map((r) => (
-              <button key={r.code} type="button" role="radio" aria-checked={reason === r.code}
-                className={`span__reason${reason === r.code ? ' is-on' : ''}`} onClick={() => setReason(r.code)}>{r.label}</button>
-            ))}
-          </div>
-          <input className="tg-input" value={note} onChange={(e) => setNote(e.target.value)}
-            placeholder={reason === 'other' ? 'What should the seller fix? (required)' : 'Add a note for the seller (optional)'}
-            aria-label="Note for the seller" />
-          <button className={buttonClass} disabled={busy || !reason || (reason === 'other' && !note.trim())}
-            onClick={() => void run(async () => { await api.staffPanRequestUpload(userId, reason!, note.trim() || undefined); setReason(null); setNote('') }, 'Sent. The seller is asked to upload it again.')}>
-            Send request to seller
-          </button>
-        </fieldset>
+      {/* TG-230: at any status, also after approval. Rejected means one is already open. */}
+      {p.status !== 'rejected' && (
+        <div className="sreq__ask">
+          <button className={buttonClass} disabled={busy} onClick={() => setAsking(true)}>Ask for a new upload</button>
+        </div>
+      )}
+      {asking && (
+        <SellerRequestDialog userId={userId} kind="pan" name={p.identityName ?? p.nameOnPan ?? 'the seller'}
+          onClose={() => setAsking(false)} onSent={() => { setAsking(false); v.reload(); setDone('Sent. The seller is asked to upload it again.') }} />
       )}
       {full && <p className="tg-muted">Shown to you and recorded in the audit log.</p>}
       {done && <p className="span__done" role="status">{done}</p>}

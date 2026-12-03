@@ -20,7 +20,7 @@ export const matchLabel = (m: string | null) => (m ? MATCH_LABEL[m] ?? m : '—'
  * Only a pending account has a decision. Approving releases payouts held for
  * it; rejecting needs a reason, because the seller reads it.
  */
-export function PayoutCheckPanel({ userId }: { userId: string }) {
+export function PayoutCheckPanel({ userId, actions }: { userId: string; actions?: React.ReactNode }) {
   const acct = useApi(() => api.staffPayoutAccount(userId), [userId])
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -81,6 +81,7 @@ export function PayoutCheckPanel({ userId }: { userId: string }) {
         </>
       )}
       {error && <p className="person__error" role="alert">{error}</p>}
+      {a && actions}
     </section>
   )
 }

@@ -7,6 +7,8 @@ import { PayoutCheckPanel } from '../components/PayoutCheckPanel'
 import { KycBadge, SellingBadge } from './StaffUsersPage'
 import './StaffUsersPage.css'
 import { StaffPanPanel } from '../components/StaffPanPanel'
+import { OpenSellerRequests, SellerRequestDialog } from '../components/SellerRequestDialog'
+import type { SellerRequestKind } from '@trueglaz/core'
 import './StaffUserDetailPage.css'
 
 type Tab = 'selling' | 'buying'
@@ -25,6 +27,8 @@ export function StaffUserDetailPage() {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [asking, setAsking] = useState<SellerRequestKind | null>(null)
+  const [requestsVersion, setRequestsVersion] = useState(0)
 
   async function decide(approve: boolean) {
     setBusy(true); setError(null)
@@ -57,6 +61,12 @@ export function StaffUserDetailPage() {
           {u.accountState !== 'active' && <span className="tg-badge tg-badge--bad">{u.accountState}</span>}
         </div>} />
 
+      <OpenSellerRequests key={requestsVersion} userId={id} />
+      {asking && (
+        <SellerRequestDialog userId={id} kind={asking} name={u.displayName} onClose={() => setAsking(null)}
+          onSent={() => { setAsking(null); detail.reload(); setRequestsVersion((n) => n + 1) }} />
+      )}
+
       <div className="person__panels">
         <section className="tg-card person__panel">
           <h2 className="person__panel-title">Identity check</h2>
@@ -78,6 +88,11 @@ export function StaffUserDetailPage() {
             </dl>
           ) : (
             <p className="tg-muted">This account has not started an identity check.</p>
+          )}
+          {d.kyc && ['verified', 'in_review'].includes(d.kyc.status) && (
+            <div className="sreq__ask">
+              <button className="tg-button" onClick={() => setAsking('kyc')}>Ask to redo identity check</button>
+            </div>
           )}
           <p className="tg-muted person__fineprint">
             We keep the last four digits and nothing more — the number itself is sent to the
@@ -147,7 +162,9 @@ export function StaffUserDetailPage() {
           {error && <p className="person__error" role="alert">{error}</p>}
         </section>
 
-        <PayoutCheckPanel userId={u.userId} />
+        <PayoutCheckPanel userId={u.userId} actions={
+          <div className="sreq__ask"><button className="tg-button" onClick={() => setAsking('payout_account')}>Ask to update payout account</button></div>
+        } />
       </div>
 
       <div className="person__tabs" role="tablist">

@@ -2277,6 +2277,8 @@ export function payoutHoldText(code: string | null | undefined): string | null {
   switch (code) {
     case 'pan_missing': return 'Waiting for your PAN'
     case 'pan_unverified': return 'Waiting for our PAN check'
+    case 'kyc_redo': return 'Waiting for your identity check'
+    case 'payout_account_update': return 'Waiting for new bank details'
     case 'payout_account_unverified': return 'Waiting for your bank details'
     case 'kyc_lapsed': return 'Waiting for your identity check'
     case 'open_return': return 'Return in progress'
@@ -2300,3 +2302,37 @@ export interface PriceCutView {
   options: PriceCutOption[]
   quote: PriceCutOption | null
 }
+
+/** TG-228: suggestions while a shopper types. */
+export interface ModelSuggestion {
+  modelId: string; slug: string; name: string; brandName: string | null; categorySlug: string | null
+  inStock: number; fromMinor: number | null; bestGrade: string | null; worstGrade: string | null
+}
+export interface SearchSuggestions { q: string; models: ModelSuggestion[]; total: number }
+/** A home browse tile and the Shop link parameters that show the same units. */
+export interface BrowseTile { key: string; label: string; count: number; params: Record<string, string> }
+export interface HomeBrowse {
+  inStock: number; types: BrowseTile[]; brands: BrowseTile[]; grades: BrowseTile[]; budgets: BrowseTile[]; popular: string[]
+}
+
+/** TG-230: staff asking a seller to redo a step. */
+export type SellerRequestKind = 'pan' | 'kyc' | 'payout_account'
+export interface SellerRequestView {
+  id: string; kind: SellerRequestKind; reasonCode: string; message: string; note: string | null
+  status: 'open' | 'done' | 'cancelled'; requestedBy: string | null; requestedAt: string; remindedAt: string | null
+  closedBy: string | null; closedAt: string | null
+}
+export const KYC_REDO_REASONS: { code: string; label: string; text: string }[] = [
+  { code: 'doc_expired', label: 'Document expired', text: 'Your identity document has expired.' },
+  { code: 'name_mismatch', label: 'Name does not match the PAN or bank', text: 'The name on your document does not match your PAN or bank account.' },
+  { code: 'photo_unclear', label: 'Photo unclear', text: 'The photo of your document is not clear enough to read.' },
+  { code: 'details_changed', label: 'Details changed', text: 'Your details have changed since your last check.' },
+  { code: 'other', label: 'Other', text: '' },
+]
+export const PAYOUT_UPDATE_REASONS: { code: string; label: string; text: string }[] = [
+  { code: 'name_mismatch', label: 'Name differs from bank', text: 'The name on this account does not match the name on your identity check.' },
+  { code: 'bounced', label: 'Payment bounced', text: 'A payment to this account bounced.' },
+  { code: 'closed', label: 'Account closed', text: 'This account looks closed.' },
+  { code: 'upi_failed', label: 'UPI not working', text: 'Payments to this UPI ID are not going through.' },
+  { code: 'other', label: 'Other', text: '' },
+]
