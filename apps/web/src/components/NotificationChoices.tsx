@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { api, ApiError, useApi, type NotificationSettings } from '@trueglaz/core'
+import { api, ApiError, useApi, type NotificationSettings, type WhatsAppStatus } from '@trueglaz/core'
+import { WhatsAppCard } from './WhatsAppCard'
 import { ErrorNote, Loading } from './ui'
 import './NotificationChoices.css'
 
@@ -13,6 +14,12 @@ export function NotificationChoices() {
   const [view, setView] = useState<NotificationSettings | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const s = view ?? settings.data
+  // TG-232: WhatsApp is its own card, off until the person agrees and confirms the number.
+  const wa = useApi(() => api.whatsappStatus(), [])
+  const [waNow, setWaNow] = useState<WhatsAppStatus | null>(null)
+  const waStatus = waNow ?? wa.data
+  const waOn = waStatus?.available === true && waStatus.status === 'on'
+  const waKinds = s?.whatsappCategories ?? []
 
   async function toggle(category: string, channel: string, enabled: boolean) {
     setErr(null)
@@ -33,6 +40,9 @@ export function NotificationChoices() {
           <p className="tg-muted profile__blurb">
             Everything always shows in Notifications above. Push goes to the TrueGlaz phone app wherever you're signed in.
           </p>
+          {waStatus?.available && (
+            <WhatsAppCard status={waStatus} onChanged={(n) => { setWaNow(n); void api.notificationSettings().then(setView).catch(() => {}) }} />
+          )}
           <table className="nchoice">
             <thead>
               <tr><th scope="col">Kind of message</th>{s.channels.map((c) => <th key={c.code} scope="col">{c.label}</th>)}</tr>
@@ -43,9 +53,14 @@ export function NotificationChoices() {
                   <th scope="row"><b>{cat.label}</b><small>{cat.hint}</small></th>
                   {s.channels.map((ch) => (
                     <td key={ch.code}>
-                      <input type="checkbox" className="nchoice__box" checked={s.enabled[cat.code]?.[ch.code] !== false}
-                        disabled={cat.locked} aria-label={`${cat.label} by ${ch.label}`}
-                        onChange={(e) => toggle(cat.code, ch.code, e.target.checked)} />
+                      {ch.code === 'whatsapp' && !waKinds.includes(cat.code)
+                        ? <span className="tg-muted" title={`${cat.label} are not sent on WhatsApp`} aria-label={`${cat.label} are not sent on WhatsApp`}>—</span>
+                        : (
+                          <input type="checkbox" className="nchoice__box"
+                            checked={ch.code === 'whatsapp' ? waOn && s.enabled[cat.code]?.[ch.code] !== false : s.enabled[cat.code]?.[ch.code] !== false}
+                            disabled={cat.locked || (ch.code === 'whatsapp' && !waOn)} aria-label={`${cat.label} by ${ch.label}`}
+                            onChange={(e) => toggle(cat.code, ch.code, e.target.checked)} />
+                        )}
                     </td>
                   ))}
                 </tr>

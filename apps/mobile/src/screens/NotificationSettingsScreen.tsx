@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { ScrollView, Switch, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { api, ApiError, useApi, type NotificationSettings } from '@trueglaz/core'
+import { api, ApiError, dateOnly, useApi, type NotificationSettings, type WhatsAppStatus } from '@trueglaz/core'
+import { WhatsAppSheet } from '../components/WhatsAppSheet'
 import { Txt } from '../components/Txt'
 import { Pill, Surface } from '../components/kit'
 import { ErrorNote, Loading, Muted } from '../components/ui'
@@ -22,6 +23,15 @@ export function NotificationSettingsScreen() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const s = view ?? settings.data
+  // TG-232: WhatsApp is its own card, off until the person agrees and confirms the number.
+  const wa = useApi(() => api.whatsappStatus(), [])
+  const [waNow, setWaNow] = useState<WhatsAppStatus | null>(null)
+  const [waOpen, setWaOpen] = useState(false)
+  const [waBusy, setWaBusy] = useState(false)
+  const waStatus = waNow ?? wa.data
+  const waOn = waStatus?.available === true && waStatus.status === 'on'
+  const waKinds = s?.whatsappCategories ?? []
+  const changed = (n: WhatsAppStatus) => { setWaNow(n); void api.notificationSettings().then(setView).catch(() => {}) }
 
   async function toggle(category: string, channel: string, enabled: boolean) {
     setErr(null)
@@ -59,6 +69,31 @@ export function NotificationSettingsScreen() {
         </Surface>
       )}
 
+      {waStatus?.available && (
+        <Surface style={{ padding: t.space.x4, gap: 10, borderWidth: waOn ? 1.5 : 0, borderColor: '#25D366' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Ionicons name="logo-whatsapp" size={22} color={waOn ? '#25D366' : t.colors.textMuted} />
+            <Txt style={{ color: t.colors.text, fontSize: t.size.md, fontWeight: t.weight.bold as never, flex: 1 }}>WhatsApp updates</Txt>
+            <Txt style={{ color: waOn ? t.colors.good : t.colors.textMuted, fontSize: t.size.sm, fontWeight: t.weight.bold as never }}>{waOn ? 'On' : 'Off'}</Txt>
+          </View>
+          <Muted size={t.size.sm}>
+            {waOn ? `Sent to ${waStatus.phoneMasked}${waStatus.confirmedAt ? ` · confirmed with a code on ${dateOnly(waStatus.confirmedAt)}` : ''}`
+              : waStatus.status === 'stopped' ? 'You replied STOP, so these are off. You can turn them back on.'
+              : 'Get order, payout and selling updates on WhatsApp too. Off until you turn it on.'}
+          </Muted>
+          {waOn ? (
+            <View style={{ flexDirection: 'row', gap: t.space.x2 }}>
+              <Pill label="Change number" small variant="ghost" onPress={() => setWaOpen(true)} />
+              <Pill label={waBusy ? 'Turning off…' : 'Turn off'} small variant="ghost" disabled={waBusy}
+                onPress={async () => { setWaBusy(true); try { changed(await api.whatsappOff()) } finally { setWaBusy(false) } }} />
+            </View>
+          ) : (
+            <Pill label="Turn on WhatsApp" block onPress={() => setWaOpen(true)} />
+          )}
+          <WhatsAppSheet status={waStatus} visible={waOpen} onClose={() => setWaOpen(false)} onDone={(n) => { setWaOpen(false); changed(n) }} />
+        </Surface>
+      )}
+
       {settings.loading && !s && <Loading />}
       {settings.error && <ErrorNote error={settings.error} onRetry={settings.reload} />}
       {s && s.channels.length === 0 && (
@@ -72,7 +107,7 @@ export function NotificationSettingsScreen() {
             <Surface key={c.code} style={{ padding: t.space.x4, gap: 8 }}>
               <Txt style={{ color: t.colors.text, fontSize: t.size.sm, fontWeight: t.weight.bold as never }}>{c.label}</Txt>
               <Muted size={t.size.xs}>{c.hint}</Muted>
-              {s.channels.map((ch) => (
+              {s.channels.filter((ch) => ch.code !== 'whatsapp' || (waOn && waKinds.includes(c.code))).map((ch) => (
                 <View key={ch.code} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 40 }}>
                   <Txt style={{ color: t.colors.text, fontSize: t.size.sm }}>{ch.label}</Txt>
                   <Switch
