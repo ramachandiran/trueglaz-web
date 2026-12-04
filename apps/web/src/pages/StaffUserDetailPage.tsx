@@ -10,6 +10,7 @@ import { StaffPanPanel } from '../components/StaffPanPanel'
 import { OpenSellerRequests, SellerRequestDialog } from '../components/SellerRequestDialog'
 import type { SellerRequestKind } from '@trueglaz/core'
 import './StaffUserDetailPage.css'
+import { PersonActivity } from '../components/PersonActivity'
 
 type Tab = 'selling' | 'buying'
 
@@ -166,6 +167,11 @@ export function StaffUserDetailPage() {
           <div className="sreq__ask"><button className="tg-button" onClick={() => setAsking('payout_account')}>Ask to update payout account</button></div>
         } />
       </div>
+
+      <section className="tg-card person__panel" aria-labelledby="person-activity">
+        <h2 id="person-activity" className="person__panel-title">Activity</h2>
+        <PersonActivity userId={u.userId} />
+      </section>
 
       <div className="person__tabs" role="tablist">
         <button

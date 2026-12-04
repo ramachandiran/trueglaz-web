@@ -1,0 +1,21 @@
+/* A person's activity (TG-248): four numbers, filters, and a timeline by day. */
+.pact { display: grid; gap: var(--tg-space-3); }
+.pact__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--tg-space-2); margin: 0; }
+.pact__stats div { display: flex; flex-direction: column-reverse; padding: 10px 12px; border: 1px solid var(--tg-border); border-radius: 12px; background: var(--tg-bg-raised); }
+.pact__stats dd { margin: 0; font-family: var(--tg-font-heading); font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+.pact__stats dt { font-size: var(--tg-text-xs); color: var(--tg-text-muted); }
+@media (max-width: 520px) { .pact__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pact__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pact__chip { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--tg-border); background: var(--tg-bg-raised); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.pact__chip.is-on { background: var(--tg-navy, #233e50); border-color: var(--tg-navy, #233e50); color: #fff; }
+.pact__chip:focus-visible { outline: 2px solid var(--tg-accent); outline-offset: 2px; }
+.pact__day { margin: var(--tg-space-2) 0 var(--tg-space-1); font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tg-text-muted); }
+.pact__tl { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--tg-border); }
+.pact__ev { position: relative; display: grid; gap: 1px; padding: 0 0 14px 16px; }
+.pact__ev::before { content: ''; position: absolute; left: -24px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--tg-bg-raised); border: 2px solid var(--tg-border-strong, var(--tg-border)); }
+.pact__ev--good::before { background: var(--tg-good); border-color: var(--tg-good); }
+.pact__ev--ask::before { background: var(--tg-accent); border-color: var(--tg-accent); }
+.pact__title { font-size: 14px; }
+.pact__meta { color: var(--tg-text-muted); font-size: 12.5px; }
+.pact__empty, .pact__err { margin: 0; }
+.pact__err { color: var(--tg-bad); }

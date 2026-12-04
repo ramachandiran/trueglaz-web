@@ -10,6 +10,7 @@ import { Icon, ICONS } from '../components/StaffShell'
 import { useQueryState } from '../components/useQueryState'
 import { FactGrid, PanelSection, SidePanel } from '../components/SidePanel'
 import './StaffUsersPage.css'
+import { PersonActivity } from '../components/PersonActivity'
 
 const GROUPS: Array<{ key: string; label: string; states: string[] | null }> = [
   // Opens on the work, not on the directory: the list is only interesting for
@@ -194,12 +195,7 @@ function PersonPeek({ id, onClose, onChanged }: { id: string; onClose: () => voi
       {d.error && <p className="ppl__error" role="alert">{d.error.message}</p>}
       {u && <>
         <PanelSection title="Activity" tone="card">
-          <FactGrid facts={[
-            { label: 'Consigned', value: `${u.itemsListed} unit${u.itemsListed === 1 ? '' : 's'}` },
-            { label: 'Bought', value: `${u.ordersPlaced} order${u.ordersPlaced === 1 ? '' : 's'}` },
-            { label: 'Joined', value: u.joinedAt ? dateOnly(u.joinedAt) : '—' },
-            { label: 'Roles', value: u.roles.length ? u.roles.join(' · ') : 'Customer' },
-          ]} />
+          <PersonActivity userId={id} />
         </PanelSection>
         <PanelSection title="Identity check" tone="card">
           {k ? <FactGrid facts={[
@@ -280,7 +276,7 @@ function Decision({
   user, busy, onDecide,
 }: { user: StaffUserRow; busy: boolean; onDecide: (u: StaffUserRow, approve: boolean) => void }) {
   if (user.sellingState !== 'pending_review') {
-    return <Link to={`/admin/people/${user.userId}`} className="ppl__open">Full record →</Link>
+    return <Link to={`/admin/people/${user.userId}`} className="c-btn c-btn--navy c-btn--sm">Full record →</Link>
   }
   if (user.kycStatus !== 'verified') {
     return (
