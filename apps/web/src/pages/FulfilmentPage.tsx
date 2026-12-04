@@ -13,6 +13,7 @@ import { LineHistory } from '../components/LineHistory'
 import { COURIER_CHOICES, courierName } from '../components/couriers'
 import './OpsPage.css'
 import './FulfilmentPage.css'
+import { DateField } from '../components/DateField'
 
 type Tab = 'cancel' | 'open' | 'dispatched' | 'delivered' | 'closed'
 
@@ -464,7 +465,7 @@ function DispatchDialog({ line, onClose, onDone }: { line: StaffOrderLine; onClo
           <input className="tg-input" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value.replace(/[^0-9.]/g, ''))} placeholder="e.g. 180" />
         </label>
         <label className="ful__field"><span>Handed over on</span>
-          <input className="tg-input" type="date" value={on} max={todayIST()} onChange={(e) => setOn(e.target.value)} />
+          <DateField aria-label="Handed over on" value={on} max={todayIST()} onChange={setOn} />
         </label>
         <label className="ful__field ful__field--wide"><span>Notes / remarks <em className="tg-muted">(staff only, optional)</em></span>
           <textarea className="tg-input" rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Packaging, insurance, anything the next person should know" />
@@ -491,7 +492,7 @@ function DeliverDialog({ line, onClose, onDone }: { line: StaffOrderLine; onClos
       </p>
       <div className="ful__form">
         <label className="ful__field"><span>Delivered on</span>
-          <input className="tg-input" type="date" value={on} min={min} max={todayIST()} onChange={(e) => setOn(e.target.value)} />
+          <DateField aria-label="Delivered on" value={on} min={min} max={todayIST()} onChange={setOn} />
         </label>
         <label className="ful__field ful__field--wide"><span>Remarks <em className="tg-muted">(staff only)</em></span>
           <textarea className="tg-input" rows={2} maxLength={1000} value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Who received it, proof of delivery, condition of the box" />

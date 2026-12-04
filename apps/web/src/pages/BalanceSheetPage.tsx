@@ -9,6 +9,7 @@ import { QueueScreen } from '../components/QueueScreen'
 import { KpiCard, KpiRow } from '../components/KpiCard'
 import { Icon, ICONS } from '../components/StaffShell'
 import './BalanceSheetPage.css'
+import { DateField } from '../components/DateField'
 
 /**
  * What each closed item earned, and what moving it cost.
@@ -325,7 +326,7 @@ function CourierPanel({ row, onChanged }: { row: StatementRow; onChanged: () => 
         </label>
         <label className="bs__field">
           <span>Billed on</span>
-          <input className="tg-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <DateField aria-label="Billed on" value={date} onChange={setDate} />
         </label>
         <label className="bs__field bs__field--wide">
           <span>Note</span>
@@ -421,11 +422,11 @@ function DownloadDialog({
         <div className="bs__dates">
           <label className="bs__field">
             <span>From</span>
-            <input className="tg-input" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+            <DateField aria-label="From" value={from} max={to || undefined} onChange={setFrom} />
           </label>
           <label className="bs__field">
             <span>To</span>
-            <input className="tg-input" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+            <DateField aria-label="To" value={to} min={from || undefined} onChange={setTo} />
           </label>
         </div>
         <p className="tg-muted bs__hint">Leave both empty for all time. Days are counted in India time.</p>

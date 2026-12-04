@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api, ApiError } from '@trueglaz/core'
 import { PhotoPicker } from './PhotoPicker'
 import './ShipToUs.css'
+import { DateField } from './DateField'
 
 /**
  * The seller records the courier handoff for a pre-approved parcel.
@@ -73,7 +74,7 @@ export function ShipToUs({ submissionId, itemId, onDone }: { submissionId: strin
           </label>
           <label className="ship__field">
             <span className="sell__field-label">Date of shipment</span>
-            <input className="tg-input" type="date" max={today} value={shippedDate} onChange={(e) => setShippedDate(e.target.value)} />
+            <DateField aria-label="Date of shipment" max={today} value={shippedDate} onChange={setShippedDate} />
           </label>
           <label className="ship__field">
             <span className="sell__field-label">Package weight (kg, optional)</span>
