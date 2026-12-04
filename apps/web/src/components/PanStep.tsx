@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { ConfirmDialog } from './ConfirmDialog'
+import { useEscape } from './useEscape'
 import { api, ApiError, isValidPan, normalisePan, type PanPhoto, type PanView } from '@trueglaz/core'
 import './PanStep.css'
 
@@ -11,10 +13,12 @@ const MAX_BYTES = 10 * 1024 * 1024
  * one quick call. The full number is sent once and never shown back: everything
  * after this shows ABCDE****F.
  */
-export function PanStep({ current, defaultName, onSaved }: {
+export function PanStep({ current, defaultName, onSaved, onCancel }: {
   current: PanView | null
   defaultName?: string | null
   onSaved: (v: PanView) => void
+  /** Where Cancel goes (the profile page offers it; the first-time step in Selling does not). */
+  onCancel?: () => void
 }) {
   const [pan, setPan] = useState('')
   const [name, setName] = useState(current?.nameOnPan ?? defaultName ?? '')
@@ -25,6 +29,11 @@ export function PanStep({ current, defaultName, onSaved }: {
   const [err, setErr] = useState<string | null>(null)
   const [drag, setDrag] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const [askLeave, setAskLeave] = useState(false)
+  // Anything typed, chosen or ticked is lost on Cancel, so say so first.
+  const dirty = !!pan || !!photo || consent || name !== (current?.nameOnPan ?? defaultName ?? '')
+  function cancel() { if (dirty) setAskLeave(true); else onCancel?.() }
+  useEscape(cancel, !!onCancel && !askLeave && !busy)
 
   useEffect(() => { if (!name && defaultName) setName(defaultName) }, [defaultName]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
@@ -139,9 +148,16 @@ export function PanStep({ current, defaultName, onSaved }: {
 
       {err && <p className="pan__error" role="alert">{err}</p>}
 
-      <button type="button" className="tg-button tg-button--primary pan__save" disabled={!ready} onClick={() => void save()}>
-        {busy === 'save' ? 'Saving…' : 'Save PAN and continue'}
-      </button>
+      <div className="pan__actions">
+        <button type="button" className="tg-button tg-button--primary pan__save" disabled={!ready} onClick={() => void save()}>
+          {busy === 'save' ? 'Saving…' : 'Save PAN and continue'}
+        </button>
+        {onCancel && <button type="button" className="tg-button" disabled={busy === 'save'} onClick={cancel}>Cancel</button>}
+      </div>
+      <ConfirmDialog open={askLeave} title="Discard what you entered?" confirmLabel="Discard" cancelLabel="Keep editing"
+        onConfirm={() => { setAskLeave(false); onCancel?.() }} onCancel={() => setAskLeave(false)}>
+        Nothing has been saved. Your PAN card stays as it is.
+      </ConfirmDialog>
       <p className="pan__lock tg-muted">🔒 Stored encrypted in India. Only our finance team can see the full number.</p>
     </div>
   )

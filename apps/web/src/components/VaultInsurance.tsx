@@ -7,6 +7,7 @@ import {
   type VaultItem, type InsuranceDocument, type InsuranceTerms, type CallTime,
 } from '@trueglaz/core'
 import { ErrorNote, Loading } from './ui'
+import { DateField } from './DateField'
 
 /**
  * Insurance on a vault card, as a quote referral: TrueGlaz is not the insurer
@@ -332,9 +333,9 @@ export function AddPolicyModal({ item, onClose, onDone }: { item: VaultItem; onC
         <input className="tg-input" value={no} onChange={(e) => setNo(e.target.value)} /></label>
       <div className="vault__grid2">
         <label className="vault__field"><span>Starts</span>
-          <input className="tg-input" type="date" value={starts} onChange={(e) => pickStart(e.target.value)} /></label>
+          <DateField aria-label="Starts" value={starts} onChange={pickStart} /></label>
         <label className="vault__field"><span>Ends</span>
-          <input className="tg-input" type="date" value={ends} onChange={(e) => setEnds(e.target.value)} /></label>
+          <DateField aria-label="Ends" value={ends} min={starts || undefined} onChange={setEnds} /></label>
       </div>
       <label className="vault__field"><span>Cover amount on the policy (₹)</span>
         <input className="tg-input" inputMode="numeric" value={cover} onChange={(e) => setCover(e.target.value.replace(/[^\d.,]/g, ''))} /></label>

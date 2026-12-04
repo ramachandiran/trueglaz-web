@@ -12,6 +12,7 @@ import { PageHead } from '../components/PageHead'
 import { KpiCard, KpiRow } from '../components/KpiCard'
 import { Icon, ICONS } from '../components/StaffShell'
 import { FactGrid, PanelSection, SidePanel } from '../components/SidePanel'
+import { DateField } from '../components/DateField'
 
 const TABS: { key: InsuranceStatus; label: string }[] = [
   { key: 'requested', label: 'New' },
@@ -365,7 +366,7 @@ function Detail({ id, onClose, onChanged }: { id: string; onClose: () => void; o
           </div>
           <textarea className="tg-input" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note for the team…" aria-label="Note" />
           <div className="desk__note-row">
-            <label className="desk__date">Next follow-up <input className="tg-input" type="date" value={follow} onChange={(e) => setFollow(e.target.value)} /></label>
+            <label className="desk__date">Next follow-up <DateField aria-label="Next follow-up" value={follow} onChange={setFollow} /></label>
             <button type="button" className="c-btn c-btn--navy" disabled={busy || (!note.trim() && !outcome && !follow)}
               onClick={() => act(() => api.insuranceNote(id, { outcome: outcome || null, body: note.trim() || null, nextFollowUpOn: follow || null }),
                 () => { setNote(''); setOutcome(''); setFollow('') })}>Save follow-up</button>

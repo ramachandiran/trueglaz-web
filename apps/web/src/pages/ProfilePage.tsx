@@ -1,6 +1,6 @@
 import { ConfirmDialog, useConfirm } from '../components/ConfirmDialog'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   api, ApiError, dateOnly, dateTime, panStatusLabel, useApi, useSession, type PanView,
   type Address, type CodeSent, type Profile, type SellerRequestView, type SessionInfo,
@@ -336,7 +336,7 @@ function PanSection({ pan, defaultName }: { pan: ReturnType<typeof useApi<PanVie
           )}
         </>
       ) : (
-        <PanStep current={v} defaultName={v.nameOnPan ?? defaultName} onSaved={() => { setEditing(false); pan.reload() }} />
+        <PanStep current={v} defaultName={v.nameOnPan ?? defaultName} onSaved={() => { setEditing(false); pan.reload() }} onCancel={() => setEditing(false)} />
       )}
     </section>
   )
@@ -708,6 +708,12 @@ function BankDetails({ me, onSaved }: { me: Profile; onSaved: () => void }) {
   const account = me.payoutAccount
   const savedLast4 = account?.method === 'bank' ? account.accountLast4 : null
   const [askRemove, setAskRemove] = useState(false)
+  // Cancel leaves this page without saving. Changed fields are asked about first.
+  const navigate = useNavigate()
+  const [askDiscard, setAskDiscard] = useState(false)
+  const dirty = form.method !== (account?.method ?? 'upi') || form.accountHolderName !== (account?.accountHolderName ?? '') ||
+    form.upiVpa !== (account?.upiVpa ?? '') || form.accountNumber !== '' || form.ifsc !== (account?.ifsc ?? '')
+  function cancel() { if (dirty) setAskDiscard(true); else navigate('/profile') }
 
   async function remove() {
     setBusy(true); setError(null)
@@ -828,6 +834,7 @@ function BankDetails({ me, onSaved }: { me: Profile; onSaved: () => void }) {
           >
             {busy ? 'Sending…' : account ? 'Send a code to change this' : 'Send a code to save this'}
           </button>
+          <button className="tg-button" disabled={busy} onClick={cancel}>Cancel</button>
           {account && (
             <button className="tg-button tg-button--subtle profile__remove" disabled={busy} onClick={() => setAskRemove(true)}>
               Remove payout account
@@ -858,6 +865,11 @@ function BankDetails({ me, onSaved }: { me: Profile; onSaved: () => void }) {
       )}
 
       {error && <p className="profile__error" role="alert">{error}</p>}
+
+      <ConfirmDialog open={askDiscard} title="Discard your changes?" confirmLabel="Discard" cancelLabel="Keep editing"
+        onConfirm={() => { setAskDiscard(false); navigate('/profile') }} onCancel={() => setAskDiscard(false)}>
+        Nothing has been saved. Your payout account stays as it is.
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={askRemove}

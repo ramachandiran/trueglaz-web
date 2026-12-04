@@ -5,6 +5,7 @@ import { EkycPanel } from './EkycPanel'
 import { PhotoUpload } from './PhotoUpload'
 import { Loading } from './ui'
 import './KycPanel.css'
+import { DateField } from './DateField'
 
 /**
  * Which sides we ask for. Mirrors `MediaRole.requiredFor` on the server — the
@@ -176,7 +177,7 @@ export function KycPanel({ kyc, onChanged }: {
 
         <label className="kyc__field">
           <span className="kyc__label">Date of birth</span>
-          <input className="tg-input" type="date" value={form.dob} onChange={(e) => setForm({ ...form, dob: e.target.value })} />
+          <DateField aria-label="Date of birth" value={form.dob} onChange={(v) => setForm({ ...form, dob: v })} />
         </label>
 
         <label className="kyc__field">

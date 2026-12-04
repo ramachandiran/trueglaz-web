@@ -9,6 +9,7 @@ import { ErrorNote, Loading } from '../components/ui'
 import { AddPolicyModal, ClaimHelpModal, CoverStrip, Modal, QuoteModal } from '../components/VaultInsurance'
 import { ModelPhoto } from '../components/ModelPhoto'
 import './VaultPage.css'
+import { DateField } from '../components/DateField'
 
 /**
  * The Gear Vault: a signed-in user's private record of the gear they own.
@@ -221,7 +222,7 @@ function AddGearModal({ onClose, onAdded }: { onClose: () => void; onAdded: () =
       </div>
       <div className="vault__grid2">
         <label className="vault__field"><span>Purchase date</span>
-          <input className="tg-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+          <DateField aria-label="Purchase date" value={date} onChange={setDate} /></label>
         <label className="vault__field"><span>Notes</span>
           <input className="tg-input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" /></label>
       </div>

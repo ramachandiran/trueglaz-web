@@ -1,0 +1,30 @@
+/* One date picker for the whole site (TG-247): DD/MM/YYYY typed or chosen from a calendar. */
+.datef { position: relative; display: grid; gap: 4px; width: 100%; max-width: 20rem; min-width: 0; }
+.datef__row { display: flex; gap: var(--tg-space-1); align-items: stretch; }
+.datef__input { flex: 1; width: 100%; min-width: 0; font-variant-numeric: tabular-nums; }
+.datef__btn { padding: 0 10px; display: inline-grid; place-items: center; min-width: 44px; }
+.datef__err { margin: 0; font-size: var(--tg-text-xs); color: var(--tg-bad); }
+
+.datef__pop {
+  position: fixed; z-index: 1000;
+  width: 328px; max-width: calc(100vw - 16px);
+  padding: var(--tg-space-3);
+  background: var(--tg-surface, #fff); color: var(--tg-text);
+  border: 1px solid var(--tg-border-strong, var(--tg-border)); border-radius: var(--tg-radius-md, 12px);
+  box-shadow: var(--tg-shadow-md, 0 12px 32px rgba(0, 0, 0, 0.18));
+}
+.datef__head { display: grid; grid-template-columns: 34px 1fr 82px 34px; gap: 6px; align-items: center; }
+.datef__nav { padding: 0; height: 36px; min-width: 36px; font-size: 20px; line-height: 1; }
+.datef__sel { height: 36px; padding: 0 6px; min-width: 0; }
+.datef__dow, .datef__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.datef__dow { margin: var(--tg-space-2) 0 2px; text-align: center; font-size: var(--tg-text-xs); color: var(--tg-text-muted); }
+.datef__day {
+  height: 36px; border: 1px solid transparent; border-radius: 8px; background: transparent;
+  color: inherit; font: inherit; cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.datef__day:hover:not(:disabled) { background: var(--tg-sunk, rgba(0, 0, 0, 0.06)); }
+.datef__day:focus-visible { outline: 2px solid var(--tg-focus, var(--tg-accent, #ff6b35)); outline-offset: 1px; }
+.datef__day.is-today { border-color: var(--tg-border-strong, var(--tg-border)); font-weight: 700; }
+.datef__day.is-on { background: var(--tg-navy, #233e50); color: #fff; }
+.datef__day:disabled { opacity: 0.35; cursor: not-allowed; }
+.datef__foot { display: flex; justify-content: space-between; margin-top: var(--tg-space-2); }

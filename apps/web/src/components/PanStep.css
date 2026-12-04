@@ -70,3 +70,5 @@
 .panprof__ask { border: 1px solid var(--tg-warn); background: var(--tg-warn-soft); border-radius: 12px; padding: 12px 14px; margin: 10px 0; }
 .panprof__ask strong { display: block; color: var(--tg-text); }
 .panprof__ask p { margin: 4px 0 0; color: var(--tg-text); font-size: var(--tg-text-sm); }
+
+.pan__actions { display: flex; flex-wrap: wrap; gap: var(--tg-space-2); align-items: center; }
