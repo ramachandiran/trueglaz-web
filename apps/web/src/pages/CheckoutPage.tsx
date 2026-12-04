@@ -167,7 +167,11 @@ export function CheckoutPage() {
 
   const left = useCountdown(paid ? null : expiresAt)
   const hours = meta.data?.returnWindowHours ?? 24
-  const partner = meta.data?.paymentGateway === 'razorpay' ? 'Razorpay' : 'our payment partner'
+  const partner = meta.data?.paymentGateway === 'razorpay' ? 'Razorpay' : meta.data?.paymentGateway === 'icici' ? 'ICICI Bank' : 'our payment partner'
+  // ICICI: the bank's own page asks card, UPI or net banking, so we do not ask twice.
+  const hosted = meta.data?.paymentGateway === 'icici'
+  const [handOver, setHandOver] = useState<string | null>(null) // the bank page, while the buyer is being sent there
+  useEffect(() => { if (hosted && !pay.method) setPay((p) => ({ ...p, method: 'upi' })) }, [hosted, pay.method])
 
   // -- actions ---------------------------------------------------------------
 
@@ -261,7 +265,7 @@ export function CheckoutPage() {
     try {
       // Opening a payment says nothing about whether it worked: that arrives
       // from the gateway, signed, straight to the API.
-      const s = await api.paymentSession(order.id, preferenceOf(pay))
+      const s = await api.paymentSession(order.id, hosted ? undefined : preferenceOf(pay))
       if (s.checkout?.kind === 'razorpay') {
         // Razorpay's modal takes it from here; busy stays on until it reports back.
         const orderId = order.id
@@ -279,7 +283,10 @@ export function CheckoutPage() {
       }
       if (s.url) {
         // A real gateway: its own page takes the card, the bank login or the UPI approval.
-        window.location.assign(s.url)
+        // A moment on our own "taking you to the bank" screen first, so the jump is not a surprise.
+        const url = s.url
+        setHandOver(url)
+        window.setTimeout(() => window.location.assign(url), 900)
         return
       }
       setGateway(true) // the demo gateway, on this page
@@ -354,6 +361,19 @@ export function CheckoutPage() {
   const shipping = order?.shippingMinor ?? meta.data?.shippingMinor ?? 40000
   const total = order?.totalMinor ?? d.listing.priceMinor + shipping
   const banks = methods.data?.banks ?? []
+  if (handOver) {
+    return (
+      <main className="co co--handover">
+        <section className="co__panel co__handover" role="status" aria-live="polite">
+          <div className="co__spin" aria-hidden="true" />
+          <h1 className="co__h">Taking you to {partner}'s secure payment page</h1>
+          <p className="co__lede">Please don't close or refresh this page. You'll come back here when you're done.</p>
+          <p className="co__muted">{order ? `${money(total)} for order ${order.orderNumber}` : ''}</p>
+          <p className="co__muted">Nothing happens? <a href={handOver}>Continue to {partner}</a></p>
+        </section>
+      </main>
+    )
+  }
 
   return (
     <div className="co">
@@ -475,6 +495,19 @@ export function CheckoutPage() {
             <h1 id="co-h-pay" className="co__h">How would you like to pay?</h1>
             <p className="co__lede">Your money is held by us, not paid to the seller, until the item reaches you and the return window closes.</p>
 
+            {hosted ? (
+              <div className="co__hosted">
+                <ul className="co__hosted-modes" aria-label="Ways to pay">
+                  <li><strong>UPI</strong><span>Google Pay, PhonePe, Paytm, BHIM</span></li>
+                  <li><strong>Cards</strong><span>Visa, Mastercard, RuPay, Amex</span></li>
+                  <li><strong>Net banking</strong><span>All major Indian banks</span></li>
+                </ul>
+                <p className="co__hosted-pick"><strong>You pick one on {partner}'s secure payment page</strong> after you tap Pay.</p>
+                <p className="co__secure">
+                  <IconLock /> You'll enter your card, UPI approval or bank login on {partner}'s page. TrueGlaz never sees or stores your card number, expiry or CVV.
+                </p>
+              </div>
+            ) : (
             <div className="co__methods" role="radiogroup" aria-label="Payment method">
               <Method id="upi" pay={pay} setPay={setPay} title="UPI" sub="Google Pay, PhonePe, Paytm, BHIM or any UPI app" icon={<IconUpi />} badge="No fee">
                 <div className="co__seg" role="radiogroup" aria-label="How to pay by UPI">
@@ -528,6 +561,7 @@ export function CheckoutPage() {
                 </label>
               </Method>
             </div>
+            )}
 
             <div className="co__nav">
               <button type="button" className="co__back" onClick={() => go('delivery')}>← Back to delivery</button>
@@ -555,8 +589,9 @@ export function CheckoutPage() {
               <div className="co__recap-row">
                 <div>
                   <h2 className="co__kicker">Paying by</h2>
-                  <p className="co__recap-main">{methodLabel(pay, banks)}</p>
-                  {pay.method === 'card' && <p className="co__muted">Card details are entered in {partner}'s secure payment window.</p>}
+                  <p className="co__recap-main">{hosted ? `${partner}'s secure page` : methodLabel(pay, banks)}</p>
+                  {hosted && <p className="co__muted">Card, UPI or net banking: you choose there.</p>}
+                  {!hosted && pay.method === 'card' && <p className="co__muted">Card details are entered in {partner}'s secure payment window.</p>}
                 </div>
                 <button type="button" className="co__link" onClick={() => go('payment')}>Change</button>
               </div>

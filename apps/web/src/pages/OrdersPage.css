@@ -442,3 +442,13 @@
 .line__progress em { position: relative; display: block; text-align: center; font-style: normal; font-size: var(--tg-text-xs); line-height: 26px; color: var(--tg-text); }
 .line__cancel { margin-top: var(--tg-space-2); display: grid; gap: var(--tg-space-2); }
 .line__status--bad { color: var(--tg-bad); }
+
+/* An order waiting for payment: say so, and offer the way back (the hosted bank page may have been left). */
+.order__unpaid {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--tg-space-3); flex-wrap: wrap;
+  margin: var(--tg-space-3) var(--tg-space-4) 0; padding: var(--tg-space-3) var(--tg-space-4);
+  border: 1px solid var(--tg-border-strong, var(--tg-border)); border-radius: var(--tg-radius-md);
+  background: var(--tg-warn-soft, #f7ebd3);
+}
+.order__unpaid div { display: grid; gap: 2px; }
+.order__unpaid span { color: var(--tg-text-muted); font-size: var(--tg-text-sm); }

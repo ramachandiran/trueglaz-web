@@ -908,6 +908,12 @@ export const api = {
   /** Everything addressed to me: purchases, and commission if I sell. */
   // Notification choices and push.
   notificationSettings: () => get<NotificationSettings>('/profile/notification-settings'),
+  // TG-232: WhatsApp updates, off until the person agrees and confirms the number.
+  whatsappStatus: () => get<import('./types').WhatsAppStatus>('/profile/whatsapp'),
+  whatsappStart: (phone: string, consent: boolean, source: 'web' | 'app' = 'web') =>
+    post<import('./types').WhatsAppStart>('/profile/whatsapp/start', { phone, consent, source }),
+  whatsappConfirm: (code: string) => post<import('./types').WhatsAppStatus>('/profile/whatsapp/confirm', { code }),
+  whatsappOff: () => post<import('./types').WhatsAppStatus>('/profile/whatsapp/off', {}),
   updateNotificationSettings: (changes: { category: string; channel: string; enabled: boolean }[]) =>
     put<NotificationSettings>('/profile/notification-settings', changes),
   registerPushDevice: (token: string, platform: 'android' | 'ios', appVersion?: string | null) =>

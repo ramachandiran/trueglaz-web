@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Platform, View } from 'react-native'
+import { Alert, Platform, View } from 'react-native'
 import { WebView, type WebViewMessageEvent } from 'react-native-webview'
 import { api, money, type PaymentSessionView, type RazorpayCheckout } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
@@ -29,6 +29,8 @@ export function PayScreen({ route, navigation }: { route: any; navigation: any }
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
+  // The bank's page has sent the buyer back to us: the API is checking with the bank.
+  const [returned, setReturned] = useState(false)
   const done = useRef(false)
 
   const finish = useCallback(() => {
@@ -61,11 +63,28 @@ export function PayScreen({ route, navigation }: { route: any; navigation: any }
       try {
         const s = await api.paymentStatus(orderId)
         if (s.state === 'captured') finish()
-        else if (s.state === 'failed') setNote(s.reason ?? 'The payment did not go through. You can try again.')
+        else if (s.state === 'failed') {
+          setReturned(false)
+          setNote(`${(s.reason ?? 'The payment did not go through').replace(/\.$/, '')}. No money was taken. You can try again.`)
+        }
       } catch { /* the next tick tries again */ }
-    }, 3000)
-    return () => clearInterval(id)
-  }, [session, orderId, finish])
+    }, returned ? 2000 : 3000)
+    // Back from the bank but still nothing after a minute: say so, and promise nothing we cannot see.
+    const give = returned ? setTimeout(() => {
+      setReturned(false)
+      setNote('The bank has not confirmed the payment yet. If money left your account, your order will update by itself. Please do not pay again.')
+    }, 60_000) : null
+    return () => { clearInterval(id); if (give) clearTimeout(give) }
+  }, [session, orderId, finish, returned])
+
+  const leave = () => Alert.alert(
+    'Leave payment?',
+    'If you have not paid, nothing is charged. You can pay later from this order.',
+    [
+      { text: 'Stay', style: 'cancel' },
+      { text: 'Leave', style: 'destructive', onPress: () => navigation.replace('OrderDetail', { id: orderId, awaitingPayment: true }) },
+    ],
+  )
 
   const onMessage = async (e: WebViewMessageEvent) => {
     let msg: { type: string; fields?: Record<string, string>; reason?: string | null }
@@ -97,7 +116,9 @@ export function PayScreen({ route, navigation }: { route: any; navigation: any }
     )
   }
 
-  if (confirming || !session) return <Centered><Loading /><Muted>Confirming your payment…</Muted></Centered>
+  if (confirming || !session || returned) {
+    return <Centered><Loading /><Muted>Confirming your payment…</Muted><Muted size={t.size.xs}>We are checking with the bank. Please do not pay again.</Muted></Centered>
+  }
 
   // The gateway's checkout needs a native WebView; the web build of the app has
   // none (the stub gateway above needs no window and works everywhere).
@@ -130,7 +151,26 @@ export function PayScreen({ route, navigation }: { route: any; navigation: any }
   }
 
   if (session.url) {
-    return <WebView source={{ uri: session.url }} style={{ flex: 1 }} />
+    // The bank's own page. It posts the result to our API, which redirects the browser to our
+    // result page: that address is taken here, not loaded, and the app shows its own screens.
+    return (
+      <View style={{ flex: 1, backgroundColor: t.colors.bg }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: t.space.x3 }}>
+          <Muted size={t.size.xs}>Secure payment · {money(session.amountMinor, session.currency)} · order {session.orderNumber}</Muted>
+          <Button label="Close" variant="ghost" onPress={leave} />
+        </View>
+        <WebView
+          source={{ uri: session.url }}
+          style={{ flex: 1 }}
+          javaScriptEnabled
+          setSupportMultipleWindows={false}
+          onShouldStartLoadWithRequest={(req) => {
+            if (req.url.includes('/pay/return')) { setReturned(true); return false }
+            return true
+          }}
+        />
+      </View>
+    )
   }
 
   return (

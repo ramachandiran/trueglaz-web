@@ -27,6 +27,7 @@ import { StaffUserDetailPage } from './pages/StaffUserDetailPage'
 import { CatalogPage } from './pages/CatalogPage'
 import { HomePage } from './pages/HomePage'
 import { CheckoutPage } from './pages/CheckoutPage'
+import { PaymentReturnPage } from './pages/PaymentReturnPage'
 import { FulfilmentPage } from './pages/FulfilmentPage'
 import { ReturnsPage } from './pages/ReturnsPage'
 import { InsuranceDeskPage } from './pages/InsuranceDeskPage'
@@ -101,6 +102,7 @@ export function App() {
 
           {/* Buyer */}
           <Route path="/checkout/:listingId" element={<Guard need="signed-in"><CheckoutPage /></Guard>} />
+          <Route path="/pay/return" element={<Guard need="signed-in"><PaymentReturnPage /></Guard>} />
           <Route path="/orders" element={<Guard need="signed-in"><OrdersPage /></Guard>} />
           <Route path="/vault" element={<Guard need="signed-in"><VaultPage /></Guard>} />
           {/* Notifications about one item (insurance issued, declined…) open it here. */}

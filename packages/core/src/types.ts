@@ -2212,7 +2212,24 @@ export interface NotificationSettings {
   categories: { code: string; label: string; hint: string; locked: boolean }[]
   /** category → channel → on */
   enabled: Record<string, Record<string, boolean>>
+  /** TG-232: the kinds of message that are sent on WhatsApp at all. */
+  whatsappCategories?: string[]
 }
+
+/** TG-232: where WhatsApp updates stand for this person. */
+export interface WhatsAppStatus {
+  /** The channel is switched on and has a sender. When false, hide WhatsApp. */
+  available: boolean
+  status: 'off' | 'on' | 'stopped'
+  phoneMasked: string | null
+  confirmedAt: string | null
+  /** Their profile mobile (10 digits), to fill the first box. */
+  suggestedPhone: string | null
+}
+export interface WhatsAppStart { sentTo: string; expiresInSeconds: number; devCode: string | null }
+/** What the person agrees to. Kept word for word with the API's CONSENT_TEXT, which records it. */
+export const WHATSAPP_CONSENT_TEXT =
+  'I agree that TrueGlaz sends me order, payout and selling updates on WhatsApp. I can turn this off in Notification settings at any time, or reply STOP. Messages are sent through WhatsApp (Meta).'
 
 /** TG-225: a photo or PDF of the PAN card. */
 export interface PanPhoto { id: string; fileName: string | null; contentType: string; bytes: number }
