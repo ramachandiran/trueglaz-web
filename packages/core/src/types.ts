@@ -1395,6 +1395,19 @@ export interface StaffUserDetail {
   payoutAccountHint: string | null
 }
 
+/** One line of a person's history (TG-248). */
+export interface StaffActivityEvent {
+  at: string
+  group: 'account' | 'identity' | 'pan_payout' | 'selling' | 'buying'
+  title: string
+  detail: string | null
+}
+
+export interface StaffActivity {
+  stats: { unitsConsigned: number; ordersBought: number; soldMinor: number; openRequests: number }
+  events: StaffActivityEvent[]
+}
+
 export interface StaffSellingRow {
   itemId: string
   title: string

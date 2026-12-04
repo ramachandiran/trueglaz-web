@@ -141,30 +141,32 @@ function Browse({ b }: { b: HomeBrowse }) {
           </ul>
         </section>
       )}
-      <div className="browse__pair">
-        {b.brands.length > 0 && (
-          <section aria-labelledby="by-brand">
-            <h2 id="by-brand" className="home__kicker">Shop by brand</h2>
-            <ul className="browse__chips">
-              {b.brands.map((t) => (
-                <li key={t.key}><Link to={shopLink(t)} className="bchip bchip--brand" aria-label={`${t.label}, ${stock(t.count)}`}>
-                  <span>{t.label}</span><small>{t.count}</small></Link></li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {b.grades.length > 0 && (
-          <section aria-labelledby="by-grade">
-            <h2 id="by-grade" className="home__kicker">Shop by condition</h2>
-            <ul className="browse__chips">
-              {b.grades.map((t) => (
-                <li key={t.key}><Link to={shopLink(t)} className="bchip" aria-label={`${t.label}, ${stock(t.count)}`}>
-                  <GradeBadge code={t.params.grade} /><small>{t.count}</small></Link></li>
-              ))}
-            </ul>
-          </section>
-        )}
-      </div>
+      {b.brands.length > 0 && (
+        <section aria-labelledby="by-brand">
+          <h2 id="by-brand" className="home__kicker">Shop by brand</h2>
+          <ul className="browse__brands">
+            {b.brands.map((t) => (
+              <li key={t.key}>
+                <Link to={shopLink(t)} className="bbrand" aria-label={`${t.label}, ${stock(t.count)}`}>
+                  <span className="bbrand__name">{t.label}</span>
+                  <small className="tg-muted">{stock(t.count)}</small>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {b.grades.length > 0 && (
+        <section aria-labelledby="by-grade">
+          <h2 id="by-grade" className="home__kicker">Shop by condition</h2>
+          <ul className="browse__chips">
+            {b.grades.map((t) => (
+              <li key={t.key}><Link to={shopLink(t)} className="bchip" aria-label={`${t.label}, ${stock(t.count)}`}>
+                <GradeBadge code={t.params.grade} /><small>{t.count}</small></Link></li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section aria-labelledby="by-budget">
         <h2 id="by-budget" className="home__kicker">Shop by budget</h2>
         <ul className="browse__budget">
@@ -181,16 +183,45 @@ function Browse({ b }: { b: HomeBrowse }) {
   )
 }
 
-/** A small line drawing for each kind of tile, so six tiles do not read as one grey wall. */
+/**
+ * A line drawing of its own for each kind of tile (TG-246), so camera and lens types read at a glance
+ * instead of as one grey wall. Keyed by the tile's key; anything new falls back to a plain lens or camera.
+ */
+const ICONS: Record<string, React.ReactNode> = {
+  camera: <><rect x="6" y="14" width="52" height="28" rx="5" /><circle cx="32" cy="28" r="9" className="acc" /><path d="M14 14l3-5h8l2 5M46 20h6" /></>,
+  lens: <><circle cx="32" cy="24" r="18" /><circle cx="32" cy="24" r="11" className="acc" /><circle cx="32" cy="24" r="4" /></>,
+  prime: <><path d="M16 8h26v32H16z" /><path d="M42 14h9v20h-9M22 8v32" className="acc" /></>,
+  zoom: <><path d="M8 14h40v20H8z" /><path d="M48 18h8v12h-8M14 14v20M20 14v20M26 14v20M32 14v20" className="acc" /></>,
+  standard: <><path d="M12 14h32v20H12z" /><path d="M44 18h8v12h-8M18 14v20M24 14v20" className="acc" /></>,
+  telephoto: <><path d="M4 16h44v16H4z" /><path d="M48 19h10v10H48M12 16v16M18 16v16" className="acc" /></>,
+  supertele: <><path d="M2 16h44v16H2z" /><path d="M46 19h12v10H46M12 16v16M18 16v16M22 32v8h8v-8" className="acc" /></>,
+  wide: <><path d="M22 12h16l8 6v12l-8 6H22l-6-6V18z" /><circle cx="32" cy="24" r="6" className="acc" /></>,
+  ultrawide: <><circle cx="32" cy="24" r="15" /><circle cx="32" cy="24" r="8" className="acc" /><path d="M12 24h-6M52 24h6" /></>,
+  fisheye: <><circle cx="32" cy="24" r="15" /><path d="M18 24c4-9 24-9 28 0M18 24c4 9 24 9 28 0" className="acc" /></>,
+  macro: <><path d="M12 14h30v20H12z" /><path d="M42 19h8v10h-8M18 14v20" /><circle cx="56" cy="24" r="3" className="acc" /></>,
+  tiltshift: <><path d="M10 18l34-7v26l-34-7z" /><path d="M44 16h8v16h-8" className="acc" /></>,
+}
+
+function iconFor(k: string): string {
+  if (k === 'cat-cameras') return 'camera'
+  if (k === 'cat-lenses') return 'lens'
+  if (k === 'lens-prime') return 'prime'
+  if (k === 'lens-zoom' || k === 'lens-super_zoom') return 'zoom'
+  if (k === 'range-standard') return 'standard'
+  if (k === 'range-telephoto') return 'telephoto'
+  if (k === 'range-super_telephoto') return 'supertele'
+  if (k === 'range-wide') return 'wide'
+  if (k === 'range-ultra_wide') return 'ultrawide'
+  if (k === 'range-fisheye') return 'fisheye'
+  if (k === 'range-macro') return 'macro'
+  if (k === 'range-tilt_shift') return 'tiltshift'
+  return k.startsWith('lens-') || k.startsWith('range-') ? 'lens' : 'camera'
+}
+
 function TypeIcon({ k }: { k: string }) {
-  const lens = k.startsWith('lens-') || k.startsWith('range-') || k === 'cat-lenses'
   return (
     <span className="btile__icon" aria-hidden="true">
-      <svg viewBox="0 0 32 32">
-        {lens
-          ? <><rect x="6" y="9" width="20" height="16" rx="3" /><path d="M10 9V6h12v3M6 15h20M6 19h20" /></>
-          : <><rect x="4" y="10" width="24" height="16" rx="3" /><circle cx="16" cy="18" r="5" /><path d="M11 10l2-3h6l2 3" /></>}
-      </svg>
+      <svg viewBox="0 0 64 48">{ICONS[iconFor(k)]}</svg>
     </span>
   )
 }
