@@ -1,0 +1,18 @@
+/* The page the bank's payment page sends the buyer back to: one card, centred, one thing to read. */
+.payret { display: grid; place-items: start center; padding: var(--tg-space-8) var(--tg-space-4); }
+.payret__card { width: 100%; max-width: 560px; display: grid; gap: var(--tg-space-3); padding: var(--tg-space-6); text-align: center; justify-items: center; }
+.payret__card p { margin: 0; color: var(--tg-text-muted); }
+.payret__title { margin: 0; font-size: var(--tg-text-xl); }
+.payret__icon { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; font-weight: 700; }
+.payret__card--ok .payret__icon { background: var(--tg-good-soft, #ddefe3); color: var(--tg-good); }
+.payret__card--bad .payret__icon { background: var(--tg-bad-soft, #fbe3dc); color: var(--tg-bad); }
+.payret__card--warn .payret__icon { background: var(--tg-warn-soft, #f7ebd3); color: var(--tg-warn, #8a5a12); }
+.payret__spin { width: 56px; height: 56px; border-radius: 50%; border: 5px solid var(--tg-border); border-top-color: var(--tg-accent, #ff6b35); animation: payret-spin 0.9s linear infinite; }
+@keyframes payret-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .payret__spin { animation: none; } }
+.payret__kv { width: 100%; margin: var(--tg-space-2) 0 0; padding: var(--tg-space-1) var(--tg-space-4); border: 1px solid var(--tg-border); border-radius: var(--tg-radius-md, 12px); text-align: left; }
+.payret__kv div { display: flex; justify-content: space-between; gap: var(--tg-space-3); padding: var(--tg-space-2) 0; border-bottom: 1px solid var(--tg-border); }
+.payret__kv div:last-child { border-bottom: 0; }
+.payret__kv dt { color: var(--tg-text-muted); }
+.payret__kv dd { margin: 0; font-weight: 600; }
+.payret__actions { display: flex; flex-wrap: wrap; gap: var(--tg-space-2); justify-content: center; margin-top: var(--tg-space-2); }

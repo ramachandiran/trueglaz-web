@@ -222,6 +222,16 @@ function OrderCard({ order, onChanged }: { order: OrderSummary; onChanged: () =>
 
       {error && <p className="order__error" role="alert">{error}</p>}
 
+      {order.state === 'pending_payment' && order.lines[0]?.listingId && (
+        <div className="order__unpaid" role="status">
+          <div>
+            <strong>Payment not finished</strong>
+            <span>Your item is held for you for a short time. No money was taken.</span>
+          </div>
+          <Link className="tg-button tg-button--primary" to={`/checkout/${order.lines[0].listingId}?step=review`}>Pay {money(order.totalMinor)}</Link>
+        </div>
+      )}
+
       <div className="order__lines">
         {order.lines.map((line) => (
           <LineRow key={line.id} line={line} order={order} busy={busy === line.id} onAccept={() => accept(line.id)} onChanged={onChanged} />
@@ -287,7 +297,7 @@ function LineRow({
             nothing it is released to the seller automatically at {dateTime(line.acceptanceWindowEndsAt)}.
           </p>
         ) : (
-          <p className="line__status">{statusLine(line)}</p>
+          <p className="line__status">{order.state === 'pending_payment' ? 'Waiting for your payment.' : statusLine(line)}</p>
         )}
 
         <CancelPanel line={line} order={order} onChanged={onChanged} />
