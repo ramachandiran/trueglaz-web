@@ -1,8 +1,8 @@
 import { ConfirmDialog, useConfirm } from '../components/ConfirmDialog'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import {
-  api, ApiError, dateOnly, dateTime, panStatusLabel, useApi, useSession, type PanView,
+  api, ApiError, dateOnly, dateTime, isOps, panStatusLabel, useApi, useSession, type PanView,
   type Address, type CodeSent, type Profile, type SellerRequestView, type SessionInfo,
 } from '@trueglaz/core'
 import { KycPanel } from '../components/KycPanel'
@@ -50,6 +50,9 @@ export function ProfilePage() {
   if (!profile.data) return null
 
   const me = profile.data
+  // Staff, admin and technicians read their notifications in the console (TG-259), not here.
+  const consoleUser = isOps(session)
+  if (consoleUser && key === 'notifications') return <Navigate to="/admin/notifications" replace />
   const open = requests.data ?? []
   const seller = !!me.sellerActivatedAt || showPan
   const kycTone = kyc.data?.status === 'verified' ? 'good' : kyc.data?.status === 'not_started' || !kyc.data ? 'none' : 'warn'
@@ -89,7 +92,7 @@ export function ProfilePage() {
             {item('bank', 'Payout account', mark(bankTone, asked('payout_account')))}
           </>}
           <li className="pnav__group">Updates</li>
-          {item('notifications', 'Notifications', count(me.unreadNotifications))}
+          {!consoleUser && item('notifications', 'Notifications', count(me.unreadNotifications))}
           {item('notification-choices', 'Notification settings')}
           <li className="pnav__group">Privacy</li>
           {item('your-data', 'Your data')}
@@ -183,6 +186,7 @@ function Overview({ me, seller, requests, kycStatus, kycLabel, pan, showPan }: {
   const items = useApi(() => (seller ? api.myItems() : Promise.resolve(null)), [seller])
   const vault = useApi(() => api.vault(), [])
   const notes = useApi(() => api.notifications(), [])
+  const { session } = useSession()
 
   const live = (orders.data ?? []).filter((o) => ['pending_payment', 'paid', 'dispatched', 'delivered'].includes(o.state)).length
   const listed = (items.data ?? []).filter((i) => i.currentState === 'LISTED').length
@@ -251,7 +255,7 @@ function Overview({ me, seller, requests, kycStatus, kycLabel, pan, showPan }: {
 
       <div className="ov__pair">
         <section aria-labelledby="ov-updates">
-          <div className="ov__head"><h2 id="ov-updates">Latest updates</h2><a href="#notifications">All notifications</a></div>
+          <div className="ov__head"><h2 id="ov-updates">Latest updates</h2>{isOps(session) ? <Link to="/admin/notifications">All notifications</Link> : <a href="#notifications">All notifications</a>}</div>
           <ul className="ov__list">
             {(notes.data?.items ?? []).slice(0, 4).map((n) => (
               <li key={n.id}>

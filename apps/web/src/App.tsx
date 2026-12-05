@@ -12,6 +12,7 @@ import { HowItWorksPage } from './pages/HowItWorksPage'
 import { TermsPage } from './pages/TermsPage'
 import { RefundPolicyPage } from './pages/RefundPolicyPage'
 import { BalanceSheetPage } from './pages/BalanceSheetPage'
+import { NotificationsPage } from './pages/NotificationsPage'
 import { AuditPage } from './pages/AuditPage'
 import { Loading } from './components/ui'
 import { AdminPage } from './pages/AdminPage'
@@ -129,6 +130,7 @@ export function App() {
           <Route path="/admin" element={<Guard need="staff"><StaffHomePage /></Guard>} />
           <Route path="/admin/inventory" element={<Guard need="staff"><InventoryDashboard /></Guard>} />
           <Route path="/admin/operations" element={<Guard need="ops"><OpsPage /></Guard>} />
+          <Route path="/admin/notifications" element={<Guard need="ops"><NotificationsPage /></Guard>} />
           <Route path="/admin/operations/inspect/:itemId" element={<Guard need="ops"><InspectPage /></Guard>} />
           {/* One inventory (TG-203): the old Items view lands on Inventory with its stage, or a technician's bench. */}
           <Route path="/admin/operations/items" element={<Guard need="ops"><ItemsRedirect /></Guard>} />

@@ -1,0 +1,6 @@
+/* Notifications (TG-259): on a phone the area and time move under the notice, so the Open button stays on screen. */
+.nt__narrow { display: none; margin-top: 2px; }
+@media (max-width: 640px) {
+  .nt__wide { display: none; }
+  .nt__narrow { display: block; }
+}
