@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { api, ApiError, indianMobile, localMobile, useSession, type AuthResult, type PhotographyGenre, type PublicInvite } from '@trueglaz/core'
+import { api, ApiError, useSession, type AuthResult, type PhotographyGenre, type PublicInvite } from '@trueglaz/core'
 import { Logo } from '../components/Logo'
 import './SignInPage.css'
 
@@ -42,7 +42,6 @@ export function SignInPage() {
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
-  const [mobile, setMobile] = useState('')
   const [chosen, setChosen] = useState<string[]>([])
   const [genres, setGenres] = useState<PhotographyGenre[]>([])
 
@@ -80,9 +79,6 @@ export function SignInPage() {
       .catch(() => {})
     return () => { live = false }
   }, [])
-
-  /** Whichever contact they proved is already known — prefill it, don't ask twice. */
-  const provedIsEmail = contact.includes('@')
 
   async function sendCode(e: FormEvent) {
     e.preventDefault()
@@ -140,7 +136,7 @@ export function SignInPage() {
       // them type it a second time, and never into the other field: the one
       // thing we know is which kind it is.
       const proved = contact.trim().toLowerCase()
-      if (proved.includes('@')) setEmail(proved); else setMobile(proved)
+      setEmail(proved)
       setStep('details')
       return true
     }
@@ -186,7 +182,6 @@ export function SignInPage() {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         email: email.trim().toLowerCase(),
-        mobile: provedIsEmail ? (indianMobile(mobile) ?? mobile.trim()) : mobile.trim(),
         photographyGenres: chosen,
       }))
     } catch (err) {
@@ -376,7 +371,7 @@ export function SignInPage() {
 
               <label className="signin__label" htmlFor="email">
                 Email
-                {provedIsEmail && <span className="signin__proved">confirmed</span>}
+                <span className="signin__proved">confirmed</span>
               </label>
               <input
                 id="email"
@@ -387,43 +382,10 @@ export function SignInPage() {
                 /* The one they just proved is not editable here. Changing it
                    would leave the code they spent pointing at an address that
                    is no longer on the form, and the server refuses that. */
-                readOnly={provedIsEmail}
+                readOnly
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                aria-describedby={provedIsEmail ? undefined : 'email-hint'}
               />
-              {!provedIsEmail && <p id="email-hint" className="tg-muted signin__hint">For order updates and receipts.</p>}
-
-              <label className="signin__label" htmlFor="mobile">
-                Mobile
-                {!provedIsEmail && <span className="signin__proved">confirmed</span>}
-              </label>
-              {provedIsEmail ? (
-                // +91 is fixed (TG-109): people type the ten digits they know.
-                <div className="signin__phone">
-                  <span className="signin__cc" aria-hidden="true">+91</span>
-                  <input
-                    id="mobile"
-                    className="tg-input"
-                    type="tel"
-                    inputMode="numeric"
-                    autoComplete="tel-national"
-                    required
-                    aria-label="Mobile number, after +91"
-                    aria-describedby="mobile-hint"
-                    value={localMobile(mobile)}
-                    onChange={(e) => setMobile(localMobile(e.target.value))}
-                    maxLength={10}
-                  />
-                </div>
-              ) : (
-                <input id="mobile" className="tg-input" type="tel" readOnly value={mobile} />
-              )}
-              <p id="mobile-hint" className="tg-muted signin__hint">
-                {provedIsEmail
-                  ? '10 digits. We use your mobile for delivery updates. You will confirm it later, from your profile.'
-                  : 'We send order confirmations and invoices to your email. You will confirm it later, from your profile.'}
-              </p>
 
               {/* A group, not a list of inputs: without the fieldset and legend a
                   screen reader reads eleven unrelated checkboxes and never says
@@ -461,7 +423,7 @@ export function SignInPage() {
                 className="tg-button tg-button--primary signin__submit"
                 disabled={
                   busy || !firstName.trim() || !lastName.trim() ||
-                  !email.trim() || !mobile.trim() || (chosen.length === 0 && !teamJoin)
+                  !email.trim() || (chosen.length === 0 && !teamJoin)
                 }
               >
                 {busy ? 'Creating…' : 'Create account'}
@@ -471,7 +433,7 @@ export function SignInPage() {
                 className="tg-button tg-button--subtle"
                 onClick={() => {
                   setStep('contact'); setCode(''); setError(null)
-                  setFirstName(''); setLastName(''); setEmail(''); setMobile(''); setChosen([])
+                  setFirstName(''); setLastName(''); setEmail(''); setChosen([])
                 }}
               >
                 Use a different address

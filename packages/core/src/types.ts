@@ -1470,14 +1470,14 @@ export interface PhotographyGenre {
 /**
  * Everything signup collects, beyond the contact that was proven.
  *
- * `email` and `mobile` are both required, but only the one the code reached is
- * marked verified — the other is a claim, and a claim never signs anybody in.
+ * Sign-up is by email only (TG-261): the email is the one the code reached. A
+ * mobile number is optional and, if given, stays unverified.
  */
 export interface SignUpDetails {
   firstName: string
   lastName: string
   email: string
-  mobile: string
+  mobile?: string
   /** One or more genre codes. People shoot more than one thing. */
   photographyGenres: string[]
 }

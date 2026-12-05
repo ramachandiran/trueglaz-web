@@ -87,7 +87,7 @@ export function PayoutAccountScreen() {
             <Button label={acct.data ? 'Change payout account' : 'Add payout account'} onPress={() => setEditing(true)} />
             {acct.data && <Button label="Remove payout account" variant="danger" loading={removing} onPress={remove} />}
             <Muted size={t.size.xs}>
-              For your security, saving a payout account needs a one-time code we send to the email or phone already on your account.
+              For your security, saving a payout account needs a one-time code we send to the email already on your account.
             </Muted>
           </>
         )}
