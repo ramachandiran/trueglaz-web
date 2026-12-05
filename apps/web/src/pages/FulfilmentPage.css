@@ -40,3 +40,16 @@ dialog.confirm:has(.ful__form), dialog.confirm:has(.ret__review) { width: min(60
 /* The sort control sits beside the search in the toolbar (TG-263). */
 .ful__sort { display: inline-flex; align-items: center; gap: 8px; font: 500 13px var(--tg-font); color: var(--tg-text-muted); }
 .ful__sort select { height: 40px; }
+
+/* The order's own page (TG-264): sections stacked as cards under the heading. */
+.ful-rec { display: flex; flex-direction: column; gap: 16px; }
+.ful-rec__sec { padding: 18px 20px; }
+.ful-rec__sec .c-card__head { margin-bottom: 12px; }
+.ful-rec__sec .sp__facts { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+
+/* A record page built from a panel's pieces (PagePanel, TG-265). */
+.pg__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pg__actions .sp__foot-end { margin-left: auto; }
+.pg__body { display: flex; flex-direction: column; gap: 16px; }
+.pg__body .sp__sec--card { padding: 18px 20px; }
+.pg__eyebrow { text-transform: none; }

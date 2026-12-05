@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import {
   api, ApiError, dateTime, isAdmin, isStaff, isTechnician, money, useApi, useSession,
   type ReturnCaseView,
@@ -10,7 +10,9 @@ import { KpiCard, KpiRow } from '../components/KpiCard'
 import { Icon, ICONS } from '../components/StaffShell'
 import { useQueryState } from '../components/useQueryState'
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { FactGrid, PanelSection, SidePanel } from '../components/SidePanel'
+import { FactGrid } from '../components/SidePanel'
+import { PageHead } from '../components/PageHead'
+import { ErrorNote, Loading } from '../components/ui'
 import { LineHistory } from '../components/LineHistory'
 import { COURIER_CHOICES, courierName } from '../components/couriers'
 import './OpsPage.css'
@@ -54,10 +56,11 @@ export function ReturnsPage() {
   const setTab = (t: Tab) => setTabParam(t)
   const [search, setSearch] = useQueryState('q')
   const [page, setPage] = useState(1)
-  // TG-205: a return opens as a record over the queue, linkable like the Insurance desk.
-  const [openParam, setOpenParam] = useQueryState('open')
-  const open = openParam || null
-  const setOpen = (id: string | null) => setOpenParam(id ?? '')
+  // A return opens as its own page (TG-265). An old link that still says ?open=<line> lands there.
+  const [openParam] = useQueryState('open')
+  const { lineId } = useParams()
+  const nav = useNavigate()
+  const setOpen = (id: string) => nav(`/admin/returns/${id}`)
   const [video, setVideo] = useState<ReturnCaseView | null>(null)
   const [done, setDone] = useState(0)
   const perPage = 25
@@ -107,6 +110,69 @@ export function ReturnsPage() {
       case 'escalated': return <AdminClose row={r} busy={b} act={act} />
       default: return <span className="tg-badge">{r.case.state.replace('_', ' ')}</span>
     }
+  }
+
+  if (openParam) return <Navigate to={`/admin/returns/${openParam}`} replace />
+
+  if (lineId) {
+    const r = rows.find((x) => x.orderLineId === lineId)
+    const crumbs = [{ label: 'Returns', to: r ? `/admin/returns?tab=${SETTLED.includes(r.case.state) ? 'settled' : r.case.state}` : '/admin/returns' }, { label: r ? `Order ${r.orderNumber}` : 'Return' }]
+    if (all.loading && !all.data) return <><PageHead title="Return" crumbs={crumbs} /><Loading label="Loading the return" /></>
+    if (all.error && !all.data) return <><PageHead title="Return" crumbs={crumbs} /><ErrorNote error={all.error} onRetry={all.reload} /></>
+    if (!r) {
+      return <><PageHead title="Return" crumbs={crumbs} /><p className="tg-muted">That return is not here any more. <Link to="/admin/returns">Back to Returns</Link></p></>
+    }
+    const mine = stages.find((x) => x.key === (SETTLED.includes(r.case.state) ? 'settled' : r.case.state))
+    const f = r.case.inspection
+    return (
+      <div className="ful-rec">
+        <PageHead
+          title={r.itemLabel}
+          subtitle={<>{r.buyerName ?? 'Buyer'} · {money(r.amountMinor)} · asked {dateTime(r.case.requestedAt)} · order <span className="tg-mono">{r.orderNumber}</span></>}
+          crumbs={crumbs}
+          badge={<span className={`c-chip2 c-chip2--${r.case.state === 'escalated' ? 'bad' : SETTLED.includes(r.case.state) ? 'good' : 'warn'}`}>{mine?.label ?? r.case.state.replace('_', ' ')}</span>}
+          actions={<Link className="c-btn c-btn--sm" to={`/items/${r.case.consignmentItemId}`}>Open the unit {r.itemSku}</Link>}
+        />
+        <section className="c-card ful-rec__sec" aria-labelledby="ret-said">
+          <div className="c-card__head"><h2 id="ret-said">What the buyer said</h2></div>
+          <FactGrid facts={[
+            { label: 'Reason', value: REASON_LABELS[r.case.reasonCode] ?? r.case.reasonCode },
+            { label: 'Unboxing video', value: r.video
+              ? <button type="button" className="c-btn c-btn--sm" onClick={() => setVideo(r)}>▶ Watch</button>
+              : r.case.reasonCode === 'cancelled_in_transit' ? 'Recalled from the courier' : 'None (raised before it was required)' },
+            ...(r.case.buyerNote ? [{ label: 'In their words', value: `“${r.case.buyerNote}”`, wide: true }] : []),
+          ]} />
+        </section>
+        {(f || r.case.decisionNote || r.case.resolutionNote) && (
+          <section className="c-card ful-rec__sec" aria-labelledby="ret-found">
+            <div className="c-card__head"><h2 id="ret-found">What we found</h2></div>
+            <FactGrid facts={[
+              ...(f ? [
+                { label: 'Serial', value: f.serialMatches ? 'Matches' : 'Does not match' },
+                { label: 'Condition', value: f.conditionOk ? 'As it left' : 'Worse than it left' },
+                { label: 'Accessories', value: f.accessoriesOk ? 'Complete' : 'Missing' },
+                ...(f.note ? [{ label: 'Bench note', value: f.note, wide: true }] : []),
+              ] : []),
+              ...(r.case.decisionNote ? [{ label: 'Declined because', value: r.case.decisionNote, wide: true }] : []),
+              ...(r.case.resolutionNote ? [{ label: 'Staff note', value: r.case.resolutionNote, wide: true }] : []),
+            ]} />
+          </section>
+        )}
+        {!SETTLED.includes(r.case.state) && (
+          <section className="c-card ful-rec__sec" aria-labelledby="ret-decide">
+            <div className="c-card__head"><h2 id="ret-decide">Your decision</h2></div>
+            {mine?.blurb && <p className="tg-muted ful__small ret__panel-blurb">{mine.blurb}</p>}
+            {mine?.show ? <div className="ret__panel-act">{render(r)}</div> : <p className="tg-muted ful__small">This stage belongs to another role.</p>}
+            {error && <p className="ops__error" role="alert">{error}</p>}
+          </section>
+        )}
+        <section className="c-card ful-rec__sec" aria-labelledby="ret-hist">
+          <div className="c-card__head"><h2 id="ret-hist">History</h2></div>
+          <LineHistory lineId={r.orderLineId} staff refreshKey={done} />
+        </section>
+        {video && <VideoDialog row={video} onClose={() => setVideo(null)} />}
+      </div>
+    )
   }
 
   return (
@@ -191,52 +257,6 @@ export function ReturnsPage() {
           </tbody>
         </table>
       </QueueScreen>
-      {(() => {
-        const r = open ? rows.find((x) => x.orderLineId === open) : undefined
-        if (!r) return null
-        const mine = stages.find((x) => x.key === (SETTLED.includes(r.case.state) ? 'settled' : r.case.state))
-        const f = r.case.inspection
-        return (
-          <SidePanel open onClose={() => setOpen(null)} eyebrow={`Return · ${r.orderNumber}`} title={r.itemLabel}
-            subtitle={<>{r.buyerName ?? 'Buyer'} · {money(r.amountMinor)} · asked {dateTime(r.case.requestedAt)}</>}
-            badges={<span className={`c-chip2 c-chip2--${r.case.state === 'escalated' ? 'bad' : SETTLED.includes(r.case.state) ? 'good' : 'warn'}`}>{mine?.label ?? r.case.state.replace('_', ' ')}</span>}
-            footer={<Link className="c-btn c-btn--sm" to={`/items/${r.case.consignmentItemId}`}>Open the unit {r.itemSku}</Link>}>
-            <PanelSection title="What the buyer said" tone="card">
-              <FactGrid facts={[
-                { label: 'Reason', value: REASON_LABELS[r.case.reasonCode] ?? r.case.reasonCode },
-                { label: 'Unboxing video', value: r.video
-                  ? <button type="button" className="c-btn c-btn--sm" onClick={() => setVideo(r)}>▶ Watch</button>
-                  : r.case.reasonCode === 'cancelled_in_transit' ? 'Recalled from the courier' : 'None (raised before it was required)' },
-                ...(r.case.buyerNote ? [{ label: 'In their words', value: `“${r.case.buyerNote}”`, wide: true }] : []),
-              ]} />
-            </PanelSection>
-            {(f || r.case.decisionNote || r.case.resolutionNote) && (
-              <PanelSection title="What we found" tone="card">
-                <FactGrid facts={[
-                  ...(f ? [
-                    { label: 'Serial', value: f.serialMatches ? 'Matches' : 'Does not match' },
-                    { label: 'Condition', value: f.conditionOk ? 'As it left' : 'Worse than it left' },
-                    { label: 'Accessories', value: f.accessoriesOk ? 'Complete' : 'Missing' },
-                    ...(f.note ? [{ label: 'Bench note', value: f.note, wide: true }] : []),
-                  ] : []),
-                  ...(r.case.decisionNote ? [{ label: 'Declined because', value: r.case.decisionNote, wide: true }] : []),
-                  ...(r.case.resolutionNote ? [{ label: 'Staff note', value: r.case.resolutionNote, wide: true }] : []),
-                ]} />
-              </PanelSection>
-            )}
-            {!SETTLED.includes(r.case.state) && (
-              <PanelSection title="Your decision" tone="card">
-                {mine?.blurb && <p className="tg-muted ful__small ret__panel-blurb">{mine.blurb}</p>}
-                {mine?.show ? <div className="ret__panel-act">{render(r)}</div> : <p className="tg-muted ful__small">This stage belongs to another role.</p>}
-                {error && <p className="ops__error" role="alert">{error}</p>}
-              </PanelSection>
-            )}
-            <PanelSection title="History">
-              <LineHistory lineId={r.orderLineId} staff refreshKey={done} />
-            </PanelSection>
-          </SidePanel>
-        )
-      })()}
       {video && <VideoDialog row={video} onClose={() => setVideo(null)} />}
     </>
   )
@@ -272,7 +292,7 @@ function Summary({ row }: { row: ReturnCaseView }) {
       <span className="ops__pic"><ModelPhoto modelId={row.productModelId} kind="gear" size="mini" alt="" badge={false} /></span>
       <div>
         <div className="ful__title">{row.itemLabel}</div>
-        <Link to={`/items/${row.case.consignmentItemId}`} className="tg-mono ful__sku">{row.itemSku}</Link>
+        <span className="tg-mono ful__sku">{row.itemSku}</span>
         {f && (
           <div className="tg-muted ful__small">
             Bench: serial {f.serialMatches ? 'matches' : 'DOES NOT match'} · condition {f.conditionOk ? 'ok' : 'WORSE'} ·

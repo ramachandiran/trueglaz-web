@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { rowOpen } from '../components/rowOpen'
 import { GradeBadge } from '../components/ui'
 import { api, ApiError, CANCEL_REASONS, dateOnly, dateTime, isAdmin, money, useApi, useSession, type StaffCancelRow, type StaffOrderLine } from '@trueglaz/core'
@@ -9,7 +9,9 @@ import { Icon, ICONS } from '../components/StaffShell'
 import { useQueryState } from '../components/useQueryState'
 import { ModelPhoto } from '../components/ModelPhoto'
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { FactGrid, PanelSection, SidePanel } from '../components/SidePanel'
+import { FactGrid } from '../components/SidePanel'
+import { PageHead } from '../components/PageHead'
+import { ErrorNote, Loading } from '../components/ui'
 import { LineHistory } from '../components/LineHistory'
 import { COURIER_CHOICES, courierName } from '../components/couriers'
 import './OpsPage.css'
@@ -88,12 +90,12 @@ export function FulfilmentPage() {
   // Newest first unless somebody asks otherwise (TG-263); kept in the address like the tab.
   const [sortParam, setSortParam] = useQueryState('sort', 'newest')
   const sort = (SORTS.some((x) => x.key === sortParam) ? sortParam : 'newest') as SortKey
-  // TG-205: a line opens as a record over the queue; the address keeps it.
-  const [openParam, setOpenParam] = useQueryState('open')
-  const open = openParam || null
-  const setOpen = (id: string | null) => setOpenParam(id ?? '')
+  // A line opens as its own page (TG-264). An old link that still says ?open=<line> lands there.
+  const [openParam] = useQueryState('open')
+  const nav = useNavigate()
+  const setOpen = (id: string) => nav(`/admin/fulfilment/${id}`)
   const [dialog, setDialog] = useState<Dialog | null>(null)
-  const [done, setDone] = useState(0)
+  const [, setDone] = useState(0)
   const perPage = 25
 
   const rows = all.data ?? []
@@ -138,6 +140,8 @@ export function FulfilmentPage() {
   const finished = (message?: string) => {
     setDialog(null); setDone((n) => n + 1); all.reload(); cancels.reload(); setNotice(message ?? null)
   }
+
+  if (openParam) return <Navigate to={`/admin/fulfilment/${openParam}`} replace />
 
   return (
     <>
@@ -236,7 +240,7 @@ export function FulfilmentPage() {
             <tr>
               <th>Item</th>
               <th>Order</th>
-              <th>Shipment</th>
+              {tab !== 'open' && <th>Shipment</th>}
               <th>{tab === 'open' ? 'Ordered' : tab === 'closed' ? 'Closed' : 'Updated'}</th>
               <th className="ful__act">Action</th>
             </tr>
@@ -249,7 +253,7 @@ export function FulfilmentPage() {
                       <span className="ops__pic"><ModelPhoto modelId={l.productModelId} kind="gear" size="mini" alt="" badge={false} /></span>
                       <div>
                         <div className="ful__title">{l.title?.split('·')[0].trim() ?? 'Item'}</div>
-                        <Link to={`/items/${l.consignmentItemId}`} className="tg-mono ful__sku">{l.internalSku ?? l.consignmentItemId.slice(0, 8)}</Link>
+                        <span className="tg-mono ful__sku">{l.internalSku ?? l.consignmentItemId.slice(0, 8)}</span>
                         {' '}<GradeBadge code={l.gradeCodeAtSale} staff />
                       </div>
                     </div>
@@ -258,7 +262,7 @@ export function FulfilmentPage() {
                     <div className="tg-mono">{l.orderNumber ?? '—'}</div>
                     <div className="tg-muted ful__small">{l.buyerName ?? 'Buyer'} · {money(l.itemPriceMinor)}</div>
                   </td>
-                  <td className="ful__small">
+                  {tab !== 'open' && <td className="ful__small">
                     {l.courierCode ? (
                       <>
                         <div>{courierName(l.courierCode)}{l.trackingNumber ? <> · <span className="tg-mono">{l.trackingNumber}</span></> : <span className="tg-muted"> · no tracking yet</span>}</div>
@@ -268,7 +272,7 @@ export function FulfilmentPage() {
                         </div>
                       </>
                     ) : <span className="tg-muted">Not dispatched</span>}
-                  </td>
+                  </td>}
                   <td className="ful__small tg-muted">{(tab === 'open' ? l.orderedAt : when(l)) ? dateTime((tab === 'open' ? l.orderedAt : when(l))!) : '—'}</td>
                   <td className="ful__act">
                     <div className="ful__buttons">
@@ -282,60 +286,6 @@ export function FulfilmentPage() {
         </table>
         )}
       </QueueScreen>
-
-      {open && (() => {
-        const l = rows.find((x) => x.id === open)
-        const c = (cancels.data ?? []).find((x) => x.request.orderLineId === open)
-        if (!l && !c) return null
-        const title = l ? (l.title?.split('·')[0].trim() ?? 'Item') : c!.itemLabel
-        const order = l?.orderNumber ?? c?.orderNumber ?? '—'
-        const st = l ? lineStage(l) : null
-        return (
-          <SidePanel open onClose={() => setOpen(null)} eyebrow={`Order · ${order}`} title={title}
-            subtitle={<>{(l?.buyerName ?? c?.buyerName) ?? 'Buyer'} · {money(l ? l.itemPriceMinor : c!.amountMinor)}</>}
-            badges={<>
-              {st && <span className={`c-chip2 c-chip2--${st.tone}`}>{st.label}</span>}
-              {(c || l?.cancelRequested) && <span className="c-chip2 c-chip2--bad">Buyer asked to cancel</span>}
-              {l && <GradeBadge code={l.gradeCodeAtSale} staff />}
-            </>}
-            footer={<>
-              {c && <>
-                <button type="button" className="c-btn c-btn--cta c-btn--sm" onClick={() => setDialog({ kind: 'cancel-approve', row: c })}>Approve cancellation</button>
-                <button type="button" className="c-btn c-btn--sm" onClick={() => setDialog({ kind: 'cancel-decline', row: c })}>Decline</button>
-              </>}
-              {l && !c && <RowAction line={l} admin={admin} onOpen={setDialog} />}
-              {l && <Link className="c-btn c-btn--sm sp__foot-end" to={`/items/${l.consignmentItemId}`}>Open the unit</Link>}
-            </>}>
-            {c && (
-              <PanelSection title="Cancellation request" tone="card">
-                <FactGrid facts={[
-                  { label: 'Why', value: cap(CANCEL_REASONS[c.request.reasonCode] ?? c.request.reasonCode) },
-                  { label: 'Asked', value: dateTime(c.request.requestedAt) },
-                  { label: 'Where it is', value: c.lineState === 'dispatched' ? 'With the courier; approving recalls it through Returns' : 'Not dispatched; dispatch is on hold', wide: true },
-                  ...(c.request.note ? [{ label: 'In their words', value: `“${c.request.note}”`, wide: true }] : []),
-                ]} />
-              </PanelSection>
-            )}
-            {l && (
-              <PanelSection title="Shipment" tone="card">
-                <FactGrid facts={[
-                  { label: 'Unit', value: <Link className="tg-mono" to={`/items/${l.consignmentItemId}`}>{l.internalSku ?? l.consignmentItemId.slice(0, 8)}</Link> },
-                  { label: 'Courier', value: l.courierCode ? courierName(l.courierCode) : 'Not dispatched' },
-                  { label: 'Tracking', value: l.trackingNumber ? <span className="tg-mono">{l.trackingNumber}</span> : '—' },
-                  { label: 'Courier cost', value: l.courierCostMinor != null ? money(l.courierCostMinor) : '—' },
-                  { label: 'Dispatched', value: l.dispatchedAt ? dateTime(l.dispatchedAt) : '—' },
-                  { label: 'Delivered', value: l.deliveredAt ? dateTime(l.deliveredAt) : '—' },
-                  ...(l.dispatchNote ? [{ label: 'Dispatch note', value: l.dispatchNote, wide: true }] : []),
-                  ...(l.deliveryRemarks ? [{ label: 'Delivery remarks', value: l.deliveryRemarks, wide: true }] : []),
-                ]} />
-              </PanelSection>
-            )}
-            <PanelSection title="History">
-              <LineHistory lineId={open} staff refreshKey={done} />
-            </PanelSection>
-          </SidePanel>
-        )
-      })()}
 
       {dialog?.kind === 'dispatch' && <DispatchDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
       {dialog?.kind === 'deliver' && <DeliverDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
@@ -564,5 +514,112 @@ function CloseDialog({ line, onClose, onDone }: { line: StaffOrderLine; onClose:
       </label>
       {s.error && <p className="ops__error" role="alert">{s.error}</p>}
     </ConfirmDialog>
+  )
+}
+
+
+/**
+ * One order line as its own page (TG-264), replacing the side panel: the same
+ * facts, the same actions and the full history, opened by clicking a row of the
+ * queue. It reads the queue's data and finds its line there, so the dialogs and
+ * the rules about who may do what are the ones the list uses.
+ */
+export function FulfilmentRecordPage() {
+  const { lineId = '' } = useParams()
+  const { session } = useSession()
+  const admin = isAdmin(session)
+  const all = useApi(() => api.orderLines(), [])
+  const cancels = useApi(() => api.cancellations('requested'), [])
+  const [dialog, setDialog] = useState<Dialog | null>(null)
+  const [done, setDone] = useState(0)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const l = (all.data ?? []).find((x) => x.id === lineId)
+  const c = (cancels.data ?? []).find((x) => x.request.orderLineId === lineId)
+  const stage = l ? TABS.find((x) => x.key !== 'cancel' && inTabRule(x.key, l)) : null
+  const back = `/admin/fulfilment${c ? '?tab=cancel' : stage ? `?tab=${stage.key}` : ''}`
+  const order = l?.orderNumber ?? c?.orderNumber ?? ''
+  const crumbs = [{ label: 'Fulfilment', to: back }, { label: order ? `Order ${order}` : 'Order' }]
+
+  if ((all.loading && !all.data) || (cancels.loading && !cancels.data)) return <><PageHead title="Order" crumbs={crumbs} /><Loading label="Loading the order" /></>
+  if (all.error && !all.data) return <><PageHead title="Order" crumbs={crumbs} /><ErrorNote error={all.error} onRetry={all.reload} /></>
+  if (!l && !c) {
+    return (
+      <>
+        <PageHead title="Order" crumbs={crumbs} />
+        <p className="tg-muted">That order line is not here any more. <Link to="/admin/fulfilment">Back to Fulfilment</Link></p>
+      </>
+    )
+  }
+
+  const title = l ? (l.title?.split('·')[0].trim() ?? 'Item') : c!.itemLabel
+  const st = l ? lineStage(l) : null
+  const finished = (message?: string) => {
+    setDialog(null); setDone((n) => n + 1); all.reload(); cancels.reload(); setNotice(message ?? null)
+  }
+
+  return (
+    <div className="ful-rec">
+      <PageHead
+        title={title}
+        subtitle={<>{(l?.buyerName ?? c?.buyerName) ?? 'Buyer'} · {money(l ? l.itemPriceMinor : c!.amountMinor)} · order <span className="tg-mono">{order || '—'}</span></>}
+        crumbs={crumbs}
+        badge={<>
+          {st && <span className={`c-chip2 c-chip2--${st.tone}`}>{st.label}</span>}
+          {(c || l?.cancelRequested) && <span className="c-chip2 c-chip2--bad">Buyer asked to cancel</span>}
+          {l && <GradeBadge code={l.gradeCodeAtSale} staff />}
+        </>}
+        actions={<div className="ful__buttons">
+          {c && <>
+            <button type="button" className="c-btn c-btn--cta c-btn--sm" onClick={() => setDialog({ kind: 'cancel-approve', row: c })}>Approve cancellation</button>
+            <button type="button" className="c-btn c-btn--sm" onClick={() => setDialog({ kind: 'cancel-decline', row: c })}>Decline</button>
+          </>}
+          {l && !c && <RowAction line={l} admin={admin} onOpen={setDialog} />}
+          {l && <Link className="c-btn c-btn--sm" to={`/items/${l.consignmentItemId}`}>Open the unit</Link>}
+        </div>}
+      />
+      {notice && <p className="ful__notice" role="status">{notice}</p>}
+
+      {c && (
+        <section className="c-card ful-rec__sec" aria-labelledby="ful-cancel">
+          <div className="c-card__head"><h2 id="ful-cancel">Cancellation request</h2></div>
+          <FactGrid facts={[
+            { label: 'Why', value: cap(CANCEL_REASONS[c.request.reasonCode] ?? c.request.reasonCode) },
+            { label: 'Asked', value: dateTime(c.request.requestedAt) },
+            { label: 'Where it is', value: c.lineState === 'dispatched' ? 'With the courier; approving recalls it through Returns' : 'Not dispatched; dispatch is on hold', wide: true },
+            ...(c.request.note ? [{ label: 'In their words', value: `\u201c${c.request.note}\u201d`, wide: true }] : []),
+          ]} />
+        </section>
+      )}
+
+      {l && (
+        <section className="c-card ful-rec__sec" aria-labelledby="ful-ship">
+          <div className="c-card__head"><h2 id="ful-ship">Shipment</h2></div>
+          <FactGrid facts={[
+            { label: 'Unit', value: <span className="tg-mono">{l.internalSku ?? l.consignmentItemId.slice(0, 8)}</span> },
+            { label: 'Ordered', value: l.orderedAt ? dateTime(l.orderedAt) : '\u2014' },
+            { label: 'Courier', value: l.courierCode ? courierName(l.courierCode) : 'Not dispatched' },
+            { label: 'Tracking', value: l.trackingNumber ? <span className="tg-mono">{l.trackingNumber}</span> : '\u2014' },
+            { label: 'Courier cost', value: l.courierCostMinor != null ? money(l.courierCostMinor) : '\u2014' },
+            { label: 'Dispatched', value: l.dispatchedAt ? dateTime(l.dispatchedAt) : '\u2014' },
+            { label: 'Delivered', value: l.deliveredAt ? dateTime(l.deliveredAt) : '\u2014' },
+            ...(l.dispatchNote ? [{ label: 'Dispatch note', value: l.dispatchNote, wide: true }] : []),
+            ...(l.deliveryRemarks ? [{ label: 'Delivery remarks', value: l.deliveryRemarks, wide: true }] : []),
+          ]} />
+        </section>
+      )}
+
+      <section className="c-card ful-rec__sec" aria-labelledby="ful-hist">
+        <div className="c-card__head"><h2 id="ful-hist">History</h2></div>
+        <LineHistory lineId={lineId} staff refreshKey={done} />
+      </section>
+
+      {dialog?.kind === 'dispatch' && <DispatchDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
+      {dialog?.kind === 'deliver' && <DeliverDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
+      {dialog?.kind === 'tracking' && <TrackingDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
+      {dialog?.kind === 'close' && <CloseDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
+      {dialog?.kind === 'cancel-approve' && <ApproveCancelDialog row={dialog.row} onClose={() => setDialog(null)} onDone={finished} />}
+      {dialog?.kind === 'cancel-decline' && <DeclineCancelDialog row={dialog.row} onClose={() => setDialog(null)} onDone={finished} />}
+    </div>
   )
 }
