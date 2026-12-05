@@ -516,18 +516,7 @@
 
 /* --- a gateway with its own page (ICICI): what the buyer is told, and the hand-over -------- */
 
-.co__hosted { display: grid; gap: var(--tg-space-3); }
-.co__hosted-modes {
-  list-style: none; margin: 0; padding: 0;
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--tg-space-2);
-}
-.co__hosted-modes li {
-  display: grid; gap: 2px; text-align: center;
-  padding: var(--tg-space-3); border: 1px solid var(--tg-border); border-radius: var(--tg-radius-md);
-}
-.co__hosted-modes span { font-size: var(--tg-text-xs); color: var(--tg-text-muted); }
-.co__hosted-pick { margin: 0; }
-@media (max-width: 560px) { .co__hosted-modes { grid-template-columns: 1fr; } }
+
 
 .co--handover { grid-template-columns: minmax(0, 560px); justify-content: center; padding-top: var(--tg-space-8); }
 .co__handover { text-align: center; justify-items: center; display: grid; gap: var(--tg-space-3); }

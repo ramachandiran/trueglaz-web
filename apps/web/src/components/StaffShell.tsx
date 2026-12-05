@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { api, isAdmin, isStaff, isTechnician, useSession, type LiveNotice } from '@trueglaz/core'
+import { api, isAdmin, isStaff, isTechnician, relative, useSession, type LiveNotice, type Notification } from '@trueglaz/core'
 import { AccountMenu } from './AccountMenu'
 import { LogoMark } from './Logo'
 import { useUnread } from './useUnread'
@@ -277,10 +277,7 @@ export function StaffShell() {
             <p className="staff-top__title">{section}</p>
             <div className="staff-top__tools">
               <HelpMenu />
-              <Link to="/profile#notifications" className="staff-top__icon" aria-label={unread > 0 ? `${unread} unread notifications` : 'Notifications'}>
-                <Icon d={ICONS.bell} />
-                {unread > 0 && <b className="staff-top__dot">{unread > 99 ? '99+' : unread}</b>}
-              </Link>
+              <NotificationMenu unread={unread} onChanged={refreshUnread} />
               <AccountMenu />
             </div>
           </header>
@@ -296,6 +293,82 @@ export function StaffShell() {
         </div>
       </div>
     </ConsoleTitleContext.Provider>
+  )
+}
+
+/**
+ * The bell (TG-258): this person's recent notices, in the console's own look, over whatever screen
+ * they are on. It used to be a link to the Profile page, which is the customer's notification list.
+ */
+function NotificationMenu({ unread, onChanged }: { unread: number; onChanged: () => void }) {
+  const nav = useNavigate()
+  const [open, setOpen] = useState(false)
+  const [items, setItems] = useState<Notification[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEscape(() => setOpen(false), open)
+  useEffect(() => {
+    if (!open) return
+    const away = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', away)
+    return () => document.removeEventListener('mousedown', away)
+  }, [open])
+  // Read when opened, and again whenever the unread count moves while it is open.
+  useEffect(() => {
+    if (!open) return
+    setFailed(false)
+    api.notifications().then((r) => setItems(r.items.slice(0, 12))).catch(() => setFailed(true))
+  }, [open, unread])
+
+  async function follow(n: Notification) {
+    if (!n.readAt) await api.markNotificationRead(n.id).catch(() => {})
+    onChanged()
+    setOpen(false)
+    if (n.link) nav(staffHref(n.link))
+  }
+  async function readAll() {
+    await api.markAllNotificationsRead().catch(() => {})
+    setItems((cur) => cur?.map((n) => ({ ...n, readAt: n.readAt ?? new Date().toISOString() })) ?? cur)
+    onChanged()
+  }
+
+  return (
+    <div className="staff-notif" ref={box}>
+      <button
+        type="button" className="staff-top__icon" aria-expanded={open} aria-controls="console-notifications"
+        aria-label={unread > 0 ? `${unread} unread notifications` : 'Notifications'} onClick={() => setOpen((o) => !o)}
+      >
+        <Icon d={ICONS.bell} />
+        {unread > 0 && <b className="staff-top__dot">{unread > 99 ? '99+' : unread}</b>}
+      </button>
+      {open && (
+        <div id="console-notifications" className="staff-help__pop staff-notif__pop" role="dialog" aria-label="Notifications">
+          <div className="staff-notif__head">
+            <h2>Notifications</h2>
+            {unread > 0 && <button type="button" className="staff-notif__all" onClick={readAll}>Mark all read</button>}
+          </div>
+          {failed && <p role="alert">Could not load your notifications.</p>}
+          {!failed && !items && <p>Loading…</p>}
+          {items && items.length === 0 && <p className="staff-notif__empty">Nothing yet. New work for you shows up here.</p>}
+          {items && items.length > 0 && (
+            <ul className="staff-notif__list">
+              {items.map((n) => (
+                <li key={n.id}>
+                  <button type="button" className={`staff-notif__row${n.readAt ? '' : ' is-unread'}`} onClick={() => follow(n)}>
+                    <span className="staff-notif__dot" aria-hidden="true" />
+                    <span className="staff-notif__text">
+                      <b>{n.title}</b>
+                      <span>{n.body}</span>
+                      <small>{relative(n.at)}</small>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
   )
 }
 
