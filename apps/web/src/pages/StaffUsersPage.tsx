@@ -1,17 +1,14 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { rowOpen } from '../components/rowOpen'
-import { api, ApiError, dateOnly, dateTime, isAdmin, useApi, useSession, type StaffUserRow } from '@trueglaz/core'
+import { api, ApiError, dateOnly, isAdmin, useApi, useSession, type StaffUserRow } from '@trueglaz/core'
 import { PayoutReviewStrip } from '../components/PayoutCheckPanel'
-import { StaffPanPanel } from '../components/StaffPanPanel'
 import { QueueScreen } from '../components/QueueScreen'
 import { PeopleTabs } from '../components/PeopleTabs'
 import { KpiCard, KpiRow } from '../components/KpiCard'
 import { Icon, ICONS } from '../components/StaffShell'
 import { useQueryState } from '../components/useQueryState'
-import { FactGrid, PanelSection, SidePanel } from '../components/SidePanel'
 import './StaffUsersPage.css'
-import { PersonActivity } from '../components/PersonActivity'
 
 const GROUPS: Array<{ key: string; label: string; states: string[] | null }> = [
   // Opens on the work, not on the directory: the list is only interesting for
@@ -42,8 +39,9 @@ export function StaffUsersPage() {
   const { session } = useSession()
   const [view, setView] = useQueryState('view', 'pending_review')
   const [search, setSearch] = useQueryState('q')
-  // TG-205: a name opens a quick view over the queue; the full record is one more click.
-  const [peek, setPeek] = useQueryState('open')
+  // A person opens as their full record page (TG-265). An old link that still says ?open=<person> lands there.
+  const nav = useNavigate()
+  const [openParam] = useQueryState('open')
   const [page, setPage] = useState(1)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -83,6 +81,8 @@ export function StaffUsersPage() {
       setError(e instanceof ApiError ? e.message : 'That did not work')
     } finally { setBusy(null) }
   }
+
+  if (openParam) return <Navigate to={`/admin/people/${openParam}`} replace />
 
   return (
     <QueueScreen
@@ -145,9 +145,9 @@ export function StaffUsersPage() {
             <tr><td colSpan={6}><p className="ppl__error" role="alert">{error}</p></td></tr>
           )}
           {shown.map((u) => (
-            <tr key={u.userId} {...rowOpen(() => setPeek(u.userId))}>
+            <tr key={u.userId} {...rowOpen(() => nav(`/admin/people/${u.userId}`))}>
               <td>
-                <button type="button" className="ppl__name ppl__peek" onClick={() => setPeek(u.userId)}>{u.displayName}</button>
+                <Link to={`/admin/people/${u.userId}`} className="ppl__name ppl__peek">{u.displayName}</Link>
                 <span className="ppl__contact tg-muted">{u.email ?? u.phone ?? 'No contact'}</span>
                 {u.roles.length > 0 && <span className="ppl__roles">{u.roles.join(' · ')}</span>}
               </td>
@@ -165,69 +165,7 @@ export function StaffUsersPage() {
           ))}
         </tbody>
       </table>
-      {peek && <PersonPeek id={peek} onClose={() => setPeek('')} onChanged={people.reload} />}
     </QueueScreen>
-  )
-}
-
-/** One person at a glance (TG-205): identity, selling access, activity. */
-function PersonPeek({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
-  const d = useApi(() => api.staffUser(id), [id])
-  const [note, setNote] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState<string | null>(null)
-  const u = d.data?.user
-  const k = d.data?.kyc
-  async function decide(approve: boolean) {
-    setBusy(true); setErr(null)
-    try {
-      if (approve) await api.approveSelling(id, note); else await api.rejectSelling(id, note)
-      setNote(''); d.reload(); onChanged()
-    } catch (e) { setErr(e instanceof ApiError ? e.message : 'That did not work') } finally { setBusy(false) }
-  }
-  const canDecide = k?.status === 'verified'
-  return (
-    <SidePanel open onClose={onClose} eyebrow="Person" width={520}
-      title={u?.displayName ?? (d.error ? 'Could not load' : 'Loading…')}
-      subtitle={u ? <>{u.email ?? '—'} · {u.phone ?? '—'}</> : undefined}
-      badges={u && <><KycBadge status={u.kycStatus} /><SellingBadge state={u.sellingState} />
-        {u.accountState !== 'active' && <span className="c-chip2 c-chip2--bad">{u.accountState}</span>}</>}
-      footer={<Link className="c-btn c-btn--navy c-btn--sm sp__foot-end" to={`/admin/people/${id}`}>Open full record</Link>}>
-      {d.error && <p className="ppl__error" role="alert">{d.error.message}</p>}
-      {u && <>
-        <PanelSection title="Activity" tone="card">
-          <PersonActivity userId={id} />
-        </PanelSection>
-        <PanelSection title="Identity check" tone="card">
-          {k ? <FactGrid facts={[
-            { label: 'Status', value: k.status.replace(/_/g, ' ') },
-            { label: 'Document', value: k.idType ? `${k.idType === 'aadhaar' ? 'Aadhaar' : k.idType.toUpperCase()} ending ${k.idLast4 ?? '????'}` : '—' },
-            { label: 'Name on the document', value: k.legalName ?? '—', wide: true },
-            { label: 'Verified', value: k.verifiedAt ? dateTime(k.verifiedAt) : '—' },
-            { label: 'Checked by', value: k.provider ?? '—' },
-          ]} /> : <p className="tg-muted">Not started.</p>}
-        </PanelSection>
-        <PanelSection title="PAN" tone="card">
-          <StaffPanPanel userId={id} buttonClass="c-btn c-btn--sm" primaryClass="c-btn c-btn--cta c-btn--sm" />
-        </PanelSection>
-        <PanelSection title="Selling access" tone="card">
-          {d.data!.sellingDecidedAt && (
-            <p className="ppl__peek-was">{u.sellingState.replace(/_/g, ' ')} by {d.data!.sellingDecidedBy ?? 'the system'} on {dateTime(d.data!.sellingDecidedAt)}
-              {d.data!.sellingNote && <span className="tg-muted"> — “{d.data!.sellingNote}”</span>}</p>
-          )}
-          {canDecide ? <>
-            <input className="tg-input" value={note} placeholder="Note kept with the decision" aria-label="Note kept with the decision" onChange={(e) => setNote(e.target.value)} />
-            <div className="ppl__peek-act">
-              <button className="c-btn c-btn--cta c-btn--sm" disabled={busy || u.sellingState === 'approved'} onClick={() => decide(true)}>
-                {u.sellingState === 'approved' ? 'Already selling' : 'Let them sell'}</button>
-              <button className="c-btn c-btn--sm" disabled={busy || u.sellingState === 'rejected'} onClick={() => decide(false)}>
-                {u.sellingState === 'rejected' ? 'Already refused' : 'Refuse'}</button>
-            </div>
-          </> : <p className="tg-muted">Nothing to decide until the identity check has passed.</p>}
-          {err && <p className="ppl__error" role="alert">{err}</p>}
-        </PanelSection>
-      </>}
-    </SidePanel>
   )
 }
 

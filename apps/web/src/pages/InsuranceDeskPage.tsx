@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import {
   api, ApiError, dateOnly, dateTime, money, useApi,
   type InsuranceDeskDetail, type InsuranceStatus,
@@ -11,7 +12,8 @@ import './InsuranceDeskPage.css'
 import { PageHead } from '../components/PageHead'
 import { KpiCard, KpiRow } from '../components/KpiCard'
 import { Icon, ICONS } from '../components/StaffShell'
-import { FactGrid, PanelSection, SidePanel } from '../components/SidePanel'
+import { FactGrid, PanelSection } from '../components/SidePanel'
+import { PagePanel } from '../components/PagePanel'
 import { DateField } from '../components/DateField'
 
 const TABS: { key: InsuranceStatus; label: string }[] = [
@@ -49,21 +51,23 @@ export function InsuranceDeskPage() {
   const setTab = (t: InsuranceStatus) => setTabParam(t)
   const counts = useApi(() => api.insuranceCounts(), [])
   const queue = useApi(() => api.insuranceQueue(tab), [tab])
-  // The open request lives in the address (?open=), so a link can open it.
-  const [openParam, setOpenParam] = useQueryState('open')
-  const openId = openParam || null
-  const setOpenId = (id: string | null) => setOpenParam(id ?? '')
+  // A request opens as its own page (TG-265). An old link that still says ?open=<id> lands there.
+  const [openParam] = useQueryState('open')
+  const { id: routeId } = useParams()
+  const nav = useNavigate()
+  const setOpenId = (id: string) => nav(`/admin/insurance/${id}`)
 
   const rows = queue.data ?? []
 
-  // After an action, follow the request to its new tab so it stays open.
-  function refresh(status?: InsuranceStatus) {
+  function refresh() {
     counts.reload()
-    if (status && status !== tab) setTab(status)
-    else queue.reload()
+    queue.reload()
   }
   const overdue = rows.filter((r) => r.overdue).length
   const n = (k: InsuranceStatus) => counts.data?.[k] ?? 0
+
+  if (openParam) return <Navigate to={`/admin/insurance/${openParam}`} replace />
+  if (routeId) return <Detail key={routeId} id={routeId} onChanged={refresh} />
 
   return (
     <div className="c-stack desk">
@@ -114,7 +118,7 @@ export function InsuranceDeskPage() {
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.id} className={`q__row--click${r.id === openId ? ' desk__row--on' : ''}${r.overdue ? ' desk__row--late' : ''}`} onClick={() => setOpenId(r.id)}>
+                  <tr key={r.id} className={`q__row--click${r.overdue ? ' desk__row--late' : ''}`} onClick={() => setOpenId(r.id)}>
                     <td>
                       <span className="c-who">
                         <span className="c-av c-av--0">{initials(r.ownerName)}</span>
@@ -147,7 +151,6 @@ export function InsuranceDeskPage() {
         )}
       </section>
 
-      {openId && <Detail key={openId} id={openId} onClose={() => setOpenId(null)} onChanged={refresh} />}
     </div>
   )
 }
@@ -158,7 +161,7 @@ function initials(name: string | null): string {
   return (p.length === 1 ? p[0].slice(0, 2) : p[0][0] + p[p.length - 1][0]).toUpperCase()
 }
 
-function Detail({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: (status: InsuranceStatus) => void }) {
+function Detail({ id, onChanged }: { id: string; onChanged: () => void }) {
   const d = useApi(() => api.insuranceDetail(id), [id])
   const [view, setView] = useState<InsuranceDeskDetail | null>(null)
   const [busy, setBusy] = useState(false)
@@ -177,7 +180,7 @@ function Detail({ id, onClose, onChanged }: { id: string; onClose: () => void; o
 
   async function act(fn: () => Promise<InsuranceDeskDetail>, after?: () => void) {
     setBusy(true); setErr(null)
-    try { const r = await fn(); setView(r); after?.(); onChanged(r.row.status) }
+    try { const r = await fn(); setView(r); after?.(); onChanged() }
     catch (e) { setErr(e instanceof ApiError ? e.message : 'That did not work') }
     finally { setBusy(false) }
   }
@@ -190,9 +193,9 @@ function Detail({ id, onClose, onChanged }: { id: string; onClose: () => void; o
 
   if (!x) {
     return (
-      <SidePanel open onClose={onClose} eyebrow="Insurance request" title="Loading…">
+      <PagePanel title="Insurance request" crumbs={[{ label: 'Insurance desk', to: '/admin/insurance' }, { label: 'Request' }]}>
         {d.error ? <ErrorNote error={d.error} onRetry={d.reload} /> : <Loading label="Loading the request" />}
-      </SidePanel>
+      </PagePanel>
     )
   }
   const r = x.row
@@ -235,7 +238,8 @@ function Detail({ id, onClose, onChanged }: { id: string; onClose: () => void; o
   ) : undefined
 
   return (
-    <SidePanel open onClose={onClose} width={600}
+    <PagePanel
+      crumbs={[{ label: 'Insurance desk', to: `/admin/insurance?tab=${r.status}` }, { label: r.modelLabel }]}
       eyebrow={`Insurance request · asked ${dateOnly(r.requestedAt)}`}
       title={r.modelLabel}
       subtitle={`Cover asked ${money(r.coverMinor)}`}
@@ -388,6 +392,6 @@ function Detail({ id, onClose, onChanged }: { id: string; onClose: () => void; o
           {x.notes.length === 0 && <li className="tg-muted">Nothing logged yet.</li>}
         </ol>
       </PanelSection>
-    </SidePanel>
+    </PagePanel>
   )
 }

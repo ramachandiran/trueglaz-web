@@ -136,9 +136,11 @@ export function App() {
           <Route path="/admin/operations/items" element={<Guard need="ops"><ItemsRedirect /></Guard>} />
           {/* Ops, not staff: the bench check on a returned unit is a technician's. */}
           <Route path="/admin/returns" element={<Guard need="ops"><ReturnsPage /></Guard>} />
+          <Route path="/admin/returns/:lineId" element={<Guard need="ops"><ReturnsPage /></Guard>} />
           <Route path="/admin/fulfilment" element={<Guard need="staff"><FulfilmentPage /></Guard>} />
           <Route path="/admin/fulfilment/:lineId" element={<Guard need="staff"><FulfilmentRecordPage /></Guard>} />
           <Route path="/admin/insurance" element={<Guard need="staff"><InsuranceDeskPage /></Guard>} />
+          <Route path="/admin/insurance/:id" element={<Guard need="staff"><InsuranceDeskPage /></Guard>} />
           <Route path="/admin/people" element={<Guard need="staff"><StaffUsersPage /></Guard>} />
           <Route path="/admin/people/team" element={<Guard need="admin"><TeamPage /></Guard>} />
           <Route path="/admin/people/:id" element={<Guard need="staff"><StaffUserDetailPage /></Guard>} />
