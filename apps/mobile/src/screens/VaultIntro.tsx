@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import {
-  api, getStorage, hasValue, isOps, useSession, valueBasis, valueRange,
+  api, getStorage, isOps, useSession,
   type ProductModel, type VaultItem,
 } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
@@ -87,7 +87,7 @@ function Offer({ onAdded, onSkip }: { onAdded: (it: VaultItem) => void; onSkip: 
       <Txt style={{ color: t.colors.accentText, fontSize: t.size.xs, fontWeight: t.weight.bold as never, letterSpacing: 0.7 }}>GEAR VAULT</Txt>
       <Txt style={{ color: t.colors.text, fontSize: t.size.xl, fontWeight: t.weight.bold as never }}>See what your gear is worth</Txt>
       <Muted size={t.size.sm}>
-        Add a camera or lens you own and we’ll value it from real TrueGlaz sales — then track its warranty and get an insurance quote. No selling required.
+        Add a camera or lens you own. Track its warranty and get an insurance quote. No selling required.
       </Muted>
       <Field label="Start with one item" placeholder="e.g. Sony A7 III" value={model ? model.name : q} onChangeText={search} autoFocus />
       {!model && results.length > 0 && (
@@ -102,7 +102,7 @@ function Offer({ onAdded, onSkip }: { onAdded: (it: VaultItem) => void; onSkip: 
       )}
       <View style={{ flexDirection: 'row', gap: t.space.x2, marginTop: t.space.x2 }}>
         <Button label="Not now" variant="ghost" onPress={onSkip} style={{ flex: 1 }} />
-        <Button label={busy ? 'Valuing…' : 'See its value'} onPress={add} loading={busy}
+        <Button label={busy ? 'Adding…' : 'Add to my vault'} onPress={add} loading={busy}
           disabled={busy || (!model && q.trim().length < 2)} style={{ flex: 1 }} />
       </View>
     </>
@@ -113,22 +113,11 @@ function Added({ item, onAddAnother, onOpen, onDone }: {
   item: VaultItem; onAddAnother: () => void; onOpen: () => void; onDone: () => void
 }) {
   const t = useTheme()
-  const v = item.valuation
   return (
     <>
       <Txt style={{ color: t.colors.accentText, fontSize: t.size.xs, fontWeight: t.weight.bold as never, letterSpacing: 0.7 }}>IN YOUR VAULT</Txt>
       <Txt style={{ color: t.colors.text, fontSize: t.size.xl, fontWeight: t.weight.bold as never }}>{item.modelLabel}</Txt>
-      {hasValue(v) ? (
-        <View style={{ backgroundColor: t.colors.brand, borderRadius: t.radius.md, padding: t.space.x4, gap: 3 }}>
-          <Txt style={{ color: t.colors.onBrand, fontSize: t.size.xl, fontWeight: t.weight.bold as never }}>{valueRange(v)}</Txt>
-          <Txt style={{ color: t.colors.onBrandMuted, fontSize: t.size.sm }}>{valueBasis(v)}</Txt>
-          <Txt style={{ color: t.colors.onBrandMuted, fontSize: t.size.xs, marginTop: 4 }}>
-            An estimate, not an offer. The real price is set at a free inspection.
-          </Txt>
-        </View>
-      ) : (
-        <Muted size={t.size.sm}>Added. We do not have enough sales of this model to give a value yet, so there is no price. It stays in your vault.</Muted>
-      )}
+      <Muted size={t.size.sm}>Added to your vault. Add its warranty and insurance details any time.</Muted>
       <View style={{ flexDirection: 'row', gap: t.space.x2, marginTop: t.space.x2 }}>
         <Button label="Add another" variant="ghost" onPress={onAddAnother} style={{ flex: 1 }} />
         <Button label="Open Vault" onPress={onOpen} style={{ flex: 1 }} />

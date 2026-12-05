@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useEscape } from './useEscape'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { api, getStorage, hasValue, isOps, useSession, valueBasis, valueRange, type ProductModel, type VaultItem } from '@trueglaz/core'
+import { api, getStorage, isOps, useSession, type ProductModel, type VaultItem } from '@trueglaz/core'
 import '../pages/VaultPage.css'
 
 const SEEN_KEY = 'trueglaz.vault.introSeen'
@@ -13,10 +13,10 @@ const SEEN_KEY = 'trueglaz.vault.introSeen'
 const HOME_PATHS = ['/vault']
 
 /**
- * A one-time, value-led invitation to start a Gear Vault.
+ * A one-time invitation to start a Gear Vault.
  *
- * It leads with the payoff (what your gear is worth), asks for one field, and
- * shows an instant estimate — rather than dropping a brand-new user into a form.
+ * It asks for one field rather than dropping a brand-new user into a form. (A value estimate was
+ * shown here until TG-253 to TG-255 were parked.)
  * It never blocks: "Not now" dismisses it, the Vault stays in the nav, and it is
  * only offered to someone whose vault is still empty and who hasn't seen it.
  */
@@ -96,10 +96,10 @@ function OfferStep({ onAdded, onSkip }: { onAdded: (it: VaultItem) => void; onSk
   return (
     <>
       <span className="vault-intro__eyebrow">Gear Vault</span>
-      <h2 className="vault-intro__title">See what your gear is worth</h2>
+      <h2 className="vault-intro__title">Keep your gear in one place</h2>
       <p className="vault-intro__lead">
-        Add a camera or lens you own and we’ll value it from real TrueGlaz sales — then track its
-        warranty and get an insurance quote, all in one place. No selling required.
+        Add a camera or lens you own. Track its warranty and get an insurance quote, all in one place.
+        No selling required.
       </p>
       <label className="vault__field">
         <span>Start with one item</span>
@@ -116,7 +116,7 @@ function OfferStep({ onAdded, onSkip }: { onAdded: (it: VaultItem) => void; onSk
       <div className="vault__modal-actions">
         <button className="tg-button tg-button--ghost" onClick={onSkip}>Not now</button>
         <button className="tg-button tg-button--primary" disabled={busy || (!model && q.trim().length < 2)} onClick={add}>
-          {busy ? 'Valuing…' : 'See its value'}
+          {busy ? 'Adding…' : 'Add to my vault'}
         </button>
       </div>
     </>
@@ -126,20 +126,11 @@ function OfferStep({ onAdded, onSkip }: { onAdded: (it: VaultItem) => void; onSk
 function AddedStep({ item, onAddAnother, onGoToVault, onDone }: {
   item: VaultItem; onAddAnother: () => void; onGoToVault: () => void; onDone: () => void
 }) {
-  const v = item.valuation
   return (
     <>
       <span className="vault-intro__eyebrow">In your vault</span>
       <h2 className="vault-intro__title">{item.modelLabel}</h2>
-      {hasValue(v) ? (
-        <div className="vault-intro__value">
-          <span className="vault-intro__amt">{valueRange(v)}</span>
-          <span className="vault-intro__range">{valueBasis(v)}</span>
-          <span className="vault-intro__fine">An estimate, not an offer. The real price is set at a free inspection.</span>
-        </div>
-      ) : (
-        <p className="vault-intro__lead">Added. We do not have enough sales of this model to give a value yet, so there is no price. It stays in your vault.</p>
-      )}
+      <p className="vault-intro__lead">Added to your vault. Add its warranty and insurance details any time.</p>
       <div className="vault__modal-actions">
         <button className="tg-button tg-button--ghost" onClick={onAddAnother}>Add another</button>
         <button className="tg-button" onClick={onDone}>Done</button>
