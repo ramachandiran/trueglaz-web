@@ -12,7 +12,6 @@ import { HowItWorksPage } from './pages/HowItWorksPage'
 import { TermsPage } from './pages/TermsPage'
 import { RefundPolicyPage } from './pages/RefundPolicyPage'
 import { BalanceSheetPage } from './pages/BalanceSheetPage'
-import { PricingPage } from './pages/PricingPage'
 import { AuditPage } from './pages/AuditPage'
 import { Loading } from './components/ui'
 import { AdminPage } from './pages/AdminPage'
@@ -157,7 +156,7 @@ export function App() {
           </Route>
           <Route path="/admin/models" element={<Navigate to="/admin/settings/models" replace />} />
           <Route path="/admin/balance-sheet" element={<Guard need="admin"><BalanceSheetPage /></Guard>} />
-          <Route path="/admin/pricing" element={<Guard need="staff"><PricingPage /></Guard>} />
+          {/* Parked (TG-253 to TG-255): the price guide screen stays in the repo, unlinked. */}
           <Route path="/admin/audit" element={<Guard need="admin"><AuditPage /></Guard>} />
         </Route>
 

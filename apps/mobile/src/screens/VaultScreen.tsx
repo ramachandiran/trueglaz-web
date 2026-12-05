@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import {
-  api, money, dateOnly, useApi, ApiError, hasValue, valueRange, valueBasis, valueUpdated, vaultTotal,
+  api, money, dateOnly, useApi, ApiError,
   type VaultItem, type ProductModel,
 } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
@@ -44,7 +44,6 @@ export function VaultScreen() {
   }, [quoteFor, data]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const items = data ?? []
-  const total = useMemo(() => vaultTotal(items), [items])
   const insured = items.filter((i) => i.policy).length
   // Asked for a quote or sent a policy: say so, not "0 insured".
   const issuing = items.filter((i) => !i.policy && i.insuranceRequest).length
@@ -65,7 +64,7 @@ export function VaultScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.bg, paddingTop: insets.top }}>
       {/* Adding is the Vault's one action, so it sits top right (TG-181); quotes are per item (TG-180). */}
-      <PageTitle title="Gear Vault" sub="What you own, valued from real sales." scrolled={scrolled}
+      <PageTitle title="Gear Vault" sub="What you own, with its warranty and insurance." scrolled={scrolled}
         actions={data && items.length > 0 ? <RoundIcon icon="add" label="Add gear" tone="cta" onPress={() => setAdding(true)} /> : undefined} />
       <View style={{ height: t.space.x3 }} />
 
@@ -88,16 +87,16 @@ export function VaultScreen() {
               <View style={{ position: 'absolute', right: t.space.x4, top: t.space.x4 }}>
                 <Ionicons name="shield-checkmark-outline" size={30} color="#ffffff33" />
               </View>
-              <Txt style={{ color: t.colors.onBrandMuted, fontSize: t.size.sm, fontWeight: t.weight.medium as never }}>What your vault is worth today</Txt>
-              <Txt style={{ color: t.colors.onBrand, fontSize: total.pricedCount > 0 ? 26 : 30, fontWeight: t.weight.bold as never, letterSpacing: -0.8, marginTop: 2 }}>
-                {total.pricedCount === 0 ? 'No price yet' : total.lowMinor === total.highMinor ? money(total.midMinor) : `${money(total.lowMinor)} to ${money(total.highMinor)}`}
+              <Txt style={{ color: t.colors.onBrandMuted, fontSize: t.size.sm, fontWeight: t.weight.medium as never }}>Your vault</Txt>
+              <Txt style={{ color: t.colors.onBrand, fontSize: 30, fontWeight: t.weight.bold as never, letterSpacing: -0.8, marginTop: 2 }}>
+                {items.length} item{items.length === 1 ? '' : 's'}
               </Txt>
               <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)', marginTop: 10, overflow: 'hidden' }}>
                 <Animated.View style={{ height: 6, borderRadius: 3, backgroundColor: t.colors.good,
                   width: coverFill.interpolate({ inputRange: [0, 1], outputRange: ['0%', `${Math.round((insured / items.length) * 100)}%`] }) }} />
               </View>
               <Txt style={{ color: t.colors.onBrandMuted, fontSize: t.size.xs, marginTop: 7 }}>
-                {total.pricedCount} of {items.length} item{items.length === 1 ? '' : 's'} priced · an estimate, not an offer · {coverNote(insured, issuing)}
+                {coverNote(insured, issuing)}
               </Txt>
             </View>
             </FadeIn>
@@ -105,14 +104,13 @@ export function VaultScreen() {
           ) : undefined}
           ListEmptyComponent={
             <View style={{ gap: t.space.x3 }}>
-              <Empty title="Your vault is empty" hint="Add gear you own to track its value, warranty and insurance." />
+              <Empty title="Your vault is empty" hint="Add gear you own to track its warranty and insurance." />
               <Button label="+ Add your first item" variant="cta" onPress={() => setAdding(true)} />
             </View>
           }
           renderItem={({ item, index }) => {
             const cost = item.costMinor
             const serial = item.serial
-            const val = hasValue(item.valuation) ? item.valuation : null
             const wt = warrantyTone(item.warrantyStatus)
             return (
               <FadeIn index={index} delay={200}>
@@ -133,15 +131,6 @@ export function VaultScreen() {
                         {WARRANTY_LABEL[item.warrantyStatus]}{item.warrantyExpiry && item.warrantyStatus !== 'expired' ? ` · to ${dateOnly(item.warrantyExpiry)}` : ''}
                       </Txt>
                     </View>
-                  </View>
-                  <View style={{ alignItems: 'flex-end', maxWidth: '42%' }}>
-                    <Muted size={t.size.xs}>{val ? 'ESTIMATE' : ''}</Muted>
-                    <Txt style={{ color: val ? t.colors.text : t.colors.textMuted, fontSize: val ? t.size.md : t.size.sm, fontWeight: t.weight.bold as never, letterSpacing: -0.2, textAlign: 'right' }}>
-                      {val ? valueRange(val) : 'No price yet'}
-                    </Txt>
-                    <Muted size={t.size.xs} style={{ textAlign: 'right' }}>
-                      {val ? [valueBasis(val), valueUpdated(val)].filter(Boolean).join(' · ') : 'Too few sales of this model'}
-                    </Muted>
                   </View>
                 </View>
                 <CoverRow item={item} onChanged={reload}

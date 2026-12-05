@@ -92,7 +92,7 @@ export function HomePage() {
       {justIn}
       <SellBand />
       {sold}
-      <VaultInvite sales={d.recentlySold} />
+      <VaultInvite />
       <Promises hours={d.returnWindowHours} />
     </div>
   )
@@ -234,7 +234,7 @@ function SellBand() {
         <p className="tg-muted sellband__lede">We inspect it, price it from real sales and sell it. Paid to your bank once the buyer keeps it.</p>
       </div>
       <div className="sellband__ctas">
-        <Link to="/vault" className="tg-button">What is my gear worth?</Link>
+        <Link to="/vault" className="tg-button">Open my Gear Vault</Link>
         <Link to="/sell" className="tg-button tg-button--primary">Start selling</Link>
       </div>
     </section>
@@ -244,54 +244,25 @@ function SellBand() {
 // ------------------------------------------------------------ gear vault --
 
 /**
- * The Vault invite. The card is an example, and says so: three things that
- * really sold here, at the price they sold for. Until the pricing platform
- * (TG-56) lands, our own sales are the only values we stand behind.
+ * The Vault invite. Parked (TG-253 to TG-255): it no longer promises a value for the kit; it
+ * offers what the Vault does today, which is keeping gear, its warranty and its insurance in one place.
  */
-function VaultInvite({ sales }: { sales: HomeSale[] }) {
-  const rows = sales.slice(0, 3)
-  const total = rows.reduce((n, s) => n + s.priceMinor, 0)
+function VaultInvite() {
   return (
     <section className="vault-invite" aria-labelledby="vault-invite">
       <div className="vault-invite__copy">
         <p className="home__kicker">Gear Vault · free</p>
-        <h2 id="vault-invite" className="vault-invite__title">What is your kit worth today?</h2>
+        <h2 id="vault-invite" className="vault-invite__title">Keep all your gear in one place</h2>
         <p className="vault-invite__lede">
-          Add the gear you own. We keep an estimate of its value from real sales, so you know what you could sell it
-          for, or insure it for.
+          Add the gear you own. Keep its warranty and serial number private to you, and get it insured.
         </p>
         <ul className="vault-invite__list">
-          <li>A value for every item and your whole kit</li>
+          <li>Every item, with its warranty and when it ends</li>
           <li>Get an insurance quote for any item</li>
-          <li>See when it's a good time to sell</li>
+          <li>Sell any item with us when you are ready</li>
         </ul>
         <Link to="/vault" className="tg-button tg-button--primary home-cta">Start your Gear Vault</Link>
       </div>
-      {rows.length > 0 && (
-        <div className="vault-card" aria-label="Example vault">
-          <div className="vault-card__top">
-            <span className="vault-card__label">Example vault</span>
-            <strong className="vault-card__total">~{money(total)}</strong>
-            <span className="vault-card__sub">{rows.length} {rows.length === 1 ? 'item' : 'items'}</span>
-          </div>
-          <ul className="vault-card__rows">
-            {rows.map((s) => {
-              const name = s.title.split('·')[0].trim()
-              return (
-                <li key={s.id} className="vault-card__row">
-                  <Cover cover={s.cover} categorySlug={s.categorySlug} alt="" modelSlug={s.modelSlug} />
-                  <span className="vault-card__name">
-                    <strong>{name}</strong>
-                    <span className="tg-muted"><GradeText code={s.gradeCode} />{s.soldAt ? ` · sold here ${relative(s.soldAt)}` : ''}</span>
-                  </span>
-                  <strong className="vault-card__value">~{money(s.priceMinor)}</strong>
-                </li>
-              )
-            })}
-          </ul>
-          <p className="vault-card__foot">Values from recent TrueGlaz sales · not an offer</p>
-        </div>
-      )}
     </section>
   )
 }
@@ -334,17 +305,15 @@ function greeting(): string {
  * the way", only when there are some). The rest is three tiles, each a reason
  * to come back today, each with one button:
  * - what they asked for is in stock (else: ask for it);
- * - what their kit is worth (else: add it to the vault);
- * - what their most valuable item could sell for (hidden if nothing valued).
+ * - their Gear Vault (else: add gear to it);
+ * - selling.
  * Empty data never shows an empty box: every tile has a fallback or is left out.
  */
 function Me({ b, vault }: { b: BuyerHome | null; vault: VaultItem[] | null }) {
   const onTheWay = b?.stats.inProgress ?? 0
   const ask = b?.asks.find((a) => (a.matchCount ?? 0) > 0) ?? null
   const items = vault ?? []
-  const worth = items.reduce((n, i) => n + (i.valuation?.midMinor ?? i.costMinor ?? 0), 0)
   const insured = items.filter((i) => i.policy).length
-  const best = [...items].filter((i) => i.valuation).sort((x, y) => y.valuation!.midMinor - x.valuation!.midMinor)[0] ?? null
 
   return (
     <section className="me" aria-labelledby="me-title">
@@ -383,29 +352,25 @@ function Me({ b, vault }: { b: BuyerHome | null; vault: VaultItem[] | null }) {
         {items.length > 0 ? (
           <div className="tile tile--cream">
             <p className="tile__k">Your Gear Vault</p>
-            <div className="tile__big">~{money(worth)}</div>
-            <p className="tile__sub">
-              {items.length} {items.length === 1 ? 'item' : 'items'} · {insured ? `${insured} insured` : 'none insured yet'} · valued from real sales
-            </p>
+            <div className="tile__big">{items.length} {items.length === 1 ? 'item' : 'items'}</div>
+            <p className="tile__sub">{insured ? `${insured} insured` : 'none insured yet'}</p>
             <Link to="/vault" className="tg-button tile__cta">Open your vault</Link>
           </div>
         ) : (
           <div className="tile tile--cream">
             <p className="tile__k">Gear Vault · free</p>
-            <h2 className="tile__t">What is your kit worth today?</h2>
-            <p className="tile__sub">Add what you own. We value it from real sales, and you can get it insured.</p>
+            <h2 className="tile__t">Keep your kit in one place</h2>
+            <p className="tile__sub">Add what you own, track its warranty, and get it insured.</p>
             <Link to="/vault" className="tg-button tile__cta">Add your gear</Link>
           </div>
         )}
 
-        {best && (
-          <div className="tile tile--cream">
-            <p className="tile__k">Upgrading?</p>
-            <h2 className="tile__t">Your {best.modelLabel} could fetch ~{money(best.valuation!.midMinor)}</h2>
-            <p className="tile__sub">We inspect it, price it and sell it. Paid to your bank once the buyer keeps it.</p>
-            <Link to="/sell" className="tg-button tile__cta">Sell it with us</Link>
-          </div>
-        )}
+        <div className="tile tile--cream">
+          <p className="tile__k">Selling?</p>
+          <h2 className="tile__t">We inspect, price and sell it for you</h2>
+          <p className="tile__sub">Paid to your bank once the buyer keeps it.</p>
+          <Link to="/sell" className="tg-button tile__cta">Sell it with us</Link>
+        </div>
       </div>
     </section>
   )

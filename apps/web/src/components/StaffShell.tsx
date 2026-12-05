@@ -82,7 +82,6 @@ function sections(staff: boolean, admin: boolean, n: (key: string) => number) {
         staff && { to: '/admin/people', label: 'People', icon: ICONS.people, count: n('selling') },
         admin && { to: '/admin/money', label: 'Money', icon: ICONS.money },
         admin && { to: '/admin/balance-sheet', label: 'Balance sheet', icon: ICONS.balance },
-        staff && { to: '/admin/pricing', label: 'Pricing', icon: ICONS.money },
         admin && { to: '/admin/audit', label: 'Audit', icon: ICONS.audit },
       ].filter(Boolean) as NavItem[],
     },
@@ -100,7 +99,7 @@ function titleFor(pathname: string): string {
   const map: [string, string][] = [
     ['/admin/inventory', 'Inventory'], ['/admin/operations', 'Operations'], ['/admin/returns', 'Returns'],
     ['/admin/fulfilment', 'Fulfilment'], ['/admin/insurance', 'Insurance desk'], ['/admin/people', 'People'], ['/admin/money', 'Money'],
-    ['/admin/balance-sheet', 'Balance sheet'], ['/admin/pricing', 'Pricing'], ['/admin/audit', 'Audit'], ['/admin/settings', 'Settings'],
+    ['/admin/balance-sheet', 'Balance sheet'], ['/admin/audit', 'Audit'], ['/admin/settings', 'Settings'],
   ]
   for (const [p, label] of map) if (pathname.startsWith(p)) return label
   return 'Control room'

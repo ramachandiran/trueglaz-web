@@ -186,7 +186,6 @@ function Overview({ me, seller, requests, kycStatus, kycLabel, pan, showPan }: {
 
   const live = (orders.data ?? []).filter((o) => ['pending_payment', 'paid', 'dispatched', 'delivered'].includes(o.state)).length
   const listed = (items.data ?? []).filter((i) => i.currentState === 'LISTED').length
-  const worth = (vault.data ?? []).reduce((n, i) => n + (i.valuation?.midMinor ?? i.costMinor ?? 0), 0)
   const money = home.data?.money
 
   // What is waiting on them, most important first: staff requests, then checks.
@@ -228,7 +227,7 @@ function Overview({ me, seller, requests, kycStatus, kycLabel, pan, showPan }: {
         ) : (
           <Link to="/sell" className="ov__stat"><span className="tg-muted">Selling</span><b>Start</b><small className="tg-muted">We inspect, price and sell it</small></Link>
         )}
-        <Link to="/vault" className="ov__stat"><span className="tg-muted">Gear Vault</span><b>{vault.data ? (worth ? `~${fmt(worth)}` : 'Empty') : '–'}</b><small className="tg-muted">{vault.data ? `${vault.data.length} ${vault.data.length === 1 ? 'item' : 'items'}` : ' '}</small></Link>
+        <Link to="/vault" className="ov__stat"><span className="tg-muted">Gear Vault</span><b>{vault.data ? (vault.data.length ? `${vault.data.length} ${vault.data.length === 1 ? 'item' : 'items'}` : 'Empty') : '–'}</b><small className="tg-muted"> </small></Link>
       </div>
 
       {seller && (

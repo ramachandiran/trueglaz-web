@@ -1,8 +1,8 @@
 import { useConfirm } from '../components/ConfirmDialog'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import {
-  api, money, dateOnly, useApi, hasValue, valueRange, valueBasis, valueUpdated, vaultTotal,
+  api, money, dateOnly, useApi,
   type VaultItem, type ProductModel, ApiError,
 } from '@trueglaz/core'
 import { ErrorNote, Loading } from '../components/ui'
@@ -24,7 +24,6 @@ export function VaultPage() {
   const { data, error, loading, reload } = useApi(() => api.vault(), [])
   const [adding, setAdding] = useState(false)
   const [insuring, setInsuring] = useState<{ item: VaultItem; what: 'quote' | 'policy' | 'claim' } | null>(null)
-  const total = useMemo(() => vaultTotal(data ?? []), [data])
   const insured = (data ?? []).filter((i) => i.policy).length
   // Asked for a quote or sent a policy: say so, not "0 insured".
   const issuing = (data ?? []).filter((i) => !i.policy && i.insuranceRequest).length
@@ -39,7 +38,7 @@ export function VaultPage() {
       <header className="vault__head">
         <div>
           <h1 className="vault__title">Gear Vault</h1>
-          <p className="vault__sub">What you own — valued from our market, kept private to you.</p>
+          <p className="vault__sub">What you own, with its warranty and insurance. Kept private to you.</p>
         </div>
         <button className="tg-button tg-button--primary" onClick={() => setAdding(true)}>+ Add gear</button>
       </header>
@@ -47,20 +46,9 @@ export function VaultPage() {
 
       {items.length > 0 && (
         <section className="vault__hero">
-          <span className="vault__hero-lab">What your vault is worth today</span>
-          {total.pricedCount > 0 ? (
-            <>
-              <span className="vault__hero-val">{total.lowMinor === total.highMinor ? money(total.midMinor) : `${money(total.lowMinor)} to ${money(total.highMinor)}`}</span>
-              <span className="vault__hero-note">
-                {total.pricedCount} of {total.itemCount} item{total.itemCount === 1 ? '' : 's'} priced · an estimate, not an offer · {coverNote(insured, issuing)}
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="vault__hero-val">No price yet</span>
-              <span className="vault__hero-note">We do not have enough sales of these models to give a value. {coverNote(insured, issuing)}</span>
-            </>
-          )}
+          <span className="vault__hero-lab">Your vault</span>
+          <span className="vault__hero-val">{items.length} item{items.length === 1 ? '' : 's'}</span>
+          <span className="vault__hero-note">{coverNote(insured, issuing)}</span>
         </section>
       )}
 
@@ -107,7 +95,6 @@ function GearCard({ item, focused, onInsure, onChanged }: {
   const { ask, dialog } = useConfirm()
   // Opened from a notification about this item: bring it into view.
   const ref = useFocusScroll(focused)
-  const v = item.valuation
   const cost = item.costMinor
   const serial = item.serial
 
@@ -142,18 +129,6 @@ function GearCard({ item, focused, onInsure, onChanged }: {
         </div>
       </div>
       <div className="gear__right">
-        {hasValue(v) ? (
-          <>
-            <div className="gear__est">Estimate</div>
-            <div className="gear__val">{valueRange(v)}</div>
-            <div className="gear__range">{valueBasis(v)}{valueUpdated(v) && ` · ${valueUpdated(v)}`}</div>
-          </>
-        ) : (
-          <>
-            <div className="gear__val gear__val--none">No price yet</div>
-            <div className="gear__range">Too few sales of this model</div>
-          </>
-        )}
         <div className="gear__actions">
           <button className="tg-button tg-button--small tg-button--ghost" disabled={busy} onClick={remove}>Remove</button>
         </div>
