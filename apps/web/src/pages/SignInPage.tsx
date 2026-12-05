@@ -6,10 +6,6 @@ import './SignInPage.css'
 
 /** A deliberately loose email shape: enough to catch "notacontact", not a validator. */
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
-/** A string a person meant as a phone number: digits, maybe a leading +, spaces or dashes. */
-function looksLikePhone(value: string): boolean {
-  return /^\+?\d[\d\s-]{6,}$/.test(value)
-}
 
 /**
  * OTP sign-in.
@@ -92,16 +88,8 @@ export function SignInPage() {
     e.preventDefault()
     const entered = contact.trim()
 
-    // Phone sign-in has no SMS provider yet: a code would be generated and never
-    // arrive, which is indistinguishable from a broken site. Say so here rather
-    // than advance to a code screen for a code that cannot come.
-    if (!entered.includes('@') && looksLikePhone(entered)) {
-      setError('Phone sign-in isn’t available yet — please sign in with your email address.')
-      return
-    }
-    // Neither an email nor a phone: there is nowhere to send a code. Catch it
-    // here instead of showing a "code is on its way" screen for an address that
-    // can never receive one.
+    // Sign-in is by email only. Catch anything else here instead of showing a
+    // "code is on its way" screen for an address that can never receive one.
     if (!EMAIL_RE.test(entered)) {
       setError('Enter a valid email address.')
       return
@@ -267,25 +255,27 @@ export function SignInPage() {
             </div>
           )}
           {step === 'contact' ? (
-            <form onSubmit={sendCode} className="signin__form">
+            <form onSubmit={sendCode} className="signin__form" noValidate>
               <p className="tg-muted signin__blurb">
-                We'll send a one-time code to your email or phone. The same code
+                We'll send a one-time code to your email. The same code
                 signs you in or creates your account — there is nothing else to
                 remember.
               </p>
-              <label className="signin__label" htmlFor="contact">Email or phone</label>
+              <label className="signin__label" htmlFor="contact">Email</label>
               <input
                 id="contact"
                 className="tg-input"
-                type="text"
-                autoComplete="username"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="none"
                 autoFocus
                 required
                 value={contact}
                 onChange={(e) => setContact(e.target.value)}
                 aria-describedby="contact-hint"
               />
-              <p id="contact-hint" className="tg-muted signin__hint">Your email address, or your 10-digit mobile number.</p>
+              <p id="contact-hint" className="tg-muted signin__hint">Your email address.</p>
               <button className="tg-button tg-button--primary signin__submit" disabled={busy || !contact.trim()}>
                 {busy ? 'Sending…' : 'Send code'}
               </button>
