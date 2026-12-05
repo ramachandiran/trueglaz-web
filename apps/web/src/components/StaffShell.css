@@ -243,3 +243,17 @@
   /* Under the bar and as wide as the screen: anchored to the bell it would run off the left edge. */
   .staff-notif__pop { position: fixed; left: 12px; right: 12px; top: 72px; width: auto; max-width: none; }
 }
+
+/* ---- desktop: the top bar is just its tools, no card (TG-264) ----
+   It used to be a 76px card with nothing but three buttons in it. Now it is a
+   slim row that scrolls away with the page, so the page starts higher. */
+@media (min-width: 1025px) {
+  .staff-main { gap: 10px; }
+  .staff-top {
+    position: static; min-height: 0; padding: 0; background: transparent; border: 0; box-shadow: none;
+  }
+  .staff-top__icon, .staff-top .account__trigger .account__avatar { width: 40px; height: 40px; }
+  .staff-top__icon { border-radius: 12px; }
+  .staff-top__icon svg { width: 19px; height: 19px; }
+  .staff-top__tools { gap: 8px; }
+}
