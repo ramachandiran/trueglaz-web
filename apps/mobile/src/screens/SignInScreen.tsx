@@ -13,7 +13,6 @@ import { useTheme } from '../theme/ThemeContext'
 import { takeFarewell } from '../farewell'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const looksLikePhone = (s: string) => /^[+()\d][\d\s()+-]{6,}$/.test(s.trim())
 
 type Step = 'contact' | 'code' | 'signup'
 
@@ -77,7 +76,6 @@ export function SignInScreen() {
 
   const sendCode = async () => {
     const value = contact.trim()
-    if (looksLikePhone(value)) { setError("Phone sign-in isn't available yet. Use your email."); return }
     if (!EMAIL_RE.test(value)) { setError('Enter a valid email address.'); return }
     setError(null); setBusy(true)
     try {

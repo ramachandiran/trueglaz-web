@@ -61,7 +61,7 @@ export const ICONS = {
 type NavItem = { to: string; end?: boolean; label: string; icon: string; count?: number; hot?: boolean }
 
 /** The sections, in sidebar order, each gated by what the signed-in user can reach. */
-function sections(staff: boolean, admin: boolean, n: (key: string) => number) {
+function sections(staff: boolean, admin: boolean, n: (key: string) => number, unread: number) {
   return [
     {
       label: 'Operations',
@@ -73,6 +73,7 @@ function sections(staff: boolean, admin: boolean, n: (key: string) => number) {
         { to: '/admin/operations', label: 'Operations', icon: ICONS.operations, count: n('submissions') },
         { to: '/admin/returns', label: 'Returns', icon: ICONS.returns, count: n('returns_new'), hot: true },
         staff && { to: '/admin/fulfilment', label: 'Fulfilment', icon: ICONS.fulfilment, count: n('to_dispatch') },
+        { to: '/admin/notifications', label: 'Notifications', icon: ICONS.bell, count: unread },
         staff && { to: '/admin/insurance', label: 'Insurance desk', icon: ICONS.insurance },
       ].filter(Boolean) as NavItem[],
     },
@@ -98,7 +99,7 @@ function sections(staff: boolean, admin: boolean, n: (key: string) => number) {
 function titleFor(pathname: string): string {
   const map: [string, string][] = [
     ['/admin/inventory', 'Inventory'], ['/admin/operations', 'Operations'], ['/admin/returns', 'Returns'],
-    ['/admin/fulfilment', 'Fulfilment'], ['/admin/insurance', 'Insurance desk'], ['/admin/people', 'People'], ['/admin/money', 'Money'],
+    ['/admin/fulfilment', 'Fulfilment'], ['/admin/notifications', 'Notifications'], ['/admin/insurance', 'Insurance desk'], ['/admin/people', 'People'], ['/admin/money', 'Money'],
     ['/admin/balance-sheet', 'Balance sheet'], ['/admin/audit', 'Audit'], ['/admin/settings', 'Settings'],
   ]
   for (const [p, label] of map) if (pathname.startsWith(p)) return label
@@ -229,7 +230,7 @@ export function StaffShell() {
           </div>
 
           <nav className="staff-side__nav" aria-label="Console">
-            {sections(staff, admin, n).map((g) => {
+            {sections(staff, admin, n, unread).map((g) => {
               const open = !closedGroups.includes(g.label) || collapsed
               const id = `grp-${g.label.replace(/\W+/g, '-').toLowerCase()}`
               return (
@@ -366,6 +367,7 @@ function NotificationMenu({ unread, onChanged }: { unread: number; onChanged: ()
               ))}
             </ul>
           )}
+          <Link to="/admin/notifications" className="staff-notif__see" onClick={() => setOpen(false)}>See all notifications</Link>
         </div>
       )}
     </div>
