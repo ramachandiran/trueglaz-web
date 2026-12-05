@@ -1,0 +1,20 @@
+/* An order's page, in the unit page's shape (TG-266). */
+.orr__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding: 20px 24px; flex-wrap: wrap; }
+.orr__sku { margin: 0; color: var(--tg-text-muted); font-size: 13px; }
+.orr__title { margin: 2px 0 10px; font: 600 26px var(--tg-font-heading); }
+.orr__chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.orr__figs { display: flex; gap: 34px; margin: 0; flex-wrap: wrap; }
+.orr__figs dt { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tg-text-muted); }
+.orr__figs dd { margin: 2px 0 0; font: 600 19px var(--tg-font-heading); }
+.orr__card { padding: 20px 24px; }
+.orr__card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+.orr__card-head h2 { margin: 0; font: 600 18px var(--tg-font-heading); }
+.orr__blurb { margin: 0 0 16px; font-size: 13.5px; }
+.orr__actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--tg-border); }
+.orr__actions .ful__buttons, .orr__actions .ret__panel-act { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.orr__note { font-size: 13px; color: var(--tg-text-muted); border: 1px dashed var(--tg-border); border-radius: 99px; padding: 5px 12px; }
+.orr__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.orr__line { display: block; }
+.orr__more { margin: 14px 0 0; }
+.orr__card .sp__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 860px) { .orr__row { grid-template-columns: minmax(0, 1fr); } .orr__figs { gap: 22px; } }

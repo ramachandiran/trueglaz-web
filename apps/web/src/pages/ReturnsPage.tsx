@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import {
-  api, ApiError, dateTime, isAdmin, isStaff, isTechnician, money, useApi, useSession,
+  api, ApiError, dateOnly, dateTime, isAdmin, isStaff, isTechnician, money, useApi, useSession,
   type ReturnCaseView,
 } from '@trueglaz/core'
 import { ModelPhoto } from '../components/ModelPhoto'
@@ -11,7 +11,9 @@ import { Icon, ICONS } from '../components/StaffShell'
 import { useQueryState } from '../components/useQueryState'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { FactGrid } from '../components/SidePanel'
-import { PageHead } from '../components/PageHead'
+import { PageCrumbs } from '../components/PageHead'
+import { Card, DeliverTo, JourneyCard, RecordHead, UnitCard, UnitShipments } from '../components/OrderRecord'
+import { returnSteps } from '../components/orderRecord'
 import { ErrorNote, Loading } from '../components/ui'
 import { LineHistory } from '../components/LineHistory'
 import { COURIER_CHOICES, courierName } from '../components/couriers'
@@ -63,6 +65,8 @@ export function ReturnsPage() {
   const setOpen = (id: string) => nav(`/admin/returns/${id}`)
   const [video, setVideo] = useState<ReturnCaseView | null>(null)
   const [done, setDone] = useState(0)
+  // The open return's history, fetched once for both its journey line and its history card.
+  const events = useApi(() => (lineId ? api.lineHistory(lineId) : Promise.resolve([])), [lineId, done])
   const perPage = 25
 
   async function act(id: string, fn: () => Promise<unknown>) {
@@ -116,36 +120,53 @@ export function ReturnsPage() {
 
   if (lineId) {
     const r = rows.find((x) => x.orderLineId === lineId)
-    const crumbs = [{ label: 'Returns', to: r ? `/admin/returns?tab=${SETTLED.includes(r.case.state) ? 'settled' : r.case.state}` : '/admin/returns' }, { label: r ? `Order ${r.orderNumber}` : 'Return' }]
-    if (all.loading && !all.data) return <><PageHead title="Return" crumbs={crumbs} /><Loading label="Loading the return" /></>
-    if (all.error && !all.data) return <><PageHead title="Return" crumbs={crumbs} /><ErrorNote error={all.error} onRetry={all.reload} /></>
+    const crumbs = [
+      { label: 'Control room', to: '/admin' },
+      { label: 'Returns', to: r ? `/admin/returns?tab=${SETTLED.includes(r.case.state) ? 'settled' : r.case.state}` : '/admin/returns' },
+      { label: r ? `Order ${r.orderNumber}` : 'Return' },
+    ]
+    if (all.loading && !all.data) return <><PageCrumbs crumbs={crumbs} /><Loading label="Loading the return" /></>
+    if (all.error && !all.data) return <><PageCrumbs crumbs={crumbs} /><ErrorNote error={all.error} onRetry={all.reload} /></>
     if (!r) {
-      return <><PageHead title="Return" crumbs={crumbs} /><p className="tg-muted">That return is not here any more. <Link to="/admin/returns">Back to Returns</Link></p></>
+      return <><PageCrumbs crumbs={crumbs} /><p className="tg-muted">That return is not here any more. <Link to="/admin/returns">Back to Returns</Link></p></>
     }
-    const mine = stages.find((x) => x.key === (SETTLED.includes(r.case.state) ? 'settled' : r.case.state))
+    const settled = SETTLED.includes(r.case.state)
+    const mine = stages.find((x) => x.key === (settled ? 'settled' : r.case.state))
     const f = r.case.inspection
     return (
-      <div className="ful-rec">
-        <PageHead
-          title={r.itemLabel}
-          subtitle={<>{r.buyerName ?? 'Buyer'} · {money(r.amountMinor)} · asked {dateTime(r.case.requestedAt)} · order <span className="tg-mono">{r.orderNumber}</span></>}
-          crumbs={crumbs}
-          badge={<span className={`c-chip2 c-chip2--${r.case.state === 'escalated' ? 'bad' : SETTLED.includes(r.case.state) ? 'good' : 'warn'}`}>{mine?.label ?? r.case.state.replace('_', ' ')}</span>}
-          actions={<Link className="c-btn c-btn--sm" to={`/items/${r.case.consignmentItemId}`}>Open the unit {r.itemSku}</Link>}
+      <div className="orr">
+        <PageCrumbs crumbs={crumbs} />
+        <RecordHead
+          sku={r.itemSku} order={r.orderNumber} title={r.itemLabel}
+          chips={<span className={`c-chip2 c-chip2--${r.case.state === 'escalated' ? 'bad' : settled ? 'good' : 'warn'}`}>{mine?.label ?? r.case.state.replace('_', ' ')}</span>}
+          figures={[
+            { label: 'Sale value', value: money(r.amountMinor) },
+            { label: 'Buyer', value: r.buyerName ?? 'Buyer' },
+            { label: 'Asked', value: dateOnly(r.case.requestedAt) },
+          ]}
         />
-        <section className="c-card ful-rec__sec" aria-labelledby="ret-said">
-          <div className="c-card__head"><h2 id="ret-said">What the buyer said</h2></div>
-          <FactGrid facts={[
-            { label: 'Reason', value: REASON_LABELS[r.case.reasonCode] ?? r.case.reasonCode },
-            { label: 'Unboxing video', value: r.video
-              ? <button type="button" className="c-btn c-btn--sm" onClick={() => setVideo(r)}>▶ Watch</button>
-              : r.case.reasonCode === 'cancelled_in_transit' ? 'Recalled from the courier' : 'None (raised before it was required)' },
-            ...(r.case.buyerNote ? [{ label: 'In their words', value: `“${r.case.buyerNote}”`, wide: true }] : []),
-          ]} />
-        </section>
+        <JourneyCard
+          title="Return" blurb={settled ? 'This return is settled.' : mine?.blurb} steps={returnSteps(events.data ?? [])}
+          actions={!settled && mine?.show ? <div className="ret__panel-act">{render(r)}</div> : undefined}
+          note={!settled && !mine?.show ? 'This stage belongs to another role' : undefined}
+        />
+        {error && <p className="ops__error" role="alert">{error}</p>}
+
+        <div className="orr__row">
+          <Card id="ret-said" title="What the buyer said" blurb="Why they are sending it back.">
+            <FactGrid facts={[
+              { label: 'Reason', value: REASON_LABELS[r.case.reasonCode] ?? r.case.reasonCode },
+              { label: 'Unboxing video', value: r.video
+                ? <button type="button" className="c-btn c-btn--sm" onClick={() => setVideo(r)}>▶ Watch</button>
+                : r.case.reasonCode === 'cancelled_in_transit' ? 'Recalled from the courier' : 'None (raised before it was required)' },
+              ...(r.case.buyerNote ? [{ label: 'In their words', value: `“${r.case.buyerNote}”`, wide: true }] : []),
+            ]} />
+          </Card>
+          <DeliverTo title="Buyer and pickup" blurb="Where the return is collected from." name={r.buyerName} phone={r.buyerPhone} email={r.buyerEmail} address={r.deliveryAddress} />
+        </div>
+
         {(f || r.case.decisionNote || r.case.resolutionNote) && (
-          <section className="c-card ful-rec__sec" aria-labelledby="ret-found">
-            <div className="c-card__head"><h2 id="ret-found">What we found</h2></div>
+          <Card id="ret-found" title="What we found" blurb="The bench check and what was decided.">
             <FactGrid facts={[
               ...(f ? [
                 { label: 'Serial', value: f.serialMatches ? 'Matches' : 'Does not match' },
@@ -156,20 +177,15 @@ export function ReturnsPage() {
               ...(r.case.decisionNote ? [{ label: 'Declined because', value: r.case.decisionNote, wide: true }] : []),
               ...(r.case.resolutionNote ? [{ label: 'Staff note', value: r.case.resolutionNote, wide: true }] : []),
             ]} />
-          </section>
+          </Card>
         )}
-        {!SETTLED.includes(r.case.state) && (
-          <section className="c-card ful-rec__sec" aria-labelledby="ret-decide">
-            <div className="c-card__head"><h2 id="ret-decide">Your decision</h2></div>
-            {mine?.blurb && <p className="tg-muted ful__small ret__panel-blurb">{mine.blurb}</p>}
-            {mine?.show ? <div className="ret__panel-act">{render(r)}</div> : <p className="tg-muted ful__small">This stage belongs to another role.</p>}
-            {error && <p className="ops__error" role="alert">{error}</p>}
-          </section>
-        )}
-        <section className="c-card ful-rec__sec" aria-labelledby="ret-hist">
-          <div className="c-card__head"><h2 id="ret-hist">History</h2></div>
-          <LineHistory lineId={r.orderLineId} staff refreshKey={done} />
-        </section>
+
+        <Card id="ret-hist" title="Full history" blurb="Everything that happened to this order line, with who did it and when.">
+          <LineHistory lineId={r.orderLineId} staff refreshKey={done} events={events.data ?? undefined} />
+        </Card>
+
+        <UnitShipments itemId={r.case.consignmentItemId} />
+        <UnitCard itemId={r.case.consignmentItemId} sku={r.itemSku} />
         {video && <VideoDialog row={video} onClose={() => setVideo(null)} />}
       </div>
     )

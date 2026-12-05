@@ -1687,6 +1687,9 @@ export interface StaffOrderLine extends OrderLine {
   orderState?: string | null
   /** When the order was placed: the queue sorts on it before anything has shipped. */
   orderedAt?: string | null
+  /** Where the parcel goes: the order's own snapshot (recipientName, line1, line2, city, state, pincode...). */
+  deliveryAddress?: Record<string, unknown>
+  buyerPhone?: string | null
 }
 
 export interface DispatchInput {
@@ -1728,6 +1731,9 @@ export interface ReturnCaseView {
   /** The buyer's unboxing video; null on returns raised before it was required. */
   video?: ReturnEvidence | null
   buyerEmail?: string | null
+  /** Where it was delivered, so where a pickup goes (TG-266). */
+  buyerPhone?: string | null
+  deliveryAddress?: Record<string, unknown>
 }
 
 /** What staff see first: stage sizes, what is waiting on them, and what just moved. */

@@ -1,4 +1,4 @@
-import { api, dateTime, money, orderEventTitle, orderEventTone, useApi } from '@trueglaz/core'
+import { api, dateTime, money, orderEventTitle, orderEventTone, useApi, type OrderLineEvent } from '@trueglaz/core'
 import './LineHistory.css'
 
 const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
@@ -10,8 +10,10 @@ const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
  * every step with who took it and the staff-only details (courier cost,
  * remarks, internal notes), which this then shows when `staff` is set.
  */
-export function LineHistory({ lineId, staff = false, refreshKey }: { lineId: string; staff?: boolean; refreshKey?: unknown }) {
-  const h = useApi(() => api.lineHistory(lineId), [lineId, refreshKey])
+export function LineHistory({ lineId, staff = false, refreshKey, events: given }: { lineId: string; staff?: boolean; refreshKey?: unknown; events?: OrderLineEvent[] }) {
+  // A page that already fetched the events (to draw its stepper) hands them over rather than asking twice.
+  const fetched = useApi(() => (given ? Promise.resolve(given) : api.lineHistory(lineId)), [lineId, refreshKey, given])
+  const h = fetched
   if (h.loading && !h.data) return <p className="tg-muted lh__empty">Loading history…</p>
   if (h.error) return <p className="tg-muted lh__empty">Could not load the history.</p>
   const events = h.data ?? []
