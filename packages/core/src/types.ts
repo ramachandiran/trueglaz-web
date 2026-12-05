@@ -1791,11 +1791,11 @@ export interface StaffInsights {
 
 /** A seller's day: where their gear is, what they are owed, what is waiting on them. */
 export interface SellerHome {
-  status: { canSell: boolean; kycStatus: string; sellingState: string; hasPayoutAccount: boolean }
+  status: { canSell: boolean; kycStatus: string; sellingState: string; hasPayoutAccount: boolean; /** none | submitted | verified | rejected */ panStatus?: string }
   pipeline: { key: string; label: string; count: number; tone: string }[]
   money: { paidOutMinor: number; owedMinor: number; expectedMinor: number; soldCount: number; itemCount: number }
   actions: { key: string; title: string; hint: string; count: number; href: string; tone: 'urgent' | 'normal' | 'quiet' }[]
-  recent: { itemId: string; sku: string; title: string; toState: string; at: string | null; grade: string | null; priceMinor: number | null; modelSlug?: string | null }[]
+  recent: { itemId: string; sku: string; title: string; toState: string; at: string | null; grade: string | null; priceMinor: number | null; modelSlug?: string | null; /** with_us | on_sale | sold | closed | back */ stage?: string | null }[]
   /** Open Wanted asks read against this seller's unsold gear. */
   wantedMatches: WantedMatch[]
 }
