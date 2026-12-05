@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, dateOnly, money, relative, STATE_LABELS, useApi, useSession, type SellerHome, type WantedMatch, type WantedRequest } from '@trueglaz/core'
 import { ErrorNote, GradeBadge, Loading } from '../components/ui'
@@ -5,13 +6,11 @@ import './SellerHomePage.css'
 import { ModelPhoto } from '../components/ModelPhoto'
 
 /**
- * Where a seller lands.
+ * Where a seller lands (TG-252).
  *
- * A seller's questions are different from staff's: "what am I owed", "does
- * anything need my answer", and "what should I send in next". So money leads,
- * the journey of their gear is a path rather than a bar, and the Wanted board -
- * the one place a seller can learn what is worth sending - sits beside their own
- * work rather than behind a link.
+ * Two pages, because there are two kinds of visit. Before a seller is approved the page is
+ * one job: the next step, with the later ones muted. After that it is a working page: what
+ * is owed, what needs an answer, where each piece of gear is, and what buyers are asking for.
  */
 export function SellerHomePage() {
   const { session } = useSession()
@@ -24,95 +23,169 @@ export function SellerHomePage() {
 
   const d = home.data
   const first = (session?.displayName ?? '').split(' ')[0]
-  const urgent = d.actions.filter((a) => a.tone === 'urgent')
-  const rest = d.actions.filter((a) => a.tone !== 'urgent')
+  return d.status.canSell
+    ? <Active d={d} first={first} wanted={wanted.data ?? []} wantedLoading={wanted.loading} />
+    : <Setup d={d} first={first} />
+}
+
+// -- before approval ---------------------------------------------------------------
+
+type StepState = 'done' | 'on' | 'later'
+
+/** The setup page: the next step is open, the rest wait their turn. */
+function Setup({ d, first }: { d: SellerHome; first: string }) {
+  const kyc = d.status.kycStatus
+  const pan = d.status.panStatus ?? 'none'
+  const idDone = kyc === 'verified'
+  const panDone = pan === 'submitted' || pan === 'verified'
+  const done = [idDone && panDone, d.status.canSell, d.status.hasPayoutAccount, d.money.itemCount > 0]
+  const current = done.findIndex((x) => !x)
+  const stateOf = (i: number): StepState => (done[i] ? 'done' : i === current ? 'on' : 'later')
+  const finished = done.filter(Boolean).length
 
   return (
     <div className="sl">
-      <header className="sl__hero">
+      <header className="sl__head">
+        <div>
+          <p className="sl__eyebrow">Sell on TrueGlaz</p>
+          <h1 className="sl__title">Let’s get you set up{first ? `, ${first}` : ''}</h1>
+          <p className="sl__sub">Four quick steps, once. After that, sending in a camera or lens takes about two minutes.</p>
+          <div className="sl__progress" role="img" aria-label={`${finished} of 4 steps done`}>
+            <span className="sl__bar"><i style={{ width: `${Math.max(finished, current === 0 ? 0.4 : 0) * 25}%` }} /></span>
+            <small>{current === -1 ? 'All done' : `Step ${current + 1} of 4`}</small>
+          </div>
+        </div>
+      </header>
+
+      <div className="sl__cols">
+        <div className="sl__main">
+          <ol className="sl__steps2">
+            <li className={`sl__st sl__st--${stateOf(0)}`}>
+              <span className="sl__dot2" aria-hidden="true">{stateOf(0) === 'done' ? '✓' : 1}</span>
+              <div>
+                <strong>Confirm who you are</strong>
+                <p>{stateOf(0) === 'done' ? 'Your identity and PAN are in.' : 'Verify your identity, then add your PAN. It takes about two minutes and you only do it once.'}</p>
+                {stateOf(0) === 'on' && (
+                  <>
+                    <ul className="sl__checks">
+                      <li className={idDone ? 'is-done' : ''}><span aria-hidden="true">{idDone ? '✓' : '○'}</span> Identity{kyc === 'in_review' ? ' · under review' : ''}</li>
+                      <li className={panDone ? 'is-done' : ''}><span aria-hidden="true">{panDone ? '✓' : '○'}</span> PAN{pan === 'rejected' ? ' · needs another look' : ''}</li>
+                    </ul>
+                    <div className="sl__act">
+                      {kyc === 'in_review' && !panDone
+                        ? <Link to="/sell/manage" className="tg-button tg-button--primary">Add your PAN</Link>
+                        : kyc === 'in_review'
+                          ? <span className="sl__note">Under review. We will tell you the moment it passes.</span>
+                          : <Link to="/sell/manage" className="tg-button tg-button--primary">{!idDone ? (kyc === 'rejected' ? 'Try the identity check again' : 'Verify your identity') : 'Add your PAN'}</Link>}
+                      <span className="sl__note">We keep only the last four digits of your Aadhaar.</span>
+                    </div>
+                  </>
+                )}
+              </div>
+            </li>
+            <li className={`sl__st sl__st--${stateOf(1)}`}>
+              <span className="sl__dot2" aria-hidden="true">{stateOf(1) === 'done' ? '✓' : 2}</span>
+              <div>
+                <strong>We approve you to sell <span className="sl__chip">Usually the same day</span></strong>
+                <p>A person checks your details. We tell you the moment it is done.</p>
+              </div>
+            </li>
+            <li className={`sl__st sl__st--${stateOf(2)}`}>
+              <span className="sl__dot2" aria-hidden="true">{stateOf(2) === 'done' ? '✓' : 3}</span>
+              <div>
+                <strong>Say where to send your money</strong>
+                <p>A UPI id or a bank account.</p>
+                {stateOf(2) === 'on' && <div className="sl__act"><Link to="/profile#bank" className="tg-button tg-button--primary">Add payout account</Link></div>}
+              </div>
+            </li>
+            <li className={`sl__st sl__st--${stateOf(3)}`}>
+              <span className="sl__dot2" aria-hidden="true">{stateOf(3) === 'done' ? '✓' : 4}</span>
+              <div>
+                <strong>Send in your first item</strong>
+                <p>Describe it, we pick it up, grade it and sell it.</p>
+                {stateOf(3) === 'on' && <div className="sl__act"><Link to="/sell/new" className="tg-button tg-button--primary">Consign an item</Link></div>}
+              </div>
+            </li>
+          </ol>
+        </div>
+
+        <aside className="sl__side">
+          <section className="sl__how" aria-labelledby="sl-how">
+            <h2 id="sl-how" className="sl__h2">How selling works</h2>
+            <ol>
+              <li><span className="sl__n">1</span><div><b>You send it in</b><span>Describe the item. We arrange the pickup.</span></div></li>
+              <li><span className="sl__n">2</span><div><b>We inspect and grade it</b><span>A technician checks it and gives it an honest grade, A+ to D.</span></div></li>
+              <li><span className="sl__n">3</span><div><b>We sell it, you get paid</b><span>The money goes to your UPI id or bank account after the sale.</span></div></li>
+            </ol>
+            <p className="sl__trust">You see every step on this page, and we message you at each one.</p>
+          </section>
+        </aside>
+      </div>
+    </div>
+  )
+}
+
+// -- after approval ----------------------------------------------------------------
+
+function Active({ d, first, wanted, wantedLoading }: { d: SellerHome; first: string; wanted: WantedRequest[]; wantedLoading: boolean }) {
+  const urgent = d.actions.filter((a) => a.tone === 'urgent')
+  const rest = d.actions.filter((a) => a.tone !== 'urgent')
+  const showWanted = wantedLoading || wanted.length > 0
+
+  return (
+    <div className="sl">
+      <header className="sl__head">
         <div>
           <p className="sl__eyebrow">Your selling</p>
           <h1 className="sl__title">Hello{first ? `, ${first}` : ''}</h1>
           <p className="sl__sub">
-            {!d.status.canSell
-              ? 'One step before you can sell: confirm who you are.'
-              : urgent.length > 0
-                ? `${urgent.length === 1 ? 'One thing needs' : `${urgent.length} things need`} you.`
-                : d.money.itemCount === 0
-                  ? 'Send in your first piece of gear and we will take it from there.'
-                  : 'Everything is moving. Nothing needs you right now.'}
+            {urgent.length > 0
+              ? `${urgent.length === 1 ? 'One thing needs' : `${urgent.length} things need`} you.`
+              : d.money.itemCount === 0
+                ? 'Send in your first piece of gear and we will take it from there.'
+                : 'Everything is moving. Nothing needs you right now.'}
           </p>
         </div>
-        <div className="sl__cta">
-          {d.status.canSell
-            ? <Link to="/sell/new" className="tg-button tg-button--primary sl__cta-main">Consign an item</Link>
-            : <Link to="/sell/manage" className="tg-button tg-button--primary sl__cta-main">Verify your identity</Link>}
-          <Link to="/sell/manage" className="sl__cta-link">Manage my items →</Link>
+        <div className="sl__go">
+          <Link to="/sell/new" className="tg-button tg-button--primary">Consign an item</Link>
+          <Link to="/sell/manage" className="tg-button">Manage my items</Link>
         </div>
       </header>
 
-      {d.status.canSell && <Money d={d} />}
-      <Journey d={d} />
+      <Money d={d} />
 
-      <div className="sl__cols">
+      <div className={`sl__cols${showWanted ? '' : ' sl__cols--one'}`}>
         <div className="sl__main">
-          {!d.status.canSell ? <Onboarding d={d} /> : (
-            <section aria-labelledby="sl-todo">
-              <h2 id="sl-todo" className="sl__h2">What needs you</h2>
-              {d.actions.length === 0 ? (
-                <div className="sl__clear">
-                  <strong>All clear.</strong>
-                  <span>No prices to answer, boxes to post or payouts held. We will tell you the moment that changes.</span>
-                </div>
-              ) : (
-                <div className="sl__todo">
-                  {[...urgent, ...rest].map((a) => (
-                    <Link key={a.key} to={a.href} className={`sl__task sl__task--${a.tone}`}>
-                      <span className="sl__task-count">{a.count}</span>
-                      <span className="sl__task-body">
-                        <strong>{a.title}</strong>
-                        <span>{a.hint}</span>
-                      </span>
-                      <span className="sl__go" aria-hidden="true">→</span>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </section>
-          )}
-
-          <section aria-labelledby="sl-recent">
-            <h2 id="sl-recent" className="sl__h2">Your gear, lately</h2>
-            <div className="sl__card">
-              {d.recent.length === 0 ? (
-                <p className="sl__empty">Nothing yet. Once you consign something, every step it takes shows up here.</p>
-              ) : (
-                <ul className="sl__feed">
-                  {d.recent.map((r) => (
-                    <li key={r.itemId}>
-                      <Link to={`/items/${r.itemId}`} className="sl__feed-item">
-                        <span className={`sl__dot sl__dot--${dotFor(r.toState)}`} aria-hidden="true" />
-                        <ModelPhoto slug={r.modelSlug} kind="gear" size="mini" alt="" />
-                        <span className="sl__feed-body">
-                          <span className="sl__feed-title">{r.title}{r.grade && <span className="sl__grade"><GradeBadge code={r.grade} /></span>}</span>
-                          <span className="sl__feed-meta">
-                            {STATE_LABELS[r.toState] ?? r.toState}
-                            {r.priceMinor != null && ['LISTED', 'SOLD', 'DISPATCHED', 'DELIVERED', 'ACCEPTED'].includes(r.toState) && ` · ${money(r.priceMinor)}`}
-                          </span>
-                        </span>
-                        <time className="sl__feed-time" dateTime={r.at ?? undefined}>{relative(r.at)}</time>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+          <section aria-labelledby="sl-todo">
+            <h2 id="sl-todo" className="sl__h2">What needs you</h2>
+            {d.actions.length === 0 ? (
+              <div className="sl__clear">
+                <strong>All clear.</strong>
+                <span>No prices to answer, boxes to post or payouts held. We will tell you the moment that changes.</span>
+              </div>
+            ) : (
+              <div className="sl__todo">
+                {[...urgent, ...rest].map((a) => (
+                  <Link key={a.key} to={a.href} className={`sl__task sl__task--${a.tone}`}>
+                    <span className="sl__task-count">{a.count}</span>
+                    <span className="sl__task-body">
+                      <strong>{a.title}</strong>
+                      <span>{a.hint}</span>
+                    </span>
+                    <span className="sl__go-arrow" aria-hidden="true">→</span>
+                  </Link>
+                ))}
+              </div>
+            )}
           </section>
+          <Gear d={d} />
         </div>
 
-        <aside className="sl__side">
-          <WantedWidget rows={wanted.data ?? []} loading={wanted.loading} canSell={d.status.canSell} matches={d.wantedMatches} />
-        </aside>
+        {showWanted && (
+          <aside className="sl__side">
+            <WantedWidget rows={wanted} loading={wantedLoading} canSell matches={d.wantedMatches} />
+          </aside>
+        )}
       </div>
     </div>
   )
@@ -121,7 +194,7 @@ export function SellerHomePage() {
 function dotFor(state: string): string {
   if (['LISTED', 'SOLD', 'ACCEPTED', 'DELIVERED', 'DISPATCHED'].includes(state)) return 'good'
   if (['INSPECTION_FAILED', 'QUARANTINED', 'SELLER_DECLINED', 'REJECTED_PRE_INTAKE', 'RETURN_TO_SELLER', 'RETURN_REQUESTED'].includes(state)) return 'bad'
-  if (['AWAITING_SELLER_APPROVAL', 'RESERVED'].includes(state)) return 'warn'
+  if (['AWAITING_SELLER_APPROVAL', 'RESERVED', 'PRICE_PROPOSED', 'PRE_APPROVED'].includes(state)) return 'warn'
   return 'plain'
 }
 
@@ -149,48 +222,67 @@ function Money({ d }: { d: SellerHome }) {
   )
 }
 
-/** The path a piece of gear takes, as a path, with how many of yours are at each step. */
-function Journey({ d }: { d: SellerHome }) {
-  const steps = d.pipeline.filter((s) => s.key !== 'back')
-  const back = d.pipeline.find((s) => s.key === 'back')
-  return (
-    <section className="sl__journey" aria-label="Where your gear is">
-      <ol className="sl__steps">
-        {steps.map((s, i) => (
-          <li key={s.key} className={`sl__step${s.count > 0 ? ' sl__step--has' : ''}`}>
-            <span className="sl__step-n">{s.count}</span>
-            <span className="sl__step-label">{s.label}</span>
-            {i < steps.length - 1 && <span className="sl__chev" aria-hidden="true">›</span>}
-          </li>
-        ))}
-      </ol>
-      {back && back.count > 0 && <p className="sl__back">{back.count} coming back to you</p>}
-    </section>
-  )
-}
+const LIST_FIRST = 8
 
-/** First-time sellers: three steps, in order, with where each one is. */
-function Onboarding({ d }: { d: SellerHome }) {
-  const verified = d.status.kycStatus === 'verified'
-  const steps = [
-    { done: verified, title: 'Confirm who you are', hint: d.status.kycStatus === 'in_review' ? 'Under review. We will tell you the moment it passes.' : 'A photo of your ID. We keep only its last four digits.', href: '/sell/manage' },
-    { done: d.status.canSell, title: 'We approve you to sell', hint: 'A person checks, usually the same day.', href: '/sell/manage' },
-    { done: d.status.hasPayoutAccount, title: 'Say where to send your money', hint: 'A UPI id or bank account.', href: '/profile#bank' },
-    { done: d.money.itemCount > 0, title: 'Consign your first item', hint: 'Describe it, we pick it up, grade it and sell it.', href: '/sell/new' },
-  ]
+/** Their gear as one list, filtered by where it is on the path. */
+function Gear({ d }: { d: SellerHome }) {
+  const [tab, setTab] = useState('all')
+  const [all, setAll] = useState(false)
+  const stages = d.pipeline.filter((s) => s.key !== 'back' || s.count > 0)
+  const total = d.pipeline.reduce((n, s) => n + s.count, 0)
+  const matching = d.recent.filter((r) => tab === 'all' || r.stage === tab)
+  const rows = all ? matching : matching.slice(0, LIST_FIRST)
+  const pick = (k: string) => { setTab(k); setAll(false) }
   return (
-    <section aria-labelledby="sl-start">
-      <h2 id="sl-start" className="sl__h2">Getting started</h2>
-      <ol className="sl__start">
-        {steps.map((s, i) => (
-          <li key={s.title} className={s.done ? 'sl__start-done' : ''}>
-            <Link to={s.href}>
-              <span className="sl__tick" aria-hidden="true">{s.done ? '✓' : i + 1}</span>
-              <span className="sl__task-body"><strong>{s.title}</strong><span>{s.hint}</span></span>
-            </Link>
-          </li>
-        ))}
-      </ol>
+    <section aria-labelledby="sl-gear">
+      <h2 id="sl-gear" className="sl__h2">Your gear</h2>
+      {d.money.itemCount === 0 ? (
+        <div className="sl__card sl__first">
+          <p>Nothing here yet. Once you send something in, every step it takes shows up here.</p>
+          <div className="sl__act">
+            <Link to="/sell/new" className="tg-button tg-button--primary">Consign your first item</Link>
+            {!d.status.hasPayoutAccount && <Link to="/profile#bank" className="sl__link">Add where to send your money →</Link>}
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="sl__tabs" role="group" aria-label="Show gear">
+            <button type="button" className={`sl__tab${tab === 'all' ? ' is-on' : ''}`} aria-pressed={tab === 'all'} onClick={() => pick('all')}>All<em>{total}</em></button>
+            {stages.map((s) => (
+              <button key={s.key} type="button" className={`sl__tab${tab === s.key ? ' is-on' : ''}`} aria-pressed={tab === s.key} onClick={() => pick(s.key)}>
+                {s.label}<em>{s.count}</em>
+              </button>
+            ))}
+          </div>
+          <div className="sl__card">
+            {rows.length === 0 ? (
+              <p className="sl__empty">Nothing here right now.</p>
+            ) : (
+              <ul className="sl__gear">
+                {rows.map((r) => (
+                  <li key={r.itemId}>
+                    <Link to={`/items/${r.itemId}`} className="sl__row">
+                      <ModelPhoto slug={r.modelSlug} kind="gear" size="thumb" alt="" />
+                      <span className="sl__row-body">
+                        <span className="sl__row-title">{r.title}{r.grade && <span className="sl__grade"><GradeBadge code={r.grade} /></span>}</span>
+                        <span className="sl__row-meta">{relative(r.at)}</span>
+                      </span>
+                      <span className="sl__row-right">
+                        <b>{r.priceMinor != null && ['LISTED', 'SOLD', 'DISPATCHED', 'DELIVERED', 'ACCEPTED'].includes(r.toState) ? money(r.priceMinor) : '—'}</b>
+                        <span className="sl__state"><i className={`sl__sdot sl__sdot--${dotFor(r.toState)}`} aria-hidden="true" />{STATE_LABELS[r.toState] ?? r.toState}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <p className="sl__more">
+            {matching.length > rows.length && <button type="button" className="sl__showmore" onClick={() => setAll(true)}>Show {matching.length - rows.length} more</button>}
+            <Link to="/sell/manage">{d.recent.length < total ? `See all ${total} in Manage my items →` : 'Manage my items →'}</Link>
+          </p>
+        </>
+      )}
     </section>
   )
 }
