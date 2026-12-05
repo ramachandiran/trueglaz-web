@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { api, gradeText, isSeller, money, useApi, useSession, type BuyerHome, type HomeListing, type HomeSale, type Theme, type VaultItem } from '@trueglaz/core'
+import { api, gradeText, hasValue, vaultTotal, isSeller, money, useApi, useSession, type BuyerHome, type HomeListing, type HomeSale, type Theme, type VaultItem } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
 import { mediaUri, sizedUri } from '../components/ModelImage'
@@ -149,9 +149,9 @@ function Hero({ t, b, signedIn, seller, navigation }: { t: Theme; b: BuyerHome |
  */
 function ForYou({ t, vault, seller, navigation }: { t: Theme; vault: VaultItem[] | null; seller: boolean; navigation: any }) {
   const items = vault ?? []
-  const worth = items.reduce((n, i) => n + (i.valuation?.midMinor ?? i.costMinor ?? 0), 0)
+  const worth = vaultTotal(items)
   const insured = items.filter((i) => i.policy).length
-  const best = [...items].filter((i) => i.valuation).sort((x, y) => y.valuation!.midMinor - x.valuation!.midMinor)[0] ?? null
+  const best = [...items].filter((i) => hasValue(i.valuation)).sort((x, y) => y.valuation!.midMinor - x.valuation!.midMinor)[0] ?? null
   const small = (kicker: string, title: string, go: () => void) => (
     <Pressable onPress={go} accessibilityRole="button" style={[{ flex: 1, backgroundColor: t.colors.bgRaised, borderRadius: 14, padding: 14, minHeight: 150 }, lift(t)]}>
       <Txt style={{ color: t.colors.accentText, fontSize: 11, fontWeight: t.weight.bold as never, letterSpacing: 1.2, textTransform: 'uppercase' }}>{kicker}</Txt>
@@ -177,8 +177,8 @@ function ForYou({ t, vault, seller, navigation }: { t: Theme; vault: VaultItem[]
             </View>
             {items.length ? (
               <>
-                <Txt style={{ color: t.colors.onBrand, fontSize: 24, fontWeight: t.weight.bold as never, letterSpacing: -0.6, marginTop: 12 }}>~{money(worth)}</Txt>
-                <Txt style={{ color: t.colors.onBrandMuted, fontSize: t.size.xs, marginTop: 4 }}>{items.length} {items.length === 1 ? 'item' : 'items'} · {insured ? `${insured} insured` : 'none insured yet'}</Txt>
+                <Txt style={{ color: t.colors.onBrand, fontSize: 24, fontWeight: t.weight.bold as never, letterSpacing: -0.6, marginTop: 12 }}>{worth.pricedCount > 0 ? `about ${money(worth.midMinor)}` : 'No price yet'}</Txt>
+                <Txt style={{ color: t.colors.onBrandMuted, fontSize: t.size.xs, marginTop: 4 }}>{worth.pricedCount} of {items.length} priced · {insured ? `${insured} insured` : 'none insured yet'}</Txt>
               </>
             ) : (
               <Txt style={{ color: t.colors.onBrand, fontSize: t.size.xl, fontWeight: t.weight.bold as never, marginTop: 12 }}>What is your kit worth today?</Txt>
@@ -190,7 +190,7 @@ function ForYou({ t, vault, seller, navigation }: { t: Theme; vault: VaultItem[]
         </Pressable>
         <View style={{ flex: 1, gap: 12 }}>
           {best
-            ? small('Upgrading?', `Your ${best.modelLabel} could fetch ~${money(best.valuation!.midMinor)}`, () => navigation.navigate('Sell'))
+            ? small('Upgrading?', `Your ${best.modelLabel} could be worth about ${money(best.valuation!.midMinor)}`, () => navigation.navigate('Sell'))
             : small('Sell with us', 'We inspect, price and sell it for you', () => navigation.navigate('Sell'))}
           {small(seller ? 'Your selling' : 'Selling', seller ? 'Track your items and payouts' : 'Paid to your bank once the buyer keeps it', () => navigation.navigate('Sell'))}
         </View>

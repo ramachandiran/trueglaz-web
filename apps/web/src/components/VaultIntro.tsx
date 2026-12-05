@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useEscape } from './useEscape'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { api, getStorage, isOps, money, useSession, type ProductModel, type VaultItem } from '@trueglaz/core'
+import { api, getStorage, hasValue, isOps, useSession, valueBasis, valueRange, type ProductModel, type VaultItem } from '@trueglaz/core'
 import '../pages/VaultPage.css'
 
 const SEEN_KEY = 'trueglaz.vault.introSeen'
@@ -131,17 +131,14 @@ function AddedStep({ item, onAddAnother, onGoToVault, onDone }: {
     <>
       <span className="vault-intro__eyebrow">In your vault</span>
       <h2 className="vault-intro__title">{item.modelLabel}</h2>
-      {v ? (
+      {hasValue(v) ? (
         <div className="vault-intro__value">
-          <span className="vault-intro__amt">~{money(v.midMinor)}</span>
-          <span className="vault-intro__range">
-            {v.lowMinor !== v.highMinor ? `${money(v.lowMinor)}–${money(v.highMinor)}` : 'estimated'}
-            {v.basis === 'msrp' && ' · indicative'}
-          </span>
-          <span className="vault-intro__fine">An estimate from our market — the real price is set at a free inspection.</span>
+          <span className="vault-intro__amt">{valueRange(v)}</span>
+          <span className="vault-intro__range">{valueBasis(v)}</span>
+          <span className="vault-intro__fine">An estimate, not an offer. The real price is set at a free inspection.</span>
         </div>
       ) : (
-        <p className="vault-intro__lead">Added. We’ll estimate its value as similar gear sells on TrueGlaz.</p>
+        <p className="vault-intro__lead">Added. We do not have enough sales of this model to give a value yet, so there is no price. It stays in your vault.</p>
       )}
       <div className="vault__modal-actions">
         <button className="tg-button tg-button--ghost" onClick={onAddAnother}>Add another</button>

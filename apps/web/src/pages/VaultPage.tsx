@@ -2,7 +2,7 @@ import { useConfirm } from '../components/ConfirmDialog'
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import {
-  api, money, dateOnly, useApi,
+  api, money, dateOnly, useApi, hasValue, valueRange, valueBasis, valueUpdated, vaultTotal,
   type VaultItem, type ProductModel, ApiError,
 } from '@trueglaz/core'
 import { ErrorNote, Loading } from '../components/ui'
@@ -24,7 +24,7 @@ export function VaultPage() {
   const { data, error, loading, reload } = useApi(() => api.vault(), [])
   const [adding, setAdding] = useState(false)
   const [insuring, setInsuring] = useState<{ item: VaultItem; what: 'quote' | 'policy' | 'claim' } | null>(null)
-  const total = useMemo(() => (data ?? []).reduce((n, it) => n + estimate(it), 0), [data])
+  const total = useMemo(() => vaultTotal(data ?? []), [data])
   const insured = (data ?? []).filter((i) => i.policy).length
   // Asked for a quote or sent a policy: say so, not "0 insured".
   const issuing = (data ?? []).filter((i) => !i.policy && i.insuranceRequest).length
@@ -47,11 +47,20 @@ export function VaultPage() {
 
       {items.length > 0 && (
         <section className="vault__hero">
-          <span className="vault__hero-lab">Estimated market value</span>
-          <span className="vault__hero-val">~{money(total)}</span>
-          <span className="vault__hero-note">
-            {items.length} item{items.length === 1 ? '' : 's'} · {coverNote(insured, issuing)} · indicative, final price is set at a free inspection
-          </span>
+          <span className="vault__hero-lab">What your vault is worth today</span>
+          {total.pricedCount > 0 ? (
+            <>
+              <span className="vault__hero-val">{total.lowMinor === total.highMinor ? money(total.midMinor) : `${money(total.lowMinor)} to ${money(total.highMinor)}`}</span>
+              <span className="vault__hero-note">
+                {total.pricedCount} of {total.itemCount} item{total.itemCount === 1 ? '' : 's'} priced · an estimate, not an offer · {coverNote(insured, issuing)}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="vault__hero-val">No price yet</span>
+              <span className="vault__hero-note">We do not have enough sales of these models to give a value. {coverNote(insured, issuing)}</span>
+            </>
+          )}
         </section>
       )}
 
@@ -85,11 +94,6 @@ export function VaultPage() {
       {insuring?.what === 'claim' && <ClaimHelpModal onClose={() => setInsuring(null)} />}
     </div>
   )
-}
-
-/** The midpoint estimate, or the purchase cost when we have no valuation yet. */
-function estimate(it: VaultItem): number {
-  return it.valuation?.midMinor ?? it.costMinor ?? 0
 }
 
 const WARRANTY_LABEL: Record<VaultItem['warrantyStatus'], string> = {
@@ -138,16 +142,17 @@ function GearCard({ item, focused, onInsure, onChanged }: {
         </div>
       </div>
       <div className="gear__right">
-        {v ? (
+        {hasValue(v) ? (
           <>
-            <div className="gear__val">~{money(v.midMinor)}</div>
-            <div className="gear__range">
-              {v.lowMinor !== v.highMinor ? `${money(v.lowMinor)}–${money(v.highMinor)}` : 'est.'}
-              {v.basis === 'msrp' && <span className="gear__indic"> · indicative</span>}
-            </div>
+            <div className="gear__est">Estimate</div>
+            <div className="gear__val">{valueRange(v)}</div>
+            <div className="gear__range">{valueBasis(v)}{valueUpdated(v) && ` · ${valueUpdated(v)}`}</div>
           </>
         ) : (
-          <div className="gear__range">Estimating…</div>
+          <>
+            <div className="gear__val gear__val--none">No price yet</div>
+            <div className="gear__range">Too few sales of this model</div>
+          </>
         )}
         <div className="gear__actions">
           <button className="tg-button tg-button--small tg-button--ghost" disabled={busy} onClick={remove}>Remove</button>

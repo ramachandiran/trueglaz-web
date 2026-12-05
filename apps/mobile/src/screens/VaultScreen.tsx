@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import {
-  api, money, dateOnly, useApi, ApiError,
+  api, money, dateOnly, useApi, ApiError, hasValue, valueRange, valueBasis, valueUpdated, vaultTotal,
   type VaultItem, type ProductModel,
 } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
@@ -18,13 +18,7 @@ import { todayIso } from '../components/dateField.shared'
 import { Empty, ErrorNote, Loading, Muted } from '../components/ui'
 import { ClaimSheet, CoverRow, PolicySheet, QuoteSheet, Sheet } from '../components/VaultCover'
 import { ModelThumb, useModelImages } from '../components/ModelImage'
-import { FadeIn, Pop, statusKey, useCountUp, useFill, useStatusChange } from '../components/motion'
-
-/** The midpoint estimate, or the purchase cost when there is no valuation yet. */
-function estimate(it: VaultItem): number {
-  return it.valuation?.midMinor ?? it.costMinor ?? 0
-}
-
+import { FadeIn, Pop, statusKey, useFill, useStatusChange } from '../components/motion'
 
 const WARRANTY_LABEL: Record<VaultItem['warrantyStatus'], string> = {
   active: 'Under warranty', expiring: 'Warranty ending soon', expired: 'Warranty expired', unknown: 'Warranty unknown',
@@ -50,12 +44,11 @@ export function VaultScreen() {
   }, [quoteFor, data]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const items = data ?? []
-  const total = useMemo(() => items.reduce((n, it) => n + estimate(it), 0), [items])
+  const total = useMemo(() => vaultTotal(items), [items])
   const insured = items.filter((i) => i.policy).length
   // Asked for a quote or sent a policy: say so, not "0 insured".
   const issuing = items.filter((i) => !i.policy && i.insuranceRequest).length
-  // TG-121: the value counts up and the insured share fills, rather than appearing.
-  const shownTotal = useCountUp(total)
+  // TG-121: the insured share fills, rather than appearing.
   const coverFill = useFill(350, 600, [insured, items.length])
 
   async function remove(item: VaultItem) {
@@ -95,14 +88,16 @@ export function VaultScreen() {
               <View style={{ position: 'absolute', right: t.space.x4, top: t.space.x4 }}>
                 <Ionicons name="shield-checkmark-outline" size={30} color="#ffffff33" />
               </View>
-              <Txt style={{ color: t.colors.onBrandMuted, fontSize: t.size.sm, fontWeight: t.weight.medium as never }}>Estimated market value</Txt>
-              <Txt style={{ color: t.colors.onBrand, fontSize: 34, fontWeight: t.weight.bold as never, letterSpacing: -1, marginTop: 2 }}>~{money(Math.round(shownTotal / 100) * 100)}</Txt>
+              <Txt style={{ color: t.colors.onBrandMuted, fontSize: t.size.sm, fontWeight: t.weight.medium as never }}>What your vault is worth today</Txt>
+              <Txt style={{ color: t.colors.onBrand, fontSize: total.pricedCount > 0 ? 26 : 30, fontWeight: t.weight.bold as never, letterSpacing: -0.8, marginTop: 2 }}>
+                {total.pricedCount === 0 ? 'No price yet' : total.lowMinor === total.highMinor ? money(total.midMinor) : `${money(total.lowMinor)} to ${money(total.highMinor)}`}
+              </Txt>
               <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)', marginTop: 10, overflow: 'hidden' }}>
                 <Animated.View style={{ height: 6, borderRadius: 3, backgroundColor: t.colors.good,
                   width: coverFill.interpolate({ inputRange: [0, 1], outputRange: ['0%', `${Math.round((insured / items.length) * 100)}%`] }) }} />
               </View>
               <Txt style={{ color: t.colors.onBrandMuted, fontSize: t.size.xs, marginTop: 7 }}>
-                {items.length} item{items.length === 1 ? '' : 's'} · {coverNote(insured, issuing)} · indicative, final price set at a free inspection
+                {total.pricedCount} of {items.length} item{items.length === 1 ? '' : 's'} priced · an estimate, not an offer · {coverNote(insured, issuing)}
               </Txt>
             </View>
             </FadeIn>
@@ -117,7 +112,7 @@ export function VaultScreen() {
           renderItem={({ item, index }) => {
             const cost = item.costMinor
             const serial = item.serial
-            const estVal = item.valuation?.midMinor ?? cost ?? null
+            const val = hasValue(item.valuation) ? item.valuation : null
             const wt = warrantyTone(item.warrantyStatus)
             return (
               <FadeIn index={index} delay={200}>
@@ -139,11 +134,14 @@ export function VaultScreen() {
                       </Txt>
                     </View>
                   </View>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Txt style={{ color: t.colors.text, fontSize: t.size.lg, fontWeight: t.weight.bold as never, letterSpacing: -0.3 }}>
-                      {estVal != null ? `~${money(estVal)}` : '…'}
+                  <View style={{ alignItems: 'flex-end', maxWidth: '42%' }}>
+                    <Muted size={t.size.xs}>{val ? 'ESTIMATE' : ''}</Muted>
+                    <Txt style={{ color: val ? t.colors.text : t.colors.textMuted, fontSize: val ? t.size.md : t.size.sm, fontWeight: t.weight.bold as never, letterSpacing: -0.2, textAlign: 'right' }}>
+                      {val ? valueRange(val) : 'No price yet'}
                     </Txt>
-                    <Muted size={t.size.xs}>est. value</Muted>
+                    <Muted size={t.size.xs} style={{ textAlign: 'right' }}>
+                      {val ? [valueBasis(val), valueUpdated(val)].filter(Boolean).join(' · ') : 'Too few sales of this model'}
+                    </Muted>
                   </View>
                 </View>
                 <CoverRow item={item} onChanged={reload}

@@ -115,3 +115,42 @@ export function gstinProblem(raw: string): string | null {
   }
   return chars[(36 - (sum % 36)) % 36] === g[14] ? null : 'That GSTIN has a typo: check it against the GST certificate'
 }
+
+// --- the Gear Vault value (TG-255) ------------------------------------------
+// One set of words for web and app, so the two never describe the same number differently.
+
+interface ValueLike { lowMinor: number; midMinor: number; highMinor: number; sampleCount: number; basis: string; evidenceAt?: string | null }
+
+/** Only a value with evidence behind it is shown. Rows from before the rule (asking, msrp) are not. */
+export function hasValue<T extends ValueLike>(v: T | null | undefined): v is T {
+  return !!v && (v.basis === 'sold' || v.basis === 'reference') && v.midMinor > 0
+}
+
+/** "₹98,000 to ₹1,10,000", or the one figure when the range is a point. */
+export function valueRange(v: ValueLike): string {
+  return v.lowMinor === v.highMinor ? money(v.midMinor) : `${money(v.lowMinor)} to ${money(v.highMinor)}`
+}
+
+/** What the number rests on, in a few words. */
+export function valueBasis(v: ValueLike): string {
+  return v.basis === 'sold'
+    ? `Based on ${v.sampleCount} recent sale${v.sampleCount === 1 ? '' : 's'}`
+    : 'From the TrueGlaz price guide'
+}
+
+/** "Updated 3 days ago", or nothing when the evidence date is unknown. */
+export function valueUpdated(v: ValueLike): string {
+  return v.evidenceAt ? `Updated ${relative(v.evidenceAt)}` : ''
+}
+
+/** The vault in one line: the total of the priced items, and how many were priced. */
+export function vaultTotal<T extends { valuation: ValueLike | null }>(items: T[]) {
+  const priced = items.map((i) => i.valuation).filter(hasValue)
+  return {
+    pricedCount: priced.length,
+    itemCount: items.length,
+    lowMinor: priced.reduce((n, v) => n + v.lowMinor, 0),
+    midMinor: priced.reduce((n, v) => n + v.midMinor, 0),
+    highMinor: priced.reduce((n, v) => n + v.highMinor, 0),
+  }
+}
