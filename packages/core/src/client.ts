@@ -873,6 +873,8 @@ export const api = {
   grantRole: (email: string, role: string) => post<TeamGrantResult>('/admin/team/grant', { email, role }),
   revokeRole: (userId: string, role: string) => post<void>('/admin/team/revoke', { userId, role }),
   cancelInvite: (id: string) => post<void>(`/admin/team/invites/${id}/cancel`, {}),
+  deactivateMember: (userId: string) => post<void>(`/admin/team/members/${userId}/deactivate`, {}),
+  reactivateMember: (userId: string) => post<void>(`/admin/team/members/${userId}/reactivate`, {}),
   resendInvite: (id: string) => post<void>(`/admin/team/invites/${id}/resend`, {}),
   /** Public: what an invite link is for, before signing in (TG-133). */
   teamInvite: (token: string) => get<PublicInvite>(`/team-invites/${encodeURIComponent(token)}`),

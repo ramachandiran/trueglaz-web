@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { rowOpen } from '../components/rowOpen'
 import {
   gradeStaffText, titleWithoutGrade,
   api, ApiError, dateOnly, dateTime, isStaff, money, relative, useApi, useSession,
@@ -830,6 +831,7 @@ function PriceByHandDialog({ item, title, facts, onClose, onDone }: { item: Cons
  * price held above it, because the backend refuses one under the floor.
  */
 function ListedTable({ rows, reload }: { rows: ManagedListing[]; reload: () => void }) {
+  const navigate = useNavigate()
   const d = useDialog()
   return (
     <>
@@ -847,7 +849,7 @@ function ListedTable({ rows, reload }: { rows: ManagedListing[]; reload: () => v
         </thead>
         <tbody>
           {rows.map((l) => (
-            <tr key={l.listingId}>
+            <tr key={l.listingId} {...rowOpen(() => navigate(`/listings/${l.listingId}`))}>
               <td>
                 <Link to={`/listings/${l.listingId}`} className="ops__id">{titleWithoutGrade(l.title)}</Link>
                 <span className="ops__gear tg-mono">{l.internalSku}</span>

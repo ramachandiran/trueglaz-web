@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { rowOpen } from '../components/rowOpen'
 import { api, ApiError, dateOnly, relative, useApi, useSession, type TeamInvite } from '@trueglaz/core'
 import { ErrorNote, Loading } from '../components/ui'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -36,6 +38,8 @@ export function TeamPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [revoke, setRevoke] = useState<{ userId: string; name: string; role: string } | null>(null)
   const [cancelling, setCancelling] = useState<TeamInvite | null>(null)
+  const [switching, setSwitching] = useState<{ userId: string; name: string } | null>(null)
+  const nav = useNavigate()
 
   const head = <PageHead title="Team & invites" subtitle="Who can use this console, and what they can do"
     crumbs={[{ label: 'People', to: '/admin/people' }, { label: 'Team & invites' }]} actions={<PeopleTabs />} />
@@ -144,10 +148,10 @@ export function TeamPage() {
         <div className="c-card__head"><h2 id="team-members">Members</h2><span className="c-card__note">{t.members.length}</span></div>
         <div className="c-table-wrap">
           <table className="c-table">
-            <thead><tr><th>Person</th><th>Roles</th><th>Last active</th></tr></thead>
+            <thead><tr><th>Person</th><th>Roles</th><th>Last active</th><th>Login</th></tr></thead>
             <tbody>
               {t.members.map((m, n) => (
-                <tr key={m.userId}>
+                <tr key={m.userId} {...rowOpen(() => nav(`/admin/people/${m.userId}`))}>
                   <td>
                     <span className="c-who">
                       <span className={`c-av c-av--${n % 4}`}>{initials(m.displayName)}</span>
@@ -168,6 +172,28 @@ export function TeamPage() {
                     </div>
                   </td>
                   <td className="tg-muted">{m.lastSeenAt ? relative(m.lastSeenAt) : 'Never'}</td>
+                  <td className="team__login">
+                    <div className="team__acts">
+                      {m.accountState === 'suspended' ? (
+                        <>
+                          <span className="c-pill c-pill--bad">Deactivated</span>
+                          <button type="button" className="tg-button" disabled={busy === m.userId}
+                            onClick={() => run(m.userId, async () => { await api.reactivateMember(m.userId); return `${m.displayName} can sign in again, with the roles they had.` })}>
+                            Reactivate
+                          </button>
+                        </>
+                      ) : m.userId === session?.userId ? (
+                        <span className="c-pill c-pill--good">Active</span>
+                      ) : (
+                        <>
+                          <span className="c-pill c-pill--good">Active</span>
+                          <button type="button" className="tg-button tg-button--subtle" onClick={() => setSwitching({ userId: m.userId, name: m.displayName })}>
+                            Deactivate
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -182,6 +208,14 @@ export function TeamPage() {
         onCancel={() => setRevoke(null)}
       >
         <p>They lose access to those screens from their next click. Anything they did stays in the record.</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={!!switching} title={`Deactivate ${switching?.name ?? ''}?`}
+        confirmLabel="Deactivate login" busy={busy === 'deactivate'}
+        onConfirm={() => run('deactivate', async () => { const s = switching!; await api.deactivateMember(s.userId); setSwitching(null); return `${s.name} is signed out and cannot sign in. Their roles are kept; reactivate them to restore access.` })}
+        onCancel={() => setSwitching(null)}
+      >
+        <p>They are signed out everywhere now and cannot sign in until an admin reactivates them. Their roles and everything they did stay on record.</p>
       </ConfirmDialog>
       <ConfirmDialog
         open={!!cancelling} title={`Cancel the invite for ${cancelling?.email ?? ''}?`}

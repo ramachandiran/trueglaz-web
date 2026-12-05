@@ -275,7 +275,6 @@ export function StaffShell() {
             <button type="button" className="staff-top__burger" onClick={() => setDrawer(true)} aria-label="Open menu">
               <Icon d={ICONS.menu} />
             </button>
-            <p className="staff-top__title">{section}</p>
             <div className="staff-top__tools">
               <HelpMenu />
               <NotificationMenu unread={unread} onChanged={refreshUnread} />

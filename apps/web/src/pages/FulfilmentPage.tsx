@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { rowOpen } from '../components/rowOpen'
 import { GradeBadge } from '../components/ui'
 import { api, ApiError, CANCEL_REASONS, dateOnly, dateTime, isAdmin, money, useApi, useSession, type StaffCancelRow, type StaffOrderLine } from '@trueglaz/core'
 import { QueueScreen } from '../components/QueueScreen'
@@ -24,6 +25,21 @@ const TABS: { key: Tab; label: string; states: string[] }[] = [
   { key: 'delivered', label: 'Delivered', states: ['delivered'] },
   { key: 'closed', label: 'Closed', states: ['accepted'] },
 ]
+
+type SortKey = 'newest' | 'oldest' | 'price_high' | 'price_low'
+const SORTS: { key: SortKey; label: string }[] = [
+  { key: 'newest', label: 'Newest first' },
+  { key: 'oldest', label: 'Oldest first' },
+  { key: 'price_high', label: 'Price: high to low' },
+  { key: 'price_low', label: 'Price: low to high' },
+]
+/** Newest and oldest compare dates; the rest compare price, with the date breaking ties newest first. */
+function compare(sort: SortKey, a: { at: number; price: number }, b: { at: number; price: number }): number {
+  if (sort === 'oldest') return a.at - b.at
+  if (sort === 'price_high') return b.price - a.price || b.at - a.at
+  if (sort === 'price_low') return a.price - b.price || b.at - a.at
+  return b.at - a.at
+}
 
 /** Today in India, as the yyyy-mm-dd a date input wants. */
 const todayIST = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
@@ -69,6 +85,9 @@ export function FulfilmentPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [search, setSearch] = useQueryState('q')
   const [page, setPage] = useState(1)
+  // Newest first unless somebody asks otherwise (TG-263); kept in the address like the tab.
+  const [sortParam, setSortParam] = useQueryState('sort', 'newest')
+  const sort = (SORTS.some((x) => x.key === sortParam) ? sortParam : 'newest') as SortKey
   // TG-205: a line opens as a record over the queue; the address keeps it.
   const [openParam, setOpenParam] = useQueryState('open')
   const open = openParam || null
@@ -93,10 +112,13 @@ export function FulfilmentPage() {
   const cancelRows = (cancels.data ?? []).filter((r) => {
     const t = search.trim().toLowerCase()
     return !t || [r.orderNumber, r.itemSku, r.itemLabel, r.buyerName, r.request.note].some((v) => v?.toLowerCase().includes(t))
-  })
+  }).sort((a, b) => compare(sort,
+    { at: new Date(a.request.requestedAt ?? 0).getTime() || 0, price: a.amountMinor },
+    { at: new Date(b.request.requestedAt ?? 0).getTime() || 0, price: b.amountMinor }))
   const inTab = useMemo(() => {
-    return rows.filter((l) => inTabRule(tab, l)).sort((a, b) => stamp(b) - stamp(a))
-  }, [rows, tab])
+    return rows.filter((l) => inTabRule(tab, l))
+      .sort((a, b) => compare(sort, { at: stamp(a), price: a.itemPriceMinor }, { at: stamp(b), price: b.itemPriceMinor }))
+  }, [rows, tab, sort])
   const filtered = inTab.filter((l) => {
     const t = search.trim().toLowerCase()
     if (!t) return true
@@ -125,6 +147,14 @@ export function FulfilmentPage() {
         tabs={TABS.map((t) => ({ key: t.key, label: t.label, count: count(t.key) }))}
         active={tab}
         onTab={(k) => { setTab(k as Tab); setPage(1); setNotice(null) }}
+        actions={
+          <label className="ful__sort">
+            <span>Sort by</span>
+            <select value={sort} onChange={(e) => { setSortParam(e.target.value); setPage(1) }} aria-label="Sort the list">
+              {SORTS.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+            </select>
+          </label>
+        }
         search={search}
         onSearch={(v) => { setSearch(v); setPage(1) }}
         searchPlaceholder="Search by order, SKU, item, buyer or tracking…"
@@ -165,7 +195,7 @@ export function FulfilmentPage() {
             </thead>
             <tbody>
               {shownCancels.map((r) => (
-                  <tr key={r.request.id}>
+                  <tr key={r.request.id} {...rowOpen(() => setOpen(r.request.orderLineId))}>
                     <td>
                       <div className="ful__item">
                         <span className="ops__pic"><ModelPhoto modelId={r.productModelId} kind="gear" size="mini" alt="" badge={false} /></span>
@@ -207,13 +237,13 @@ export function FulfilmentPage() {
               <th>Item</th>
               <th>Order</th>
               <th>Shipment</th>
-              <th>{tab === 'closed' ? 'Closed' : 'Updated'}</th>
+              <th>{tab === 'open' ? 'Ordered' : tab === 'closed' ? 'Closed' : 'Updated'}</th>
               <th className="ful__act">Action</th>
             </tr>
           </thead>
           <tbody>
             {shown.map((l) => (
-                <tr key={l.id}>
+                <tr key={l.id} {...rowOpen(() => setOpen(l.id))}>
                   <td>
                     <div className="ful__item">
                       <span className="ops__pic"><ModelPhoto modelId={l.productModelId} kind="gear" size="mini" alt="" badge={false} /></span>
@@ -239,7 +269,7 @@ export function FulfilmentPage() {
                       </>
                     ) : <span className="tg-muted">Not dispatched</span>}
                   </td>
-                  <td className="ful__small tg-muted">{when(l) ? dateTime(when(l)) : '—'}</td>
+                  <td className="ful__small tg-muted">{(tab === 'open' ? l.orderedAt : when(l)) ? dateTime((tab === 'open' ? l.orderedAt : when(l))!) : '—'}</td>
                   <td className="ful__act">
                     <div className="ful__buttons">
                       <RowAction line={l} admin={admin} onOpen={setDialog} />
@@ -325,7 +355,12 @@ function lineStage(l: StaffOrderLine): { label: string; tone: 'good' | 'warn' | 
 }
 
 const when = (l: StaffOrderLine) => l.acceptedAt ?? l.deliveredAt ?? l.dispatchedAt ?? null
-const stamp = (l: StaffOrderLine) => { const w = when(l); return w ? new Date(w).getTime() : 0 }
+/**
+ * What the queue sorts on: the last step recorded, and before anything has
+ * shipped, when the order was placed. Without that fallback every line waiting
+ * to be dispatched sorted as "never" and came out in no order at all (TG-263).
+ */
+const stamp = (l: StaffOrderLine) => { const w = when(l) ?? l.orderedAt ?? null; return w ? new Date(w).getTime() : 0 }
 
 function RowAction({ line: l, admin, onOpen }: { line: StaffOrderLine; admin: boolean; onOpen: (d: Dialog) => void }) {
   if (l.state === 'open' || l.state === 'packing') {

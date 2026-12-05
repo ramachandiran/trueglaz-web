@@ -1685,6 +1685,8 @@ export interface StaffOrderLine extends OrderLine {
   cancelRequested?: boolean
   /** The order's state; a line is packer work only once it is paid (TG-126). */
   orderState?: string | null
+  /** When the order was placed: the queue sorts on it before anything has shipped. */
+  orderedAt?: string | null
 }
 
 export interface DispatchInput {
@@ -1696,7 +1698,11 @@ export interface DispatchInput {
 }
 
 export interface TeamRole { role: string; grantedAt: string | null; grantedByName: string | null }
-export interface TeamMember { userId: string; displayName: string; email: string | null; roles: TeamRole[]; lastSeenAt: string | null }
+export interface TeamMember {
+  userId: string; displayName: string; email: string | null; roles: TeamRole[]; lastSeenAt: string | null
+  /** active, or suspended while an admin has switched the login off. */
+  accountState?: string
+}
 export interface TeamInvite {
   id: string; email: string; role: string; invitedByName: string | null; createdAt: string | null
   /** TG-133: emailed invites lapse after a week; resending renews them. */
