@@ -915,12 +915,12 @@ function Security({ me }: { me: Profile; onChanged: () => void }) {
 
       <p className="tg-muted profile__blurb">
         There is no password to change: signing in sends a one-time code to your email
-        or phone, so the contact below <em>is</em> your credential and nothing we store
+        address, so the email below <em>is</em> your credential and nothing we store
         can be stolen and reused. What that makes worth checking instead is the list of
         live sessions — end anything you do not recognise.
       </p>
 
-      <h3 className="profile__subheading">The contact that signs you in</h3>
+      <h3 className="profile__subheading">The email that signs you in</h3>
       <div className="profile__contacts">
         <div>
           <span className="profile__label">Email</span>

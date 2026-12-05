@@ -39,7 +39,7 @@ export function DeleteAccountPage() {
             : 'our support team'} from the email on your account, and we will do it for you.</li>
         </ol>
         <p className="tg-muted">
-          We send a one-time code to the email or phone on the account, so nobody else can delete it. Before deleting, you can
+          We send a one-time code to the email address on the account, so nobody else can delete it. Before deleting, you can
           download a copy of your data from the same screen.
         </p>
       </section>
