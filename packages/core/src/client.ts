@@ -5,7 +5,7 @@ import type {
   ActorHint, Brand, Category, ChecklistItem, ChecklistTemplate, ConsignmentItem, Defect,
   FeeQuote, FeeRule, FeeSnapshot, Grade, InboundShipment, InspectionAnswer, InspectionReport,
   Intake, InventoryRow, Invoice, InvoiceDetail, ItemDetail, LedgerAccountBalance, LedgerTransactionView, LensRange, LensType, Listing, ListingDetail, ManagedListing, NewModel,
-  AccountDeletionStatus, StaffAccountDeletion, StaffActivity, PublicInvite, Address, AuthResult, CodeSent, KycReview, KycStatus, Order, OrderDetail, OrderLine, OrderSummary, Page, Payout, PayoutQueueRow, PayoutDestination, RefundDue, SellerHome, BuyerHome, PaymentPreference, PaymentStatusView, PaymentMethods, ModelImageEntry, AdminModelList, ModelImageHistory, FeesView, CommissionBand, CompanyProfile, CompanyProfileView, StaffHome, StaffInsights, ConsoleSearch, ReturnCase, ReturnCaseView, ReturnForBuyer,
+  AccountDeletionStatus, StaffAccountDeletion, StaffActivity, ReferencePage, PublicInvite, Address, AuthResult, CodeSent, KycReview, KycStatus, Order, OrderDetail, OrderLine, OrderSummary, Page, Payout, PayoutQueueRow, PayoutDestination, RefundDue, SellerHome, BuyerHome, PaymentPreference, PaymentStatusView, PaymentMethods, ModelImageEntry, AdminModelList, ModelImageHistory, FeesView, CommissionBand, CompanyProfile, CompanyProfileView, StaffHome, StaffInsights, ConsoleSearch, ReturnCase, ReturnCaseView, ReturnForBuyer,
   Meta, MyRequests, Notifications, PaymentSessionView, PayoutAccountView, PhotographyGenre, PlatformSetting, Profile, ReviewRequest, InboundClock, SessionInfo, SettingChange, SignUpDetails, WantedRequest, AuditPage, AuditQuery,
   PriceProposal, ProductModel, ProposalOutcome, ReasonCode, Reconciliation, RenderedReport, Reservation, SellerApproval, SensorFormat,
   EkycStarted, HomeView, KycDocumentView, MediaView, Mount, SellerApprovalView, UploadIntent, ReceiveInput, IntakeEvidence, Session, ShipmentLeg, SoldListing, StorageBin, Submission, SubmissionView, TransitionRule,
@@ -626,6 +626,11 @@ export const api = {
   staffUser: (userId: string) => get<StaffUserDetail>(`/staff/users/${userId}`),
   staffActivity: (userId: string, group?: string) =>
     get<StaffActivity>(`/staff/users/${userId}/activity${group ? `?group=${encodeURIComponent(group)}` : ''}`),
+  /** The staff price guide: one price per model and condition (TG-254). */
+  referencePrices: (q: string, filter: string, page: number) =>
+    get<ReferencePage>(`/admin/reference-prices?q=${encodeURIComponent(q)}&filter=${encodeURIComponent(filter)}&page=${page}`),
+  setReferencePrice: (modelId: string, grade: string, amountMinor: number) =>
+    put<void>(`/admin/reference-prices/${modelId}/${encodeURIComponent(grade)}`, { amountMinor }),
   /** Payout accounts the bank check could not clear, and the decision on them. */
   payoutReviews: () => get<StaffPayoutAccount[]>('/staff/users/payout-reviews'),
   staffPayoutAccount: (userId: string) => get<StaffPayoutAccount | null>(`/staff/users/${userId}/payout-account`),

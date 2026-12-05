@@ -1965,8 +1965,10 @@ export interface VaultValuation {
   midMinor: number
   highMinor: number
   sampleCount: number
-  /** sold | asking | msrp */
+  /** sold | reference. Older rows may say asking or msrp; those are not shown (TG-253). */
   basis: string
+  /** When the newest evidence behind the value was recorded. */
+  evidenceAt?: string | null
 }
 
 export interface VaultPolicy {
@@ -2366,3 +2368,17 @@ export const PAYOUT_UPDATE_REASONS: { code: string; label: string; text: string 
   { code: 'upi_failed', label: 'UPI not working', text: 'Payments to this UPI ID are not going through.' },
   { code: 'other', label: 'Other', text: '' },
 ]
+
+// --- the staff price guide (TG-254) ----------------------------------------
+
+export interface ReferenceCell {
+  grade: string
+  amountMinor: number | null
+  setAt: string | null
+  setBy: string | null
+  stale: boolean
+  salesCount: number
+  salesMedianMinor: number | null
+}
+export interface ReferenceRow { modelId: string; brand: string; name: string; cells: ReferenceCell[] }
+export interface ReferencePage { total: number; modelCount: number; staleCount: number; missingCount: number; rows: ReferenceRow[] }

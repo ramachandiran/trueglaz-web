@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import {
-  api, getStorage, isOps, money, useSession,
+  api, getStorage, hasValue, isOps, useSession, valueBasis, valueRange,
   type ProductModel, type VaultItem,
 } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
@@ -118,18 +118,16 @@ function Added({ item, onAddAnother, onOpen, onDone }: {
     <>
       <Txt style={{ color: t.colors.accentText, fontSize: t.size.xs, fontWeight: t.weight.bold as never, letterSpacing: 0.7 }}>IN YOUR VAULT</Txt>
       <Txt style={{ color: t.colors.text, fontSize: t.size.xl, fontWeight: t.weight.bold as never }}>{item.modelLabel}</Txt>
-      {v ? (
+      {hasValue(v) ? (
         <View style={{ backgroundColor: t.colors.brand, borderRadius: t.radius.md, padding: t.space.x4, gap: 3 }}>
-          <Txt style={{ color: t.colors.onBrand, fontSize: t.size.xxl, fontWeight: t.weight.bold as never }}>~{money(v.midMinor)}</Txt>
-          <Txt style={{ color: t.colors.onBrandMuted, fontSize: t.size.sm }}>
-            {v.lowMinor !== v.highMinor ? `${money(v.lowMinor)}–${money(v.highMinor)}` : 'estimated'}{v.basis === 'msrp' ? ' · indicative' : ''}
-          </Txt>
+          <Txt style={{ color: t.colors.onBrand, fontSize: t.size.xl, fontWeight: t.weight.bold as never }}>{valueRange(v)}</Txt>
+          <Txt style={{ color: t.colors.onBrandMuted, fontSize: t.size.sm }}>{valueBasis(v)}</Txt>
           <Txt style={{ color: t.colors.onBrandMuted, fontSize: t.size.xs, marginTop: 4 }}>
-            An estimate from our market — the real price is set at a free inspection.
+            An estimate, not an offer. The real price is set at a free inspection.
           </Txt>
         </View>
       ) : (
-        <Muted size={t.size.sm}>Added. We’ll estimate its value as similar gear sells on TrueGlaz.</Muted>
+        <Muted size={t.size.sm}>Added. We do not have enough sales of this model to give a value yet, so there is no price. It stays in your vault.</Muted>
       )}
       <View style={{ flexDirection: 'row', gap: t.space.x2, marginTop: t.space.x2 }}>
         <Button label="Add another" variant="ghost" onPress={onAddAnother} style={{ flex: 1 }} />

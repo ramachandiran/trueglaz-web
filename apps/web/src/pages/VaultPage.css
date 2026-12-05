@@ -32,7 +32,9 @@
 .gear__warr--expiring { color: var(--tg-warn); }
 .gear__warr--expiring .gear__dot { background: var(--tg-warn); }
 .gear__right { text-align: right; flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.gear__est { font-size: var(--tg-text-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--tg-text-muted); font-weight: var(--tg-weight-bold); }
 .gear__val { font-size: var(--tg-text-lg); font-weight: var(--tg-weight-bold); }
+.gear__val--none { color: var(--tg-text-muted); font-size: var(--tg-text-md); font-weight: var(--tg-weight-medium); }
 .gear__range { font-size: var(--tg-text-xs); color: var(--tg-text-muted); }
 .gear__indic { color: var(--tg-warn); }
 .gear__actions { display: flex; gap: 6px; margin-top: 6px; }
