@@ -11,7 +11,7 @@ import './CheckoutPage.css'
 
 
 type Step = 'delivery' | 'payment' | 'review' | 'done'
-const STEPS: { key: Exclude<Step, 'done'>; label: string }[] = [
+const ALL_STEPS: { key: Exclude<Step, 'done'>; label: string }[] = [
   { key: 'delivery', label: 'Delivery' },
   { key: 'payment', label: 'Payment' },
   { key: 'review', label: 'Review & pay' },
@@ -55,6 +55,11 @@ export function CheckoutPage() {
   const saved = useApi(() => api.myAddresses(), [])
   const methods = useApi(() => api.paymentMethods(), [])
   const meta = useApi(() => api.meta(), [])
+  // ICICI: the bank's own page asks card, UPI or net banking, so we do not ask at all (TG-257). The
+  // Payment step is left out, and Delivery leads straight to Review & pay.
+  const hosted = meta.data?.paymentGateway === 'icici'
+  const STEPS = hosted ? ALL_STEPS.filter((s) => s.key !== 'payment') : ALL_STEPS
+  const lastStep = STEPS.length
 
   const [reservationId, setReservationId] = useState<string | null>(null)
   const [expiresAt, setExpiresAt] = useState<string | null>(null)
@@ -87,17 +92,17 @@ export function CheckoutPage() {
   // The step is in the URL so the browser's back button walks the wizard.
   const asked = (params.get('step') as Step | null) ?? 'delivery'
   const addressOk = validAddress(address) === null
-  const payOk = validPay(pay) === null
+  const payOk = hosted || validPay(pay) === null
   const step: Step = paid ? 'done'
-    : asked === 'review' && order && addressOk && payOk ? 'review'
-      : (asked === 'payment' || asked === 'review') && addressOk ? 'payment'
+    : (asked === 'review' || (hosted && asked === 'payment')) && order && addressOk && payOk ? 'review'
+      : !hosted && (asked === 'payment' || asked === 'review') && addressOk ? 'payment'
         : 'delivery'
-  const stepIndex = step === 'done' ? 3 : STEPS.findIndex((s) => s.key === step)
+  const stepIndex = step === 'done' ? lastStep : STEPS.findIndex((s) => s.key === step)
 
   function go(next: Step, replace = false) {
     setError(null)
     setParams(next === 'delivery' ? {} : { step: next }, { replace })
-    setReached((r) => Math.max(r, next === 'done' ? 3 : STEPS.findIndex((s) => s.key === next)))
+    setReached((r) => Math.max(r, next === 'done' ? lastStep : STEPS.findIndex((s) => s.key === next)))
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -168,8 +173,6 @@ export function CheckoutPage() {
   const left = useCountdown(paid ? null : expiresAt)
   const hours = meta.data?.returnWindowHours ?? 24
   const partner = meta.data?.paymentGateway === 'razorpay' ? 'Razorpay' : meta.data?.paymentGateway === 'icici' ? 'ICICI Bank' : 'our payment partner'
-  // ICICI: the bank's own page asks card, UPI or net banking, so we do not ask twice.
-  const hosted = meta.data?.paymentGateway === 'icici'
   const [handOver, setHandOver] = useState<string | null>(null) // the bank page, while the buyer is being sent there
   useEffect(() => { if (hosted && !pay.method) setPay((p) => ({ ...p, method: 'upi' })) }, [hosted, pay.method])
 
@@ -191,7 +194,7 @@ export function CheckoutPage() {
         upiMode: pref.upiVpa ? 'id' : 'app', vpa: pref.upiVpa ?? '', bank: pref.bankCode ?? '',
       }))
     }
-    setReached(2)
+    setReached(lastStep - 1)
   }
 
   async function continueFromDelivery() {
@@ -213,10 +216,16 @@ export function CheckoutPage() {
         saved.reload()
         setMode({ kind: 'saved', id: mode.id })
       }
-      await syncOrderAddress()
-      go('payment')
+      if (hosted) {
+        // No payment step: the order is placed here, and the buyer goes straight to Review & pay.
+        await placeOrder()
+        go('review')
+      } else {
+        await syncOrderAddress()
+        go('payment')
+      }
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not save the address')
+      setError(e instanceof ApiError || e instanceof Error ? e.message : 'Could not save the address')
     } finally {
       setBusy(false)
     }
@@ -232,25 +241,30 @@ export function CheckoutPage() {
     setOrder(updated)
   }
 
+  /** Places the order if there is none yet; otherwise gives the existing one the current address. */
+  async function placeOrder() {
+    if (!order) {
+      if (!reservationId) throw new Error('Your hold on this item is not ready yet')
+      if (forBusiness) {
+        if (!bizName.trim()) throw new Error('Enter the business name as it is registered for GST')
+        const problem = gstinProblem(gstin)
+        if (problem) throw new Error(problem)
+      }
+      const created = await api.checkout(reservationId, orderAddress(address),
+        forBusiness ? { name: bizName.trim(), gstin } : null)
+      sentToOrder.current = JSON.stringify(orderAddress(address))
+      setOrder(created)
+    } else {
+      await syncOrderAddress()
+    }
+  }
+
   async function continueFromPayment() {
     const problem = validPay(pay)
     if (problem) { setError(problem); return }
     setBusy(true); setError(null)
     try {
-      if (!order) {
-        if (!reservationId) throw new Error('Your hold on this item is not ready yet')
-        if (forBusiness) {
-          if (!bizName.trim()) throw new Error('Enter the business name as it is registered for GST')
-          const problem = gstinProblem(gstin)
-          if (problem) throw new Error(problem)
-        }
-        const created = await api.checkout(reservationId, orderAddress(address),
-          forBusiness ? { name: bizName.trim(), gstin } : null)
-        sentToOrder.current = JSON.stringify(orderAddress(address))
-        setOrder(created)
-      } else {
-        await syncOrderAddress()
-      }
+      await placeOrder()
       go('review')
     } catch (e) {
       setError(e instanceof ApiError || e instanceof Error ? e.message : 'Could not place the order')
@@ -484,7 +498,7 @@ export function CheckoutPage() {
               {/* Disabled only while the item is being held, or when it could not be:
                   the reason is in the message above, so the button says so too. */}
               <button className="tg-button tg-button--primary co__next" disabled={busy || !reservationId} onClick={continueFromDelivery}>
-                {busy ? 'Working…' : !reservationId ? (error ? 'Not available' : 'Holding the item…') : 'Continue to payment'}
+                {busy ? 'Working…' : !reservationId ? (error ? 'Not available' : 'Holding the item…') : hosted ? 'Review your order' : 'Continue to payment'}
               </button>
             </div>
           </section>
@@ -495,19 +509,7 @@ export function CheckoutPage() {
             <h1 id="co-h-pay" className="co__h">How would you like to pay?</h1>
             <p className="co__lede">Your money is held by us, not paid to the seller, until the item reaches you and the return window closes.</p>
 
-            {hosted ? (
-              <div className="co__hosted">
-                <ul className="co__hosted-modes" aria-label="Ways to pay">
-                  <li><strong>UPI</strong><span>Google Pay, PhonePe, Paytm, BHIM</span></li>
-                  <li><strong>Cards</strong><span>Visa, Mastercard, RuPay, Amex</span></li>
-                  <li><strong>Net banking</strong><span>All major Indian banks</span></li>
-                </ul>
-                <p className="co__hosted-pick"><strong>You pick one on {partner}'s secure payment page</strong> after you tap Pay.</p>
-                <p className="co__secure">
-                  <IconLock /> You'll enter your card, UPI approval or bank login on {partner}'s page. TrueGlaz never sees or stores your card number, expiry or CVV.
-                </p>
-              </div>
-            ) : (
+            {/* Not shown for ICICI: its own page asks (TG-257). */}
             <div className="co__methods" role="radiogroup" aria-label="Payment method">
               <Method id="upi" pay={pay} setPay={setPay} title="UPI" sub="Google Pay, PhonePe, Paytm, BHIM or any UPI app" icon={<IconUpi />} badge="No fee">
                 <div className="co__seg" role="radiogroup" aria-label="How to pay by UPI">
@@ -561,7 +563,6 @@ export function CheckoutPage() {
                 </label>
               </Method>
             </div>
-            )}
 
             <div className="co__nav">
               <button type="button" className="co__back" onClick={() => go('delivery')}>← Back to delivery</button>
@@ -593,7 +594,7 @@ export function CheckoutPage() {
                   {hosted && <p className="co__muted">Card, UPI or net banking: you choose there.</p>}
                   {!hosted && pay.method === 'card' && <p className="co__muted">Card details are entered in {partner}'s secure payment window.</p>}
                 </div>
-                <button type="button" className="co__link" onClick={() => go('payment')}>Change</button>
+                {!hosted && <button type="button" className="co__link" onClick={() => go('payment')}>Change</button>}
               </div>
               <div className="co__recap-row">
                 <div>
@@ -604,13 +605,19 @@ export function CheckoutPage() {
               </div>
             </div>
 
+            {hosted && (
+              <p className="co__secure">
+                <IconLock /> You'll enter your card, UPI approval or bank login on {partner}'s page. TrueGlaz never sees or stores your card number, expiry or CVV.
+              </p>
+            )}
+
             <ul className="co__promises">
               <li><IconShield /> Paid into escrow — the seller is paid only after the return window.</li>
               <li><IconClock /> {windowText(hours)} after delivery to return it if it is not as described.</li>
             </ul>
 
             <div className="co__nav">
-              <button type="button" className="co__back" onClick={() => go('payment')}>← Back to payment</button>
+              <button type="button" className="co__back" onClick={() => go(hosted ? 'delivery' : 'payment')}>{hosted ? '← Back to delivery' : '← Back to payment'}</button>
               <button className="tg-button tg-button--primary co__next co__pay" disabled={busy || left === 0} onClick={startPayment}>
                 {busy ? 'Waiting for payment…' : `Pay ${money(total)}`}
               </button>
