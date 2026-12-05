@@ -24,3 +24,4 @@
 .team__x:hover { opacity: 1; background: var(--tg-bad-soft); color: var(--tg-bad); }
 .team__note { margin: 0; color: var(--tg-text-muted); font-size: 13px; }
 .team__error { margin: 10px 0 0; color: var(--tg-bad); font-size: 13.5px; }
+.team__login .team__acts { justify-content: flex-start; flex-wrap: nowrap; align-items: center; }

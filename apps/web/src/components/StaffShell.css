@@ -137,7 +137,6 @@
   position: sticky; top: 20px; z-index: 20;
 }
 .staff-top__burger { display: none; color: var(--tg-brand); }
-.staff-top__title { margin: 0; font: 600 21px var(--tg-font-heading); white-space: nowrap; flex: none; }
 .staff-shell kbd {
   min-width: 24px; height: 24px; padding: 0 5px; display: inline-grid; place-items: center; border-radius: 6px;
   background: var(--tg-bg-raised); border: 1px solid var(--tg-border); font: 500 11px var(--tg-font); color: var(--tg-text-muted);
@@ -238,7 +237,6 @@
 @media (max-width: 640px) {
   .staff-shell, .staff-shell--slim { padding: 8px; }
   .staff-top { top: 8px; border-radius: 16px; }
-  .staff-top__title { flex: 1 1 auto; min-width: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; }
     .staff-top__icon, .staff-top .account__trigger .account__avatar { width: 40px; height: 40px; border-radius: 12px; }
   .staff-top .account__trigger .account__avatar { border-radius: 50%; }
   .staff-help { display: none; }

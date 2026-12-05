@@ -36,3 +36,7 @@ dialog.confirm:has(.ful__form), dialog.confirm:has(.ret__review) { width: min(60
 .ret__panel-act { display: flex; justify-content: flex-start; }
 .ret__panel-act > span { justify-content: flex-start !important; align-items: stretch !important; width: 100%; }
 .ret__panel-act .tg-input { min-width: 0 !important; flex: 1 1 220px; }
+
+/* The sort control sits beside the search in the toolbar (TG-263). */
+.ful__sort { display: inline-flex; align-items: center; gap: 8px; font: 500 13px var(--tg-font); color: var(--tg-text-muted); }
+.ful__sort select { height: 40px; }

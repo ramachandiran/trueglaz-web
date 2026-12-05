@@ -323,3 +323,8 @@ button.c-kpi2 { text-align: left; font: inherit; color: inherit; width: 100%; }
   .c-kpi2__v { font-size: 21px; margin: 10px 0 8px; overflow-wrap: anywhere; }
   .c-kpi2__f { font-size: 12px; gap: 6px; }
 }
+
+/* A whole row that opens its record (TG-263): the pointer says so, and so does the hover. */
+.q__table tbody tr.q__row--click:hover td,
+.c-table tbody tr.q__row--click:hover td { background: var(--tg-bg-hover); }
+.c-table tbody tr.q__row--click { cursor: pointer; }

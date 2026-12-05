@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { rowOpen } from '../components/rowOpen'
 import { api, ApiError, dateOnly, dateTime, isAdmin, useApi, useSession, type StaffUserRow } from '@trueglaz/core'
 import { PayoutReviewStrip } from '../components/PayoutCheckPanel'
 import { StaffPanPanel } from '../components/StaffPanPanel'
@@ -144,7 +145,7 @@ export function StaffUsersPage() {
             <tr><td colSpan={6}><p className="ppl__error" role="alert">{error}</p></td></tr>
           )}
           {shown.map((u) => (
-            <tr key={u.userId}>
+            <tr key={u.userId} {...rowOpen(() => setPeek(u.userId))}>
               <td>
                 <button type="button" className="ppl__name ppl__peek" onClick={() => setPeek(u.userId)}>{u.displayName}</button>
                 <span className="ppl__contact tg-muted">{u.email ?? u.phone ?? 'No contact'}</span>
@@ -236,6 +237,7 @@ function PersonPeek({ id, onClose, onChanged }: { id: string; onClose: () => voi
  * dates only: an erased account has no name left to show.
  */
 function DeletionStrip() {
+  const nav = useNavigate()
   const rows = useApi(() => api.staffAccountDeletions(), [])
   const [open, setOpen] = useState(false)
   const list = rows.data ?? []
@@ -252,7 +254,7 @@ function DeletionStrip() {
           <thead><tr><th>Account</th><th>State</th><th>Asked</th><th>Erased / due</th></tr></thead>
           <tbody>
             {list.map((r) => (
-              <tr key={r.id}>
+              <tr key={r.id} {...(r.state === 'scheduled' ? rowOpen(() => nav(`/admin/people/${r.id}`)) : {})}>
                 <td>{r.state === 'scheduled' ? <Link to={`/admin/people/${r.id}`}>{r.displayName}</Link> : <span className="tg-muted">{r.id.slice(-12)}</span>}</td>
                 <td><span className={`tg-badge ${r.state === 'scheduled' ? 'tg-badge--warn' : ''}`}>{r.state}</span></td>
                 <td className="tg-muted">{r.requestedAt ? dateOnly(r.requestedAt) : '—'}</td>
