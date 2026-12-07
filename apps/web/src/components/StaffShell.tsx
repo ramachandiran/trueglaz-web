@@ -219,9 +219,9 @@ export function StaffShell() {
         <a className="skip-link" href="#main">Skip to content</a>
         <aside className="staff-side" aria-label="Console navigation">
           <div className="staff-side__brand">
-            <Link to="/admin" className="staff-side__logo" aria-label="TrueGlaz Console home">
+            <Link to="/admin" className="staff-side__logo" aria-label="TrueGlaz Console, home">
               <span className="staff-side__markbox"><LogoMark className="staff-side__mark" /></span>
-              <span className="staff-side__word"><b>TrueGlaz</b><small>Console</small></span>
+              <span className="staff-side__word"><b>TrueGlaz</b>{' '}<small>Console</small></span>
             </Link>
             <button type="button" className="staff-side__burger" onClick={() => (drawer ? setDrawer(false) : setCollapsed((c) => !c))}
               aria-label={drawer ? 'Close menu' : collapsed ? 'Expand the menu' : 'Collapse the menu'}>

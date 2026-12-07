@@ -9,6 +9,8 @@ import { KpiCard, KpiRow } from '../components/KpiCard'
 import { Icon, ICONS } from '../components/StaffShell'
 import { useQueryState } from '../components/useQueryState'
 import './StaffUsersPage.css'
+import { useSort, SortTh } from '../components/useSort'
+import { downloadCsv, ExportButton } from '../components/csv'
 
 const GROUPS: Array<{ key: string; label: string; states: string[] | null }> = [
   // Opens on the work, not on the directory: the list is only interesting for
@@ -67,9 +69,11 @@ export function StaffUsersPage() {
       .some((v) => v?.toLowerCase().includes(t))
   })
 
-  const pages = Math.ceil(filtered.length / perPage)
+  const sort = useSort<StaffUserRow>(PEOPLE_SORTS, { key: '', dir: 'asc' }, () => setPage(1))
+  const ordered = sort.apply(filtered)
+  const pages = Math.ceil(ordered.length / perPage)
   const validPage = Math.min(Math.max(1, page), pages || 1)
-  const shown = filtered.slice((validPage - 1) * perPage, validPage * perPage)
+  const shown = ordered.slice((validPage - 1) * perPage, validPage * perPage)
 
   async function decide(u: StaffUserRow, approve: boolean) {
     setBusy(u.userId); setError(null)
@@ -110,6 +114,8 @@ export function StaffUsersPage() {
       crumbs={[{ label: 'Control room', to: '/admin' }, { label: 'People' }]}
       headActions={<>
         <PeopleTabs />
+        {/* Names, emails and phone numbers leave the console in this file, so it is for admins; staff still see them on screen. */}
+        {isAdmin(session) && <ExportButton shown={filtered.length} total={inGroup.length} onExport={() => exportPeople(ordered)} />}
         {isAdmin(session) && <Link to="/admin/people/team" className="c-btn c-btn--cta"><Icon d={ICONS.people} /> Invite staff</Link>}
       </>}
       summary={<>
@@ -132,11 +138,11 @@ export function StaffUsersPage() {
       <table className="q__table">
         <thead>
           <tr>
-            <th>Person</th>
-            <th>Identity</th>
-            <th>Selling</th>
-            <th className="q__num">Activity</th>
-            <th>Joined</th>
+            <SortTh sort={sort} k="person">Person</SortTh>
+            <SortTh sort={sort} k="identity">Identity</SortTh>
+            <SortTh sort={sort} k="selling">Selling</SortTh>
+            <SortTh sort={sort} k="activity" first="desc" className="q__num">Activity</SortTh>
+            <SortTh sort={sort} k="joined" first="desc">Joined</SortTh>
             <th>Decision</th>
           </tr>
         </thead>
@@ -268,4 +274,21 @@ const PEOPLE_NOTE: Record<string, string> = {
   approved: 'may list gear',
   rejected: 'told why, can ask again',
   all: 'every account on the platform',
+}
+
+/** What each column sorts by. Activity is how much they have listed, then how much they have bought. */
+const PEOPLE_SORTS: Record<string, (u: StaffUserRow) => string | number | null | undefined> = {
+  person: (u) => u.displayName,
+  identity: (u) => u.kycStatus,
+  selling: (u) => u.sellingState,
+  activity: (u) => u.itemsListed * 10000 + u.ordersPlaced,
+  joined: (u) => u.joinedAt,
+}
+
+/** The people on screen, in the order on screen. */
+function exportPeople(rows: StaffUserRow[]) {
+  downloadCsv('people',
+    ['Name', 'Email', 'Phone', 'Roles', 'Account', 'Identity check', 'Selling', 'Items listed', 'Orders placed', 'Joined'],
+    rows.map((u) => [u.displayName, u.email, u.phone, u.roles.join(' '), u.accountState, u.kycStatus, u.sellingState,
+      u.itemsListed, u.ordersPlaced, u.joinedAt]))
 }

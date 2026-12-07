@@ -1,0 +1,14 @@
+/* A column header that sorts (TG-281). It looks like the plain header until it is
+   the one ordering the table; the arrows are there so it can be found. */
+.c-sort {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 24px; padding: 0; margin: 0;
+  border: 0; background: none; cursor: pointer;
+  font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit;
+}
+.c-sort:hover { color: var(--tg-text); }
+.c-sort:focus-visible { outline: 2px solid var(--tg-focus, var(--tg-navy)); outline-offset: 3px; border-radius: 4px; }
+.c-sort--on { color: var(--tg-text); font-weight: 600; }
+.c-sort__ic { flex: none; }
+.c-sort__ic path { fill: var(--tg-text-muted); opacity: .45; }
+.c-sort__ic path.is-on { fill: var(--tg-text); opacity: 1; }

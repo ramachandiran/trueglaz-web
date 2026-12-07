@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import {
   api, ApiError, dateOnly, dateTime, money, useApi,
-  type InsuranceDeskDetail, type InsuranceStatus,
+  type InsuranceDeskDetail, type InsuranceQueueRow, type InsuranceStatus,
 } from '@trueglaz/core'
 import { Empty, ErrorNote, Loading } from '../components/ui'
 import { useQueryState } from '../components/useQueryState'
+import { useSort, SortTh } from '../components/useSort'
+import { downloadCsv, ExportButton, rupees } from '../components/csv'
 import { openInsuranceDocument } from '../components/VaultInsurance'
 import './OpsPage.css'
 import './InsuranceDeskPage.css'
@@ -59,7 +61,18 @@ export function InsuranceDeskPage() {
   const nav = useNavigate()
   const setOpenId = (id: string) => nav(`/admin/insurance/${id}`)
 
-  const rows = queue.data ?? []
+  // The last column is the date the desk is working to while a request is open, and when it last moved after.
+  const sorts = useMemo<Record<string, (r: InsuranceQueueRow) => string | number | null | undefined>>(() => ({
+    owner: (r) => r.ownerName,
+    item: (r) => r.modelLabel,
+    cover: (r) => r.coverMinor,
+    invoice: (r) => r.invoiceKind,
+    asked: (r) => r.requestedAt,
+    when: (r) => (OPEN.includes(tab) ? r.replyBy : r.updatedAt),
+    agent: (r) => r.agentName,
+  }), [tab])
+  const sort = useSort<InsuranceQueueRow>(sorts, { key: '', dir: 'asc' })
+  const rows = sort.apply(queue.data ?? [])
 
   function refresh() {
     counts.reload()
@@ -75,7 +88,8 @@ export function InsuranceDeskPage() {
     <div className="c-stack desk">
       <PageHead title="Insurance desk"
         subtitle="Quote requests from Gear Vault: pass each to the agent; the customer gets a call within 3 working days. TrueGlaz never prices cover or takes payment."
-        crumbs={[{ label: 'Control room', to: '/admin' }, { label: 'Insurance desk' }]} />
+        crumbs={[{ label: 'Control room', to: '/admin' }, { label: 'Insurance desk' }]}
+        actions={<ExportButton shown={rows.length} total={rows.length} onExport={() => exportRequests(rows, tab)} />} />
 
       <KpiRow label="Requests by stage">
         <KpiCard icon={ICONS.bell} lead title="New requests" value={n('requested')} pressed={tab === 'requested'} onClick={() => setTab('requested')}
@@ -116,7 +130,16 @@ export function InsuranceDeskPage() {
           <div className="q__table-container">
             <table className="q__table desk__table">
               <thead>
-                <tr><th>Owner</th><th>Item</th><th className="q__num">Cover</th><th>Invoice</th><th>Asked</th><th>{OPEN.includes(tab) ? 'Reply by' : 'Updated'}</th><th>Agent</th><th><span className="tg-visually-hidden">Open</span></th></tr>
+                <tr>
+                  <SortTh sort={sort} k="owner">Owner</SortTh>
+                  <SortTh sort={sort} k="item">Item</SortTh>
+                  <SortTh sort={sort} k="cover" first="desc" className="q__num">Cover</SortTh>
+                  <SortTh sort={sort} k="invoice">Invoice</SortTh>
+                  <SortTh sort={sort} k="asked" first="desc">Asked</SortTh>
+                  <SortTh sort={sort} k="when">{OPEN.includes(tab) ? 'Reply by' : 'Updated'}</SortTh>
+                  <SortTh sort={sort} k="agent">Agent</SortTh>
+                  <th><span className="tg-visually-hidden">Open</span></th>
+                </tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
@@ -155,6 +178,14 @@ export function InsuranceDeskPage() {
 
     </div>
   )
+}
+
+/** The requests in this stage, in the order on screen. Owner names, no contact details. */
+function exportRequests(rows: InsuranceQueueRow[], tab: string) {
+  downloadCsv(`insurance-${tab}`,
+    ['Owner', 'Item', 'Cover (INR)', 'Source', 'Invoice', 'Stage', 'Asked', 'Reply by', 'Overdue', 'Agent', 'Next follow-up', 'Updated'],
+    rows.map((r) => [r.ownerName, r.modelLabel, rupees(r.coverMinor), r.source, r.invoiceKind, r.status, r.requestedAt, r.replyBy,
+      r.overdue ? 'yes' : 'no', r.agentName, r.nextFollowUpOn, r.updatedAt]))
 }
 
 function initials(name: string | null): string {

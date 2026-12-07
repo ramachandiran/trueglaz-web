@@ -14,7 +14,9 @@ import { useStaffHome } from '../components/consoleTitle'
 import { useSearchParams } from 'react-router-dom'
 import { StateMenu } from '../components/StateMenu'
 import { KpiCard, KpiRow } from '../components/KpiCard'
-import { Icon, ICONS } from '../components/StaffShell'
+import { ICONS } from '../components/StaffShell'
+import { useSort, SortTh } from '../components/useSort'
+import { downloadCsv, ExportButton, rupees } from '../components/csv'
 import './InventoryDashboard.css'
 
 /**
@@ -158,10 +160,13 @@ export function InventoryDashboard() {
       .some((v) => v?.toLowerCase().includes(q))
   })
 
-  const totalPages = Math.ceil(filtered.length / itemsPerPage)
+  // The order is kept in the address; with none chosen the rows come in the order the API sends.
+  const sort = useSort<ConsignmentItem>(ITEM_SORTS, { key: '', dir: 'asc' })
+  const ordered = sort.apply(filtered)
+  const totalPages = Math.ceil(ordered.length / itemsPerPage)
   const validPage = Math.min(Math.max(1, currentPage), totalPages || 1)
   const startIndex = (validPage - 1) * itemsPerPage
-  const paginatedItems = filtered.slice(startIndex, startIndex + itemsPerPage)
+  const paginatedItems = ordered.slice(startIndex, startIndex + itemsPerPage)
 
   const handleSearchChange = (value: string) => setSearch(value, ['page'])
   const handleViewChange = (next: string) => setView(next, ['page'])
@@ -177,9 +182,7 @@ export function InventoryDashboard() {
       title="Inventory"
       subtitle="Every unit the platform holds, whatever stage it is at"
       crumbs={[{ label: 'Control room', to: '/admin' }, { label: 'Inventory' }]}
-      headActions={<button type="button" className="c-btn" disabled={filtered.length === 0} onClick={() => exportItems(filtered, modelName)}>
-        <Icon d={ICONS.export} /> Export {filtered.length === items.length ? 'all' : `${filtered.length}`}
-      </button>}
+      headActions={<ExportButton shown={filtered.length} total={items.length} onExport={() => exportItems(ordered, modelName)} />}
       summary={tiles.length > 0 && (
         <KpiRow label="Units by stage">
           {tiles.map((t, i) => {
@@ -218,10 +221,10 @@ export function InventoryDashboard() {
       <table className="q__table">
         <thead>
           <tr>
-            <th>Item</th>
-            <th>Grade</th>
-            <th className="q__num">Price</th>
-            <th className="q__num">Status</th>
+            <SortTh sort={sort} k="item">Item</SortTh>
+            <SortTh sort={sort} k="grade">Grade</SortTh>
+            <SortTh sort={sort} k="price" first="desc" className="q__num">Price</SortTh>
+            <SortTh sort={sort} k="state" className="q__num">Status</SortTh>
           </tr>
         </thead>
         <tbody>
@@ -329,16 +332,18 @@ const STAGE_LOOK: Record<string, { icon: string; note: string }> = {
   on_the_way: { icon: ICONS.bag, note: 'sold; packing, shipped or delivered' },
 }
 
-/** The rows on screen as a spreadsheet: what an auditor or an accountant asks for. */
+/** What each column sorts by. Price sorts on what the unit is asking, not on the formatted text. */
+const ITEM_SORTS: Record<string, (i: ConsignmentItem) => string | number | null | undefined> = {
+  item: (i) => i.internalSku,
+  grade: (i) => (i as any).assignedGradeCode ?? (i as any).declaredGradeCode,
+  price: (i) => (i as any).askingAmountMinor,
+  state: (i) => i.currentState,
+}
+
+/** The rows on screen, in the order on screen, as a spreadsheet: what an auditor or an accountant asks for. */
 function exportItems(items: ConsignmentItem[], modelName: (i: ConsignmentItem) => string | null) {
-  const esc = (v: unknown) => { const t = String(v ?? ''); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t }
-  const head = ['SKU', 'Model', 'Serial', 'State', 'Declared grade', 'Grade', 'Asking (INR)', 'Floor (INR)', 'Listed', 'Sold', 'Updated']
-  const rows = items.map((i) => [i.internalSku, modelName(i), i.serialNumber, i.currentState, i.declaredGradeCode, i.assignedGradeCode,
-    (i.askingAmountMinor ?? 0) / 100, i.floorAmountMinor != null ? i.floorAmountMinor / 100 : '', i.listedAt, i.soldAt, i.updatedAt])
-  const url = URL.createObjectURL(new Blob([[head, ...rows].map((r) => r.map(esc).join(',')).join('\n') + '\n'], { type: 'text/csv' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `trueglaz-inventory-${new Date().toISOString().slice(0, 10)}.csv`
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  downloadCsv('inventory',
+    ['SKU', 'Model', 'Serial', 'State', 'Declared grade', 'Grade', 'Asking (INR)', 'Floor (INR)', 'Listed', 'Sold', 'Updated'],
+    items.map((i) => [i.internalSku, modelName(i), i.serialNumber, i.currentState, i.declaredGradeCode, i.assignedGradeCode,
+      rupees(i.askingAmountMinor ?? 0), rupees(i.floorAmountMinor), i.listedAt, i.soldAt, i.updatedAt]))
 }
