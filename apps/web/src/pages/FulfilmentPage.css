@@ -56,3 +56,14 @@ dialog.confirm:has(.ful__form), dialog.confirm:has(.ret__review) { width: min(60
 .ful__bulk { max-height: 280px; overflow: auto; margin-top: 12px; }
 .ful__bulk .tg-input { width: 100%; min-width: 120px; }
 .ful__bulk td.c-num .tg-input { max-width: 110px; text-align: right; }
+
+/* The bench check on a return that is waiting to be checked (TG-289): three ticks in a row, one note line, one button.
+   It was a column whose note box took its "flex: 1 1 220px" as a height, so the box stood 220px tall. */
+.ret__bench { display: grid; gap: 12px; width: 100%; max-width: 560px; }
+.ret__bench-checks { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.ret__bench-checks label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.ret__bench-checks input { width: 18px; height: 18px; accent-color: var(--tg-brand); }
+.ret__bench-note { display: grid; gap: 4px; font-size: 13px; }
+.ret__bench-note > span { font-weight: 600; }
+.ret__bench-note .tg-input { width: 100%; height: 40px; min-width: 0; }
+.ret__bench-note .tg-input[aria-invalid="true"] { border-color: var(--tg-bad); }

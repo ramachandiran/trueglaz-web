@@ -612,9 +612,9 @@ export const api = {
   payoutDestination: (payoutId: string) => get<PayoutDestination>(`/payouts/${payoutId}/destination`),
   /** Money we hold for cancelled orders, owed back to buyers. */
   refundsDue: () => get<RefundDue[]>('/refunds/due'),
-  /** Admin: record that the gateway has sent the refund. */
-  refundOrder: (orderId: string, reference: string, note?: string) =>
-    post<unknown>(`/orders/${orderId}/refund`, { reference, note: note?.trim() || null }),
+  /** Admin: record a refund sent by hand, with the transaction's reference, the day it went and how (TG-288). */
+  refundOrder: (orderId: string, body: { reference: string; refundedOn?: string; method?: string; note?: string }) =>
+    post<unknown>(`/orders/${orderId}/refund`, { reference: body.reference.trim(), refundedOn: body.refundedOn || null, method: body.method || null, note: body.note?.trim() || null }),
 
   // -- admin settings ------------------------------------------------------
   adminSettings: () => get<PlatformSetting[]>('/admin/settings'),

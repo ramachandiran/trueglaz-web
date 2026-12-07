@@ -457,8 +457,8 @@ function RefundsDue({ due }: { due: ReturnType<typeof useApi<RefundDue[]>> }) {
         </button>
       </div>
       <p className="tg-muted ops__fineprint">
-        Orders cancelled after the buyer paid, so their money is still held here. Open one to see why it was cancelled,
-        what was paid and through what, and to send the refund and record its reference.
+        Orders cancelled after the buyer paid, so their money is still held here. Open one to see why it was cancelled and what was paid,
+        then record the transaction once you have sent the refund.
       </p>
       <div className="c-table-wrap">
         <table className="c-table">
