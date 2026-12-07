@@ -166,7 +166,7 @@ function Row({
     <tr className={expanded ? 'bs__row bs__row--open' : 'bs__row'}>
       <td className="bs__when">{day(r.closedAt)}</td>
       <td>
-        <Link to={`/items/${r.itemId}`} className="bs__sku tg-mono">{r.sku}</Link>
+        <Link to={`/admin/units/${r.itemId}`} className="bs__sku tg-mono">{r.sku}</Link>
         <span className="bs__gear">{r.title}</span>
         <span className="bs__order tg-muted">{r.orderNumber}</span>
       </td>

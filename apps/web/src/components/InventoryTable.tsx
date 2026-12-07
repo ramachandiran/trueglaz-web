@@ -163,7 +163,7 @@ function ItemDossier({ row: r, onClose }: { row: InventoryRow; onClose: () => vo
           <span className="tg-mono tg-muted dossier__sku">{r.internalSku}</span>
         </div>
         <span className="dossier__actions">
-          <Link to={`/items/${r.id}`} className="tg-button dossier__open">Open its timeline</Link>
+          <Link to={`/admin/units/${r.id}`} className="tg-button dossier__open">Open its timeline</Link>
           <button type="button" className="tg-button dossier__open" onClick={onClose}>Close</button>
         </span>
       </div>

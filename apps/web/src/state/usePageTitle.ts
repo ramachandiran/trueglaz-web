@@ -30,6 +30,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/sell\/.+/, 'Your submission'],
   [/^\/sell$/, 'Selling'],
   [/^\/items\//, 'Your item'],
+  [/^\/admin\/units\//, 'Unit · Console'],
   [/^\/admin\/inventory/, 'Inventory · Console'],
   [/^\/admin\/operations\/inspect\//, 'Inspection · Console'],
   [/^\/admin\/operations\/items/, 'Items by stage · Console'],

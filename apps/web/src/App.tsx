@@ -1,5 +1,5 @@
 import { OfflineNotice } from './components/OfflineNotice'
-import { BrowserRouter, Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { isOps, isSeller, isStaff, useSession } from '@trueglaz/core'
 import { AppShell } from './components/AppShell'
 import { StaffShell } from './components/StaffShell'
@@ -50,6 +50,7 @@ import { WantedPage } from './pages/WantedPage'
 import { DeleteAccountPage } from './pages/DeleteAccountPage'
 import { SignInPage } from './pages/SignInPage'
 import { RouteTitle } from './state/usePageTitle'
+import { UnitPage } from './pages/UnitPage'
 
 /**
  * Smart home page that redirects based on user role.
@@ -118,7 +119,7 @@ export function App() {
           <Route path="/sell/new" element={<Guard need="signed-in"><NewSubmissionPage /></Guard>} />
           {/* Links about one submission: drafts are finished here, sent ones open their item. */}
           <Route path="/sell/:id" element={<Guard need="signed-in"><SubmissionLinkPage /></Guard>} />
-          <Route path="/items/:id" element={<Guard need="signed-in"><ItemDetailPage /></Guard>} />
+          <Route path="/items/:id" element={<Guard need="signed-in"><ItemRoute /></Guard>} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
@@ -131,6 +132,7 @@ export function App() {
         <Route element={<StaffShell />}>
           <Route path="/admin" element={<Guard need="staff"><StaffHomePage /></Guard>} />
           <Route path="/admin/inventory" element={<Guard need="staff"><InventoryDashboard /></Guard>} />
+          <Route path="/admin/units/:id" element={<Guard need="ops"><UnitPage /></Guard>} />
           <Route path="/admin/operations" element={<Guard need="ops"><OpsPage /></Guard>} />
           <Route path="/admin/notifications" element={<Guard need="ops"><NotificationsPage /></Guard>} />
           <Route path="/admin/operations/inspect/:itemId" element={<Guard need="ops"><InspectPage /></Guard>} />
@@ -179,6 +181,18 @@ export function App() {
       </Routes>
     </BrowserRouter>
   )
+}
+
+/**
+ * A unit's address (TG-276): team members get the console page, sellers keep their
+ * own. Old links and notifications all point here, so they keep working.
+ */
+function ItemRoute() {
+  const { session } = useSession()
+  const { id = '' } = useParams()
+  const { search } = useLocation()
+  if (isOps(session)) return <Navigate to={`/admin/units/${id}${search}`} replace />
+  return <ItemDetailPage />
 }
 
 /** Operations › Items was a second inventory (UX-02): send people to the one list. */
