@@ -5,7 +5,7 @@ import type {
   ActorHint, Brand, Category, ChecklistItem, ChecklistTemplate, ConsignmentItem, Defect,
   FeeQuote, FeeRule, FeeSnapshot, Grade, InboundShipment, InspectionAnswer, InspectionReport,
   Intake, InventoryRow, Invoice, InvoiceDetail, ItemDetail, LedgerAccountBalance, LedgerTransactionView, LensRange, LensType, Listing, ListingDetail, ManagedListing, NewModel,
-  AccountDeletionStatus, StaffAccountDeletion, StaffActivity, ReferencePage, PublicInvite, Address, AuthResult, CodeSent, KycReview, KycStatus, Order, OrderDetail, OrderLine, OrderSummary, Page, Payout, PayoutQueueRow, PayoutDestination, RefundDue, SellerHome, BuyerHome, PaymentPreference, PaymentStatusView, PaymentMethods, ModelImageEntry, AdminModelList, ModelImageHistory, FeesView, CommissionBand, CompanyProfile, CompanyProfileView, StaffHome, StaffInsights, ConsoleSearch, ReturnCase, ReturnCaseView, ReturnForBuyer,
+  AccountDeletionStatus, StaffAccountDeletion, StaffActivity, ReferencePage, PublicInvite, Address, AuthResult, CodeSent, KycReview, KycStatus, Order, OrderDetail, OrderLine, OrderSummary, Page, Payout, PayoutQueueRow, PayoutDestination, PayoutRecord, RefundDue, SellerHome, BuyerHome, PaymentPreference, PaymentStatusView, PaymentMethods, ModelImageEntry, AdminModelList, ModelImageHistory, FeesView, CommissionBand, CompanyProfile, CompanyProfileView, StaffHome, StaffInsights, ConsoleSearch, ReturnCase, ReturnCaseView, ReturnForBuyer,
   Meta, MyRequests, Notifications, PaymentSessionView, PayoutAccountView, PhotographyGenre, PlatformSetting, Profile, ReviewRequest, InboundClock, SessionInfo, SettingChange, SignUpDetails, WantedRequest, AuditPage, AuditQuery,
   PriceProposal, ProductModel, ProposalOutcome, ReasonCode, Reconciliation, RenderedReport, Reservation, SellerApproval, SensorFormat,
   EkycStarted, HomeView, KycDocumentView, MediaView, Mount, SellerApprovalView, UploadIntent, ReceiveInput, IntakeEvidence, Session, ShipmentLeg, SoldListing, StorageBin, Submission, SubmissionView, TransitionRule,
@@ -905,6 +905,7 @@ export const api = {
   // -- admin ---------------------------------------------------------------
   payoutQueue: (state?: string) =>
     get<PayoutQueueRow[]>(`/payouts${state ? `?state=${encodeURIComponent(state)}` : ''}`),
+  payout: (id: string) => get<PayoutRecord>(`/payouts/${id}`),
   approvePayout: (id: string) => post<Payout>(`/payouts/${id}/approve`),
   payPayout: (id: string, transferRef: string) => post<Payout>(`/payouts/${id}/pay`, { transferRef }),
   ledgerAccounts: () => get<LedgerAccountBalance[]>('/ledger/accounts'),
