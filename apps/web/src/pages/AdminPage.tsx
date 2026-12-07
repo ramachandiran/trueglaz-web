@@ -1,13 +1,16 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useMemo, useState } from 'react'
-import { api, ApiError, dateOnly, dateTime, money, useApi, type InventoryRow, type PayoutDestination, type PayoutQueueRow, type RefundDue, type KycReview } from '@trueglaz/core'
+import { api, ApiError, dateOnly, dateTime, money, useApi, type InventoryRow, type PayoutQueueRow, type RefundDue, type KycReview } from '@trueglaz/core'
 import { Empty, ErrorNote, Loading } from '../components/ui'
 import { TableFoot } from '../components/TableFoot'
+import { rowOpen } from '../components/rowOpen'
 import { KycDocuments } from '../components/KycDocuments'
 import { PageHead } from '../components/PageHead'
 import { KpiCard, KpiRow } from '../components/KpiCard'
 import { Icon, ICONS } from '../components/StaffShell'
 import { useHashTarget, useQueryState } from '../components/useQueryState'
+import { useSort, SortTh } from '../components/useSort'
+import { downloadCsv, rupees } from '../components/csv'
 import { ConfirmDialog, useConfirm } from '../components/ConfirmDialog'
 import './OpsPage.css'
 import '../components/dashboard.css'
@@ -115,7 +118,7 @@ export function AdminPage() {
               blurb="Paying marks the transfer and clears the seller's balance."
               state={approved}
               busy={busy}
-              render={(p) => <TransferRow payout={p} busy={busy === p.id} onPay={(ref) => act(p.id, () => api.payPayout(p.id, ref))} />}
+              render={(p) => <OpenPayout p={p} label="Open and send" />}
             />
 
             <PayoutSection
@@ -126,9 +129,12 @@ export function AdminPage() {
               state={pending}
               busy={busy}
               render={(p) => (
-                <button className="tg-button tg-button--primary" disabled={busy === p.id} onClick={() => setConfirming({ payout: p, held: false })}>
-                  Approve
-                </button>
+                <span className="money__acts">
+                  <button className="tg-button tg-button--primary" disabled={busy === p.id} onClick={() => setConfirming({ payout: p, held: false })}>
+                    Approve
+                  </button>
+                  <OpenPayout p={p} />
+                </span>
               )}
             />
 
@@ -136,14 +142,10 @@ export function AdminPage() {
               id="payouts-held"
               status={{ label: 'On hold', tone: 'bad' }}
               title="On hold"
-              blurb="Held because the seller has no verified payout account."
+              blurb="Held until the seller's checks are clear. Open one to see which, and where to clear it."
               state={onHold}
               busy={busy}
-              render={(p) => (
-                <button className="tg-button" disabled={busy === p.id} onClick={() => setConfirming({ payout: p, held: true })}>
-                  Approve anyway
-                </button>
-              )}
+              render={(p) => <OpenPayout p={p} label="Open the checks" />}
             />
 
             <RefundsDue due={refunds} onChanged={() => { refunds.reload(); recon.reload(); accounts.reload() }} />
@@ -285,6 +287,31 @@ function payoutLabel(p: PayoutQueueRow): string {
 
 const PAYOUTS_PER_PAGE = 25
 
+/** What each column sorts by. */
+const PAYOUT_SORTS: Record<string, (p: PayoutQueueRow) => string | number | null | undefined> = {
+  seller: (p) => p.sellerName,
+  order: (p) => p.orderNumber,
+  gross: (p) => p.grossMinor,
+  net: (p) => p.netMinor,
+}
+const REFUND_SORTS: Record<string, (r: RefundDue) => string | number | null | undefined> = {
+  order: (r) => r.orderNumber,
+  amount: (r) => r.amountMinor,
+  paid: (r) => r.paidAt,
+}
+
+/** One payout list as a spreadsheet, in the order on screen. Seller names and amounts; no bank details are held on these rows. */
+function exportPayouts(rows: PayoutQueueRow[], section: string, status: string) {
+  downloadCsv(section.startsWith('payouts') ? section : `payouts-${section}`,
+    ['Seller', 'Order', 'SKU', 'Item', 'Gross (INR)', 'Net to seller (INR)', 'Status', 'Hold reason'],
+    rows.map((p) => [p.sellerName, p.orderNumber, p.itemSku, p.itemTitle, rupees(p.grossMinor), rupees(p.netMinor), status, p.holdReasonCode]))
+}
+
+function exportRefunds(rows: RefundDue[]) {
+  downloadCsv('refunds-due', ['Order', 'SKU', 'Amount (INR)', 'Paid'],
+    rows.map((r) => [r.orderNumber, r.sku, rupees(r.amountMinor), r.paidAt]))
+}
+
 function PayoutSection({
   id, title, blurb, state, busy, render, status,
 }: {
@@ -295,25 +322,40 @@ function PayoutSection({
   /** The chip each row carries, in the console's one set of colours. */
   status: { label: string; tone: 'good' | 'warn' | 'bad' }
 }) {
+  const nav = useNavigate()
   const [page, setPage] = useState(1)
+  // One order for every payout list on the tab: "biggest first" reads the same in each.
+  const sort = useSort<PayoutQueueRow>(PAYOUT_SORTS, { key: '', dir: 'asc' }, () => setPage(1))
   if (state.loading) return null
-  const all = state.data ?? []
+  const all = sort.apply(state.data ?? [])
   if (all.length === 0) return null
   const pages = Math.max(1, Math.ceil(all.length / PAYOUTS_PER_PAGE))
   const current = Math.min(page, pages)
   const rows = all.slice((current - 1) * PAYOUTS_PER_PAGE, current * PAYOUTS_PER_PAGE)
   return (
     <section className="tg-card ops__card" id={id}>
-      <h2 className="ops__subtitle">{title} ({all.length})</h2>
+      <div className="c-sechead">
+        <h2 className="ops__subtitle">{title} ({all.length})</h2>
+        <button type="button" className="c-btn c-btn--sm" onClick={() => exportPayouts(all, id, status.label)}>
+          <Icon d={ICONS.export} /> Export {all.length}
+        </button>
+      </div>
       <p className="tg-muted ops__fineprint">{blurb}</p>
       <div className="c-table-wrap">
         <table className="c-table">
           <thead>
-            <tr><th>Seller and unit</th><th>Order</th><th className="c-num">Gross</th><th className="c-num">Net to seller</th><th>Status</th><th><span className="tg-visually-hidden">Action</span></th></tr>
+            <tr>
+              <SortTh sort={sort} k="seller">Seller and unit</SortTh>
+              <SortTh sort={sort} k="order">Order</SortTh>
+              <SortTh sort={sort} k="gross" first="desc" className="c-num">Gross</SortTh>
+              <SortTh sort={sort} k="net" first="desc" className="c-num">Net to seller</SortTh>
+              <th>Status</th>
+              <th><span className="tg-visually-hidden">Action</span></th>
+            </tr>
           </thead>
           <tbody>
             {rows.map((p) => (
-              <tr key={p.id}>
+              <tr key={p.id} {...rowOpen(() => nav(`/admin/money/payouts/${p.id}`))}>
                 <td className="c-wrap">
                   <b>{p.sellerName ?? 'Unknown seller'}</b>
                   <span className="c-sub">{[p.itemTitle, p.itemSku].filter(Boolean).join(' · ') || `payout ${p.id.slice(0, 8)}`}</span>
@@ -350,7 +392,8 @@ function RefundsDue({ due, onChanged }: { due: ReturnType<typeof useApi<RefundDu
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const rows = due.data ?? []
+  const sort = useSort<RefundDue>(REFUND_SORTS, { key: '', dir: 'asc' })
+  const rows = sort.apply(due.data ?? [])
   if (due.loading || rows.length === 0) return null
 
   async function refundThroughGateway(orderId: string, orderNumber: string, amount: number) {
@@ -382,7 +425,12 @@ function RefundsDue({ due, onChanged }: { due: ReturnType<typeof useApi<RefundDu
   return (
     <section className="tg-card ops__card" id="refunds">
       {dialog}
-      <h2 className="ops__subtitle">Refunds due ({rows.length})</h2>
+      <div className="c-sechead">
+        <h2 className="ops__subtitle">Refunds due ({rows.length})</h2>
+        <button type="button" className="c-btn c-btn--sm" onClick={() => exportRefunds(rows)}>
+          <Icon d={ICONS.export} /> Export {rows.length}
+        </button>
+      </div>
       <p className="tg-muted ops__fineprint">
         {viaGateway
           ? `Orders cancelled after the buyer paid. Refund each through ${gatewayName} here (it goes back to the buyer's original method and clears escrow), or, if you refunded it in the dashboard, enter that reference instead.`
@@ -392,7 +440,12 @@ function RefundsDue({ due, onChanged }: { due: ReturnType<typeof useApi<RefundDu
       <div className="c-table-wrap">
         <table className="c-table">
           <thead>
-            <tr><th>Order and unit</th><th className="c-num">Amount</th><th>Paid</th><th><span className="tg-visually-hidden">Refund</span></th></tr>
+            <tr>
+              <SortTh sort={sort} k="order">Order and unit</SortTh>
+              <SortTh sort={sort} k="amount" first="desc" className="c-num">Amount</SortTh>
+              <SortTh sort={sort} k="paid" first="desc">Paid</SortTh>
+              <th><span className="tg-visually-hidden">Refund</span></th>
+            </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
@@ -438,44 +491,12 @@ function RefundsDue({ due, onChanged }: { due: ReturnType<typeof useApi<RefundDu
   )
 }
 
-/**
- * Sending one payout: look up where it goes, send it from the bank, then enter the
- * bank's own reference. The reference used to be made up by the screen, which
- * recorded a transfer that nobody had any way to trace.
- */
-function TransferRow({ payout, busy, onPay }: { payout: any; busy: boolean; onPay: (ref: string) => void }) {
-  const [dest, setDest] = useState<PayoutDestination | null>(null)
-  const [ref, setRef] = useState('')
-  const [err, setErr] = useState<string | null>(null)
-
-  async function reveal() {
-    setErr(null)
-    try { setDest(await api.payoutDestination(payout.id)) }
-    catch (e) { setErr(e instanceof ApiError ? e.message : 'Could not load the destination') }
-  }
-
+/** The way into a payout's own page: where the seller's checks, the account and the bank reference are. */
+function OpenPayout({ p, label = 'Open' }: { p: PayoutQueueRow; label?: string }) {
   return (
-    <span style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
-      {!dest && <button className="tg-button" onClick={reveal}>Show where to send it</button>}
-      {dest && (
-        <span className="tg-mono" style={{ textAlign: 'right' }}>
-          {dest.accountHolderName}<br />
-          {dest.method === 'upi'
-            ? dest.upiVpa
-            : <>A/c {dest.accountNumber}<br />IFSC {dest.ifsc}</>}
-          <br /><strong>{money(dest.netMinor)}</strong>
-        </span>
-      )}
-      {err && <span className="ops__error" role="alert">{err}</span>}
-      {dest && (
-        <span style={{ display: 'flex', gap: 8 }}>
-          <input className="tg-input" placeholder="Bank reference (UTR)" value={ref} onChange={(e) => setRef(e.target.value)} />
-          <button className="tg-button tg-button--primary" style={{ whiteSpace: 'nowrap' }} disabled={busy || ref.trim().length < 3} onClick={() => onPay(ref.trim())}>
-            Mark transferred
-          </button>
-        </span>
-      )}
-    </span>
+    <Link to={`/admin/money/payouts/${p.id}`} className="tg-button" aria-label={`${label}: ${payoutLabel(p)}`}>
+      {label}
+    </Link>
   )
 }
 

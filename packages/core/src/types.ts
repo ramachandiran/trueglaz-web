@@ -1570,6 +1570,53 @@ export interface RefundDue {
   sku: string | null
 }
 
+/** One payout as its record page reads it (TG-283). No full account number: that is `PayoutDestination`, fetched only to send the money. */
+export interface PayoutRecord {
+  id: string
+  /** pending | on_hold | approved | paid | … */
+  state: string
+  holdReasonCode: string | null
+  grossMinor: number
+  netMinor: number
+  approvedAt: string | null
+  /** Null on a payout the system released itself (under the auto-release limit). */
+  approvedByName: string | null
+  paidAt: string | null
+  paidByName: string | null
+  transferRef: string | null
+  settledAt: string | null
+  seller: { userId: string; name: string | null; phone: string | null; joinedAt: string | null; sellingState: string | null }
+  orderLineId: string | null
+  orderNumber: string | null
+  buyerName: string | null
+  acceptedAt: string | null
+  itemId: string | null
+  itemSku: string | null
+  itemTitle: string | null
+  productModelId: string | null
+  gradeCode: string | null
+  breakdown: {
+    salePriceMinor: number
+    commissionMinor: number
+    commissionPercent: number | null
+    commissionTaxMinor: number
+    taxWithheldMinor: number
+    netMinor: number
+  }
+  autoReleaseLimitMinor: number
+  needsAdminSignOff: boolean
+  /** clear | waiting (a staff check is pending) | open (the seller or staff must act) */
+  checks: { key: string; label: string; state: 'clear' | 'waiting' | 'open'; detail: string }[]
+  /** Whether Approve would be accepted now: the same rule the server applies. */
+  canApprove: boolean
+  account: {
+    method: string; holder: string; last4: string | null; ifsc: string | null; upiVpa: string | null
+    state: string; nameAtBank: string | null; nameMatch: string | null
+  } | null
+  trail: { transactionId: string; kind: string; description: string; at: string; account: string; direction: 'debit' | 'credit'; amountMinor: number }[]
+  events: { action: string; at: string; detail: string | null; byName: string; byRole: string | null }[]
+}
+
 /** Where an approved payout is to be sent. The account number is shown here and nowhere else. */
 export interface PayoutDestination {
   payoutId: string

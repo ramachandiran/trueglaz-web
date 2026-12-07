@@ -9,6 +9,8 @@ import { QueueScreen } from '../components/QueueScreen'
 import { KpiCard, KpiRow } from '../components/KpiCard'
 import { Icon, ICONS } from '../components/StaffShell'
 import { useQueryState } from '../components/useQueryState'
+import { useSort, SortTh } from '../components/useSort'
+import { downloadCsv, ExportButton, rupees } from '../components/csv'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { FactGrid } from '../components/SidePanel'
 import { PageCrumbs } from '../components/PageHead'
@@ -97,9 +99,12 @@ export function ReturnsPage() {
     if (!t) return true
     return [r.orderNumber, r.itemSku, r.itemLabel, r.buyerName, r.case.buyerNote].some((v) => v?.toLowerCase().includes(t))
   })
-  const pages = Math.ceil(filtered.length / perPage)
+  // With no column chosen the queue keeps the order the API sends it in.
+  const sort = useSort<ReturnCaseView>(RETURN_SORTS, { key: '', dir: 'asc' }, () => setPage(1))
+  const ordered = sort.apply(filtered)
+  const pages = Math.ceil(ordered.length / perPage)
   const p = Math.min(Math.max(1, page), pages || 1)
-  const shown = filtered.slice((p - 1) * perPage, p * perPage)
+  const shown = ordered.slice((p - 1) * perPage, p * perPage)
 
   const render = (r: ReturnCaseView) => {
     const b = busy === r.orderLineId
@@ -241,6 +246,7 @@ export function ReturnsPage() {
         pages={pages}
         onPage={setPage}
         crumbs={[{ label: 'Control room', to: '/admin' }, { label: 'Returns' }]}
+        headActions={<ExportButton shown={filtered.length} total={inTab.length} onExport={() => exportReturns(ordered, tab)} />}
         summary={(
           <>
             {kpis.length > 0 && (
@@ -269,10 +275,11 @@ export function ReturnsPage() {
         <table className="q__table ful ret__rows">
           <thead>
             <tr>
-              <th>Item</th>
-              <th>Order</th>
-              <th>Reason</th>
-              <th>Asked</th>
+              <SortTh sort={sort} k="item">Item</SortTh>
+              <SortTh sort={sort} k="order">Order</SortTh>
+              <SortTh sort={sort} k="price" first="desc" className="q__num">Sale value</SortTh>
+              <SortTh sort={sort} k="reason">Reason</SortTh>
+              <SortTh sort={sort} k="asked" first="desc">Asked</SortTh>
               <th className="ful__act">Next</th>
             </tr>
           </thead>
@@ -282,15 +289,16 @@ export function ReturnsPage() {
                 <td><Summary row={r} /></td>
                 <td>
                   <div className="tg-mono">{r.orderNumber}</div>
-                  <div className="tg-muted ful__small">{r.buyerName ?? 'Buyer'} · {money(r.amountMinor)}</div>
+                  <div className="tg-muted ful__small">{r.buyerName ?? 'Buyer'}</div>
                 </td>
+                <td className="q__num">{money(r.amountMinor)}</td>
                 <td className="ful__small ret__reason">
                   <strong>{REASON_LABELS[r.case.reasonCode] ?? r.case.reasonCode}</strong>
                   {r.video && <div className="tg-muted">Unboxing video sent</div>}
                 </td>
                 <td className="ful__small tg-muted">{dateTime(r.case.requestedAt)}</td>
                 <td className="ful__act">
-                  <button type="button" className="c-btn c-btn--sm" aria-label={`Open the return for ${r.orderNumber}`}
+                  <button type="button" className="c-btn c-btn--sm" aria-label={`${stage.show && tab !== 'settled' ? 'Review' : 'Open'} the return for ${r.orderNumber}`}
                     onClick={(e) => { e.stopPropagation(); setOpen(r.orderLineId) }}>
                     {stage.show && tab !== 'settled' ? 'Review' : 'Open'}
                   </button>
@@ -446,4 +454,21 @@ function AdminClose({ row, busy, act }: { row: ReturnCaseView; busy: boolean; ac
 /** Each stage's icon on its card. */
 const RET_ICON: Record<string, string> = {
   requested: ICONS.returns, approved: ICONS.fulfilment, received: ICONS.wrench, inspected: ICONS.check, escalated: ICONS.alert,
+}
+
+/** What each column sorts by. */
+const RETURN_SORTS: Record<string, (r: ReturnCaseView) => string | number | null | undefined> = {
+  item: (r) => r.itemLabel,
+  order: (r) => r.orderNumber,
+  price: (r) => r.amountMinor,
+  reason: (r) => REASON_LABELS[r.case.reasonCode] ?? r.case.reasonCode,
+  asked: (r) => r.case.requestedAt,
+}
+
+/** The returns on screen, in the order on screen. */
+function exportReturns(rows: ReturnCaseView[], tab: string) {
+  downloadCsv(`returns-${tab}`,
+    ['Order', 'SKU', 'Item', 'Buyer', 'Sale value (INR)', 'Stage', 'Reason', 'Buyer note', 'Unboxing video', 'Asked'],
+    rows.map((r) => [r.orderNumber, r.itemSku, r.itemLabel, r.buyerName, rupees(r.amountMinor), r.case.state,
+      REASON_LABELS[r.case.reasonCode] ?? r.case.reasonCode, r.case.buyerNote, r.video ? 'yes' : 'no', r.case.requestedAt]))
 }

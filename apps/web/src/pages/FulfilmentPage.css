@@ -38,8 +38,6 @@ dialog.confirm:has(.ful__form), dialog.confirm:has(.ret__review) { width: min(60
 .ret__panel-act .tg-input { min-width: 0 !important; flex: 1 1 220px; }
 
 /* The sort control sits beside the search in the toolbar (TG-263). */
-.ful__sort { display: inline-flex; align-items: center; gap: 8px; font: 500 13px var(--tg-font); color: var(--tg-text-muted); }
-.ful__sort select { height: 40px; }
 
 /* The order's own page (TG-264): sections stacked as cards under the heading. */
 .ful-rec { display: flex; flex-direction: column; gap: 16px; }

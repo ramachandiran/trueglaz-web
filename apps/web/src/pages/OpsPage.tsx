@@ -9,6 +9,8 @@ import {
 import { GradeBadge, StateBadge } from '../components/ui'
 import { QueueScreen } from '../components/QueueScreen'
 import { pageOf, useClearParams, useQueryState } from '../components/useQueryState'
+import { useSort, SortTh, type SortState, type SortValue } from '../components/useSort'
+import { downloadCsv, ExportButton, rupees } from '../components/csv'
 import { ActionDialog, Comment, Facts, Field, ReceiveDialog } from '../components/OpsDialogs'
 import './OpsPage.css'
 
@@ -185,13 +187,20 @@ export function OpsPage() {
   // Only a box still at the seller's is late in a way anyone can act on; one a
   // courier has picked up is coming regardless, so it sorts by time as usual.
   const lateness = (r: any): number => (active === 'inbound' ? lateFor(r) : 0)
-  const sorted = [...filtered].sort((a, b) => lateness(b) - lateness(a) || timeOf(b) - timeOf(a))
+  const byDefault = (rs: any[]) => [...rs].sort((a, b) => lateness(b) - lateness(a) || timeOf(b) - timeOf(a))
+  // A column the person picked replaces that order; with none picked the queue keeps its own.
+  const columns = useMemo(
+    () => opsColumns(active, { names, sellers, clock, arrived }),
+    [active, names, sellers, clock, arrived],
+  )
+  const sort = useSort<any>(columns, { key: '', dir: 'asc' })
+  const sorted = sort.key ? sort.apply(filtered) : byDefault(filtered)
 
   const pages = Math.ceil(sorted.length / perPage)
   const validPage = Math.min(Math.max(1, page), pages || 1)
   const shown = sorted.slice((validPage - 1) * perPage, validPage * perPage)
 
-  const go = (next: string) => setTabParam(next, ['state', 'overdue', 'q', 'page'])
+  const go = (next: string) => setTabParam(next, ['state', 'overdue', 'q', 'page', 'sort', 'dir'])
   const onSearch = (v: string) => setSearch(v, ['page'])
 
   const unit = active === 'intake' || active === 'inbound' ? 'submissions'
@@ -216,6 +225,8 @@ export function OpsPage() {
         title={STAGE[active].title}
         subtitle={STAGE[active].line}
         crumbs={[{ label: 'Operations', to: '/admin/operations' }, { label: STAGE[active].title }]}
+        headActions={<ExportButton shown={filtered.length} total={rows.length}
+          onExport={() => exportQueue(active, sorted, { names, sellers, clock, arrived })} />}
         actions={active === 'inspect' ? (
           <div className="ops__bench" role="group" aria-label="Whose units">
             <button type="button" aria-pressed={bench === 'mine'} onClick={() => setBenchParam(staff ? 'mine' : '', ['page'])}>
@@ -253,14 +264,14 @@ export function OpsPage() {
         pages={pages}
         onPage={setPage}
       >
-        {active === 'intake' && <IntakeTable rows={shown} names={names} sellers={sellers} reload={pending.reload} />}
-        {active === 'inbound' && <InboundTable rows={shown} names={names} sellers={sellers} clock={clock} reload={source.reload} />}
+        {active === 'intake' && <IntakeTable rows={shown} names={names} sellers={sellers} sort={sort} reload={pending.reload} />}
+        {active === 'inbound' && <InboundTable rows={shown} names={names} sellers={sellers} clock={clock} sort={sort} reload={source.reload} />}
         {active === 'inspect' && (
-          <InspectTable rows={shown} names={names} roster={roster.data ?? []} staff={staff} onNotice={setNotice} arrived={arrived} windowHours={insights.data?.inspection.windowHours ?? 48} reload={source.reload} />
+          <InspectTable rows={shown} names={names} roster={roster.data ?? []} staff={staff} onNotice={setNotice} arrived={arrived} windowHours={insights.data?.inspection.windowHours ?? 48} sort={sort} reload={source.reload} />
         )}
-        {active === 'price' && <PricingTable rows={shown} names={names} reload={graded.reload} />}
-        {active === 'listed' && <ListedTable rows={shown} reload={listed.reload} />}
-        {active === 'wanted' && <RequestTable rows={shown} reload={wanted.reload} />}
+        {active === 'price' && <PricingTable rows={shown} names={names} sort={sort} reload={graded.reload} />}
+        {active === 'listed' && <ListedTable rows={shown} sort={sort} reload={listed.reload} />}
+        {active === 'wanted' && <RequestTable rows={shown} sort={sort} reload={wanted.reload} />}
       </QueueScreen>
 
     </>
@@ -319,6 +330,61 @@ function ItemCell({ item, names, meta }: { item: ConsignmentItem; names: Map<str
 /** The newest of several timestamps, ignoring the missing ones. */
 function latest(...at: Array<string | null | undefined>): string | null {
   return at.reduce<string | null>((m, v) => (v && (!m || new Date(v) > new Date(m)) ? v : m), null)
+}
+
+/**
+ * What each column of each queue sorts by, and what each queue exports. The
+ * Intake rows carry no item detail of their own (the table fetches it per row),
+ * so that queue sorts and exports by seller and date only.
+ */
+interface OpsCtx { names: Map<string, string>; sellers: Map<string, string>; clock: Map<string, InboundClock>; arrived: Map<string, string | null> }
+
+function opsColumns(queue: Queue, c: OpsCtx): Record<string, (r: any) => SortValue> {
+  const title = (i: ConsignmentItem) => itemTitle(i, c.names) ?? i.internalSku
+  const updated = (r: any) => lastUpdated(queue, r, c.clock)
+  switch (queue) {
+    case 'intake': return { seller: (r) => c.sellers.get(r.sellerUserId), submitted: (r) => r.submittedAt, updated }
+    case 'inbound': return {
+      item: (r) => title(r.items[0]), seller: (r) => c.sellers.get(r.items[0]?.sellerUserId),
+      shipby: (r) => c.clock.get(r.id)?.shipBy, status: (r) => r.items[0]?.currentState, updated,
+    }
+    case 'inspect': return {
+      item: title, declared: (i) => i.declaredGradeCode, waiting: (i) => c.arrived.get(i.id), status: (i) => i.currentState, updated,
+    }
+    case 'price': return { item: title, grade: (i) => i.assignedGradeCode, asking: (i) => i.askingAmountMinor, floor: (i) => i.floorAmountMinor, updated }
+    case 'listed': return {
+      item: (l) => titleWithoutGrade(l.title), grade: (l) => l.gradeCode, seller: (l) => l.sellerName,
+      floor: (l) => l.floorMinor, price: (l) => l.priceMinor, updated,
+    }
+    case 'wanted': return { wanted: (r) => r.wanted, upto: (r) => r.maxPriceMinor, asked: (r) => r.createdAt, updated }
+  }
+}
+
+/** The queue on screen, in the order on screen. */
+function exportQueue(queue: Queue, rows: any[], c: OpsCtx) {
+  const title = (i: ConsignmentItem) => itemTitle(i, c.names) ?? ''
+  const when = (r: any) => lastUpdated(queue, r, c.clock)
+  switch (queue) {
+    case 'intake':
+      return downloadCsv('intake', ['Submission', 'Seller', 'Submitted', 'Last updated'],
+        rows.map((r) => [r.id, c.sellers.get(r.sellerUserId), r.submittedAt, when(r)]))
+    case 'inbound':
+      return downloadCsv('inbound', ['Submission', 'Seller', 'Units', 'Item', 'Status', 'Ship by', 'Last updated'],
+        rows.map((r) => [r.id, c.sellers.get(r.items[0]?.sellerUserId), r.items.map((i: ConsignmentItem) => i.internalSku).join(' '),
+          title(r.items[0]), r.items[0]?.currentState, c.clock.get(r.id)?.shipBy, when(r)]))
+    case 'inspect':
+      return downloadCsv('inspection', ['SKU', 'Item', 'Declared grade', 'Status', 'Arrived', 'Last updated'],
+        rows.map((i) => [i.internalSku, title(i), i.declaredGradeCode, i.currentState, c.arrived.get(i.id), when(i)]))
+    case 'price':
+      return downloadCsv('pricing', ['SKU', 'Item', 'Grade', 'Asking (INR)', 'Floor (INR)', 'Last updated'],
+        rows.map((i) => [i.internalSku, title(i), i.assignedGradeCode, rupees(i.askingAmountMinor), rupees(i.floorAmountMinor), when(i)]))
+    case 'listed':
+      return downloadCsv('listed', ['SKU', 'Item', 'Grade', 'Seller', 'Floor (INR)', 'Price (INR)', 'Listed', 'Last updated'],
+        rows.map((l) => [l.internalSku, titleWithoutGrade(l.title), l.gradeCode, l.sellerName, rupees(l.floorMinor), rupees(l.priceMinor), l.listedAt, when(l)]))
+    case 'wanted':
+      return downloadCsv('requests', ['Wanted', 'Up to (INR)', 'Minimum grade', 'Note', 'Asked', 'Last updated'],
+        rows.map((r) => [r.wanted, rupees(r.maxPriceMinor), r.minGradeCode, r.note, r.createdAt, when(r)]))
+  }
 }
 
 /**
@@ -381,7 +447,7 @@ function useDialog() {
 }
 
 /** Approve (with a comment on the record) or reject (with a reason the seller sees). */
-function IntakeTable({ rows, names, sellers, reload }: { rows: Submission[]; names: Map<string, string>; sellers: Map<string, string>; reload: () => void }) {
+function IntakeTable({ rows, names, sellers, sort, reload }: { rows: Submission[]; names: Map<string, string>; sellers: Map<string, string>; sort: SortState<any>; reload: () => void }) {
   const d = useDialog()
   return (
     <>
@@ -389,9 +455,9 @@ function IntakeTable({ rows, names, sellers, reload }: { rows: Submission[]; nam
         <thead>
           <tr>
             <th>Item</th>
-            <th>Seller</th>
-            <th>Submitted</th>
-            <th>Last updated</th>
+            <SortTh sort={sort} k="seller">Seller</SortTh>
+            <SortTh sort={sort} k="submitted" first="desc">Submitted</SortTh>
+            <SortTh sort={sort} k="updated" first="desc">Last updated</SortTh>
             <th>Action</th>
           </tr>
         </thead>
@@ -500,8 +566,9 @@ function InboundInfo({ submissionId }: { submissionId: string }) {
 
 /** Boxes the hub is waiting on: receive one (with its details), give the seller more time, or lapse it. */
 function InboundTable({
-  rows, names, sellers, clock, reload,
+  rows, names, sellers, clock, sort, reload,
 }: {
+  sort: SortState<any>
   rows: Array<{ id: string; items: ConsignmentItem[] }>
   names: Map<string, string>
   sellers: Map<string, string>
@@ -515,11 +582,11 @@ function InboundTable({
       <table className="q__table">
         <thead>
           <tr>
-            <th>Item</th>
-            <th>Seller</th>
-            <th>Ship by</th>
-            <th>Status</th>
-            <th>Last updated</th>
+            <SortTh sort={sort} k="item">Item</SortTh>
+            <SortTh sort={sort} k="seller">Seller</SortTh>
+            <SortTh sort={sort} k="shipby">Ship by</SortTh>
+            <SortTh sort={sort} k="status">Status</SortTh>
+            <SortTh sort={sort} k="updated" first="desc">Last updated</SortTh>
             <th>Action</th>
           </tr>
         </thead>
@@ -610,8 +677,8 @@ function AssignSelect({ item, title, roster, reload, dialog }: { item: Consignme
 
 /** Received and in progress in one list, because it is one bench. */
 function InspectTable({
-  rows, names, roster, staff, onNotice, arrived, windowHours, reload,
-}: { rows: ConsignmentItem[]; names: Map<string, string>; roster: Technician[]; staff: boolean; onNotice: (n: { text: string; bad: boolean }) => void; arrived: Map<string, string | null>; windowHours: number; reload: () => void }) {
+  rows, names, roster, staff, onNotice, arrived, windowHours, sort, reload,
+}: { sort: SortState<any>; rows: ConsignmentItem[]; names: Map<string, string>; roster: Technician[]; staff: boolean; onNotice: (n: { text: string; bad: boolean }) => void; arrived: Map<string, string | null>; windowHours: number; reload: () => void }) {
   const navigate = useNavigate()
   const d = useDialog()
   // Bulk work (TG-203): pick several received units, assign them or send them to the bench in one go.
@@ -689,12 +756,12 @@ function InspectTable({
                 onChange={() => setPicked(allOn ? new Set() : new Set(selectable.map((i) => i.id)))} />
             </th>
           )}
-          <th>Item</th>
-          <th>Declared</th>
+          <SortTh sort={sort} k="item">Item</SortTh>
+          <SortTh sort={sort} k="declared">Declared</SortTh>
           <th>On the bench of</th>
-          <th>Waiting</th>
-          <th>Status</th>
-          <th>Last updated</th>
+          <SortTh sort={sort} k="waiting">Waiting</SortTh>
+          <SortTh sort={sort} k="status">Status</SortTh>
+          <SortTh sort={sort} k="updated" first="desc">Last updated</SortTh>
           <th>Action</th>
         </tr>
       </thead>
@@ -752,7 +819,7 @@ function InspectTable({
 }
 
 /** Graded items waiting on a price: the guided price, or one set by hand with the reason. */
-function PricingTable({ rows, names, reload }: { rows: ConsignmentItem[]; names: Map<string, string>; reload: () => void }) {
+function PricingTable({ rows, names, sort, reload }: { sort: SortState<any>; rows: ConsignmentItem[]; names: Map<string, string>; reload: () => void }) {
   const navigate = useNavigate()
   const d = useDialog()
   const label = (i: ConsignmentItem) => itemTitle(i, names) ?? i.internalSku
@@ -765,11 +832,11 @@ function PricingTable({ rows, names, reload }: { rows: ConsignmentItem[]; names:
       <table className="q__table">
         <thead>
           <tr>
-            <th>Item</th>
-            <th>Grade</th>
-            <th className="q__num">Asking</th>
-            <th className="q__num">Floor</th>
-            <th>Last updated</th>
+            <SortTh sort={sort} k="item">Item</SortTh>
+            <SortTh sort={sort} k="grade">Grade</SortTh>
+            <SortTh sort={sort} k="asking" first="desc" className="q__num">Asking</SortTh>
+            <SortTh sort={sort} k="floor" first="desc" className="q__num">Floor</SortTh>
+            <SortTh sort={sort} k="updated" first="desc">Last updated</SortTh>
             <th>Action</th>
           </tr>
         </thead>
@@ -830,7 +897,7 @@ function PriceByHandDialog({ item, title, facts, onClose, onDone }: { item: Cons
  * Live listings, repriced in a popup. The seller's floor is shown and the new
  * price held above it, because the backend refuses one under the floor.
  */
-function ListedTable({ rows, reload }: { rows: ManagedListing[]; reload: () => void }) {
+function ListedTable({ rows, sort, reload }: { sort: SortState<any>; rows: ManagedListing[]; reload: () => void }) {
   const navigate = useNavigate()
   const d = useDialog()
   return (
@@ -838,12 +905,12 @@ function ListedTable({ rows, reload }: { rows: ManagedListing[]; reload: () => v
       <table className="q__table">
         <thead>
           <tr>
-            <th>Item</th>
-            <th>Grade</th>
-            <th>Seller</th>
-            <th className="q__num">Floor</th>
-            <th className="q__num">Price</th>
-            <th>Last updated</th>
+            <SortTh sort={sort} k="item">Item</SortTh>
+            <SortTh sort={sort} k="grade">Grade</SortTh>
+            <SortTh sort={sort} k="seller">Seller</SortTh>
+            <SortTh sort={sort} k="floor" first="desc" className="q__num">Floor</SortTh>
+            <SortTh sort={sort} k="price" first="desc" className="q__num">Price</SortTh>
+            <SortTh sort={sort} k="updated" first="desc">Last updated</SortTh>
             <th>Reprice</th>
           </tr>
         </thead>
@@ -893,7 +960,7 @@ function RepriceDialog({ l, onClose, onDone }: { l: ManagedListing; onClose: () 
  * reaches the board unread: an unmoderated noticeboard on a marketplace becomes
  * a channel for off-platform deals within a week.
  */
-function RequestTable({ rows, reload }: { rows: ReviewRequest[]; reload: () => void }) {
+function RequestTable({ rows, sort, reload }: { sort: SortState<any>; rows: ReviewRequest[]; reload: () => void }) {
   const d = useDialog()
   const facts = (r: ReviewRequest): Array<[string, ReactNode]> => [
     ['Wanted', r.wanted], ['Up to', r.maxPriceMinor != null ? money(r.maxPriceMinor) : '—'], ['Note', r.note ? `“${r.note}”` : '—'],
@@ -903,10 +970,10 @@ function RequestTable({ rows, reload }: { rows: ReviewRequest[]; reload: () => v
       <table className="q__table">
         <thead>
           <tr>
-            <th>Wanted</th>
-            <th className="q__num">Up to</th>
-            <th>Asked</th>
-            <th>Last updated</th>
+            <SortTh sort={sort} k="wanted">Wanted</SortTh>
+            <SortTh sort={sort} k="upto" first="desc" className="q__num">Up to</SortTh>
+            <SortTh sort={sort} k="asked" first="desc">Asked</SortTh>
+            <SortTh sort={sort} k="updated" first="desc">Last updated</SortTh>
             <th>Action</th>
           </tr>
         </thead>

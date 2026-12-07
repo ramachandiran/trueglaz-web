@@ -7,6 +7,8 @@ import { QueueScreen } from '../components/QueueScreen'
 import { KpiCard, KpiRow } from '../components/KpiCard'
 import { Icon, ICONS } from '../components/StaffShell'
 import { useQueryState } from '../components/useQueryState'
+import { useSort, SortTh } from '../components/useSort'
+import { downloadCsv, ExportButton, rupees } from '../components/csv'
 import { ModelPhoto } from '../components/ModelPhoto'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { FactGrid } from '../components/SidePanel'
@@ -30,19 +32,20 @@ const TABS: { key: Tab; label: string; states: string[] }[] = [
   { key: 'closed', label: 'Closed', states: ['accepted'] },
 ]
 
-type SortKey = 'newest' | 'oldest' | 'price_high' | 'price_low'
-const SORTS: { key: SortKey; label: string }[] = [
-  { key: 'newest', label: 'Newest first' },
-  { key: 'oldest', label: 'Oldest first' },
-  { key: 'price_high', label: 'Price: high to low' },
-  { key: 'price_low', label: 'Price: low to high' },
-]
-/** Newest and oldest compare dates; the rest compare price, with the date breaking ties newest first. */
-function compare(sort: SortKey, a: { at: number; price: number }, b: { at: number; price: number }): number {
-  if (sort === 'oldest') return a.at - b.at
-  if (sort === 'price_high') return b.price - a.price || b.at - a.at
-  if (sort === 'price_low') return a.price - b.price || b.at - a.at
-  return b.at - a.at
+/** What each column sorts by. Newest first unless somebody asks otherwise (TG-263); the date is the last move on the line. */
+const LINE_SORTS: Record<string, (l: StaffOrderLine) => string | number | null | undefined> = {
+  item: (l) => l.title?.split('·')[0].trim(),
+  order: (l) => l.orderNumber,
+  shipment: (l) => l.courierCode ? `${courierName(l.courierCode)} ${l.trackingNumber ?? ''}` : null,
+  price: (l) => l.itemPriceMinor,
+  date: (l) => stamp(l) || null,
+}
+const CANCEL_SORTS: Record<string, (r: StaffCancelRow) => string | number | null | undefined> = {
+  item: (r) => r.itemLabel,
+  order: (r) => r.orderNumber,
+  price: (r) => r.amountMinor,
+  why: (r) => CANCEL_REASONS[r.request.reasonCode] ?? r.request.reasonCode,
+  asked: (r) => r.request.requestedAt,
 }
 
 /** Today in India, as the yyyy-mm-dd a date input wants. */
@@ -89,9 +92,9 @@ export function FulfilmentPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [search, setSearch] = useQueryState('q')
   const [page, setPage] = useState(1)
-  // Newest first unless somebody asks otherwise (TG-263); kept in the address like the tab.
-  const [sortParam, setSortParam] = useQueryState('sort', 'newest')
-  const sort = (SORTS.some((x) => x.key === sortParam) ? sortParam : 'newest') as SortKey
+  // Newest first unless somebody asks otherwise (TG-263); the column and its direction are kept in the address like the tab.
+  const lineSort = useSort<StaffOrderLine>(LINE_SORTS, { key: 'date', dir: 'desc' }, () => setPage(1))
+  const cancelSort = useSort<StaffCancelRow>(CANCEL_SORTS, { key: 'asked', dir: 'desc' }, () => setPage(1))
   // A line opens as its own page (TG-264). An old link that still says ?open=<line> lands there.
   const [openParam] = useQueryState('open')
   const nav = useNavigate()
@@ -113,17 +116,12 @@ export function FulfilmentPage() {
   }, [all.data]) // eslint-disable-line react-hooks/exhaustive-deps
   const count = (t: Tab) => t === 'cancel' ? (cancels.data?.length ?? 0)
     : rows.filter((l) => inTabRule(t, l)).length
-  const cancelRows = (cancels.data ?? []).filter((r) => {
+  const cancelRows = cancelSort.apply((cancels.data ?? []).filter((r) => {
     const t = search.trim().toLowerCase()
     return !t || [r.orderNumber, r.itemSku, r.itemLabel, r.buyerName, r.request.note].some((v) => v?.toLowerCase().includes(t))
-  }).sort((a, b) => compare(sort,
-    { at: new Date(a.request.requestedAt ?? 0).getTime() || 0, price: a.amountMinor },
-    { at: new Date(b.request.requestedAt ?? 0).getTime() || 0, price: b.amountMinor }))
-  const inTab = useMemo(() => {
-    return rows.filter((l) => inTabRule(tab, l))
-      .sort((a, b) => compare(sort, { at: stamp(a), price: a.itemPriceMinor }, { at: stamp(b), price: b.itemPriceMinor }))
-  }, [rows, tab, sort])
-  const filtered = inTab.filter((l) => {
+  }))
+  const inTab = useMemo(() => rows.filter((l) => inTabRule(tab, l)), [rows, tab])
+  const filtered = lineSort.apply(inTab).filter((l) => {
     const t = search.trim().toLowerCase()
     if (!t) return true
     return [l.orderNumber, l.internalSku, l.title, l.buyerName, l.trackingNumber, courierName(l.courierCode)]
@@ -153,14 +151,8 @@ export function FulfilmentPage() {
         tabs={TABS.map((t) => ({ key: t.key, label: t.label, count: count(t.key) }))}
         active={tab}
         onTab={(k) => { setTab(k as Tab); setPage(1); setNotice(null) }}
-        actions={
-          <label className="ful__sort">
-            <span>Sort by</span>
-            <select value={sort} onChange={(e) => { setSortParam(e.target.value); setPage(1) }} aria-label="Sort the list">
-              {SORTS.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
-            </select>
-          </label>
-        }
+        headActions={<ExportButton shown={listLen} total={isCancel ? (cancels.data?.length ?? 0) : inTab.length}
+          onExport={() => isCancel ? exportCancels(cancelRows) : exportLines(filtered, tab)} />}
         search={search}
         onSearch={(v) => { setSearch(v); setPage(1) }}
         searchPlaceholder="Search by order, SKU, item, buyer or tracking…"
@@ -197,7 +189,13 @@ export function FulfilmentPage() {
         {isCancel ? (
           <table className="q__table ful">
             <thead>
-              <tr><th>Item</th><th>Order</th><th>Why</th><th>Where it is</th><th className="ful__act">Decision</th></tr>
+              <tr>
+                <SortTh sort={cancelSort} k="item">Item</SortTh>
+                <SortTh sort={cancelSort} k="order">Order</SortTh>
+                <SortTh sort={cancelSort} k="why">Why</SortTh>
+                <th>Where it is</th>
+                <th className="ful__act">Decision</th>
+              </tr>
             </thead>
             <tbody>
               {shownCancels.map((r) => (
@@ -240,10 +238,11 @@ export function FulfilmentPage() {
         <table className="q__table ful">
           <thead>
             <tr>
-              <th>Item</th>
-              <th>Order</th>
-              {tab !== 'open' && <th>Shipment</th>}
-              <th>{tab === 'open' ? 'Ordered' : tab === 'closed' ? 'Closed' : 'Updated'}</th>
+              <SortTh sort={lineSort} k="item">Item</SortTh>
+              <SortTh sort={lineSort} k="order">Order</SortTh>
+              <SortTh sort={lineSort} k="price" first="desc" className="q__num">Price</SortTh>
+              {tab !== 'open' && <SortTh sort={lineSort} k="shipment">Shipment</SortTh>}
+              <SortTh sort={lineSort} k="date" first="desc">{tab === 'open' ? 'Ordered' : tab === 'closed' ? 'Closed' : 'Updated'}</SortTh>
               <th className="ful__act">Action</th>
             </tr>
           </thead>
@@ -262,8 +261,9 @@ export function FulfilmentPage() {
                   </td>
                   <td>
                     <div className="tg-mono">{l.orderNumber ?? '—'}</div>
-                    <div className="tg-muted ful__small">{l.buyerName ?? 'Buyer'} · {money(l.itemPriceMinor)}</div>
+                    <div className="tg-muted ful__small">{l.buyerName ?? 'Buyer'}</div>
                   </td>
+                  <td className="q__num">{money(l.itemPriceMinor)}</td>
                   {tab !== 'open' && <td className="ful__small">
                     {l.courierCode ? (
                       <>
@@ -655,4 +655,20 @@ export function FulfilmentRecordPage() {
       {dialog?.kind === 'cancel-decline' && <DeclineCancelDialog row={dialog.row} onClose={() => setDialog(null)} onDone={finished} />}
     </div>
   )
+}
+
+/** The lines on screen, in the order on screen: what the courier spend and the sales were. */
+function exportLines(rows: StaffOrderLine[], tab: string) {
+  downloadCsv(`fulfilment-${tab}`,
+    ['Order', 'SKU', 'Item', 'Buyer', 'Price (INR)', 'State', 'Courier', 'Tracking', 'Courier cost (INR)', 'Ordered', 'Dispatched', 'Delivered', 'Closed'],
+    rows.map((l) => [l.orderNumber, l.internalSku, l.title?.split('·')[0].trim(), l.buyerName, rupees(l.itemPriceMinor), l.state,
+      l.courierCode ? courierName(l.courierCode) : '', l.trackingNumber, rupees(l.courierCostMinor),
+      l.orderedAt, l.dispatchedAt, l.deliveredAt, l.acceptedAt]))
+}
+
+function exportCancels(rows: StaffCancelRow[]) {
+  downloadCsv('fulfilment-cancellations',
+    ['Order', 'SKU', 'Item', 'Buyer', 'Amount (INR)', 'Reason', 'Note', 'Asked', 'Where it is'],
+    rows.map((r) => [r.orderNumber, r.itemSku, r.itemLabel, r.buyerName, rupees(r.amountMinor),
+      CANCEL_REASONS[r.request.reasonCode] ?? r.request.reasonCode, r.request.note, r.request.requestedAt, r.lineState]))
 }

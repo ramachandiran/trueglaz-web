@@ -354,3 +354,10 @@ button.c-kpi2 { text-align: left; font: inherit; color: inherit; width: 100%; }
 .ops__gear .tg-mono, .q__table td .tg-mono { white-space: nowrap; }
 .q__table td:has(> .ops__model) { min-width: 200px; }
 .q__table select.tg-select { min-width: 180px; max-width: 100%; }
+
+/* A card's heading with an action at its right: "Ready to send (4)" and Export. */
+.c-sechead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.c-sechead .ops__subtitle { margin: 0; }
+
+/* Approve and Open side by side in a Money row. */
+.money__acts { display: inline-flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }

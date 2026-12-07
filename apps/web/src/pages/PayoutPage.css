@@ -1,0 +1,43 @@
+/* The payout record (TG-283): the seller's checks, the transfer panel, the amount and the ledger. */
+.pay__sub { margin: 0 0 10px; font-size: 13px; }
+
+.pay__checks { list-style: none; margin: 14px 0 0; padding: 0; border: 1px solid var(--tg-border); border-radius: 14px; overflow: hidden; background: var(--tg-bg-raised); }
+.pay__checks li { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-top: 1px solid var(--tg-border); }
+.pay__checks li:first-child { border-top: 0; }
+.pay__checks li > div { flex: 1; min-width: 0; }
+.pay__checks b { display: block; font-weight: 600; }
+.pay__checks small { display: block; color: var(--tg-text-muted); font-size: 12.5px; }
+.pay__ic { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; background: var(--tg-good); }
+.pay__ic--open { background: var(--tg-bad); }
+.pay__ic--waiting { background: var(--tg-warn); }
+
+.pay__ok { color: var(--tg-good); font-weight: 600; }
+.pay__warn { color: var(--tg-bad); font-weight: 600; }
+
+.pay__math { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.pay__math th, .pay__math td { padding: 10px 0; border-top: 1px solid var(--tg-border); font-weight: 400; text-align: left; vertical-align: top; }
+.pay__math tr:first-child th, .pay__math tr:first-child td { border-top: 0; }
+.pay__math th small { display: block; color: var(--tg-text-muted); font-size: 12.5px; }
+.pay__math td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pay__math-total th, .pay__math-total td { font-weight: 600; font-size: 16px; border-top: 2px solid var(--tg-text); padding-top: 12px; }
+
+.pay__xfer { margin-top: 16px; border: 1.5px solid var(--tg-cta, #ff6b35); border-radius: 14px; padding: 14px 16px; background: color-mix(in srgb, var(--tg-cta, #ff6b35) 6%, var(--tg-bg-raised)); }
+.pay__xfer h3 { margin: 0 0 10px; font-size: 15px; }
+.pay__xfer .pay__xfer-open { margin: 0; padding: 0; border: 0; }
+.pay__acct { margin: 0; display: grid; gap: 6px; }
+.pay__row { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.pay__k { color: var(--tg-text-muted); font-size: 13px; }
+.pay__v { font-size: 15px; overflow-wrap: anywhere; }
+.pay__ref { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.pay__ref label { font-weight: 600; font-size: 13px; width: 100%; }
+.pay__ref input { flex: 1 1 260px; min-width: 0; }
+
+.pay__txn + .pay__txn { margin-top: 18px; }
+.pay__txn h3 { margin: 0 0 8px; font-size: 14.5px; }
+.pay__txn h3 small { color: var(--tg-text-muted); font-weight: 400; margin-left: 8px; }
+
+@media (max-width: 640px) {
+  .pay__row { grid-template-columns: minmax(0, 1fr) auto; }
+  .pay__k { grid-column: 1 / -1; }
+  .pay__checks li { flex-wrap: wrap; }
+}
