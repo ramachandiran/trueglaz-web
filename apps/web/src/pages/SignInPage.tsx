@@ -419,6 +419,11 @@ export function SignInPage() {
               </p>
               </>}
 
+              <p className="tg-muted signin__hint">
+                By creating an account you confirm you are 18 or older and agree to our{' '}
+                <a href="/terms" target="_blank" rel="noopener noreferrer">Terms</a> and{' '}
+                <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy policy</a>.
+              </p>
               <button
                 className="tg-button tg-button--primary signin__submit"
                 disabled={

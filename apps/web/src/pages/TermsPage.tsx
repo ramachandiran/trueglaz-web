@@ -198,7 +198,7 @@ export function TermsPage() {
       <section id="general" className="legal__section">
         <h2>Part C: General terms</h2>
         <ul>
-          <li><strong>Your data.</strong> We use your personal details only to run your account, orders and payouts, and to meet legal duties. You can ask us to delete your account at any time; see <Link to="/delete-account">Delete your account</Link>.</li>
+          <li><strong>Your data.</strong> We use your personal details only to run your account, orders and payouts, and to meet legal duties. You can ask us to delete your account at any time; see <Link to="/delete-account">Delete your account</Link>. How we handle your data is set out in our <Link to="/privacy">Privacy policy</Link>.</li>
           <li><strong>Fair use.</strong> Do not misuse the site or app, interfere with its security, or use it for anything unlawful. We may suspend accounts that do.</li>
           <li><strong>Our responsibility.</strong> We are responsible for the accuracy of our grading and listings and for items while they are in our custody. We are not responsible for losses we could not reasonably foresee. Nothing in these terms limits rights you have under Indian consumer law.</li>
           <li><strong>Changes.</strong> We may update these terms. The date at the top shows the latest version. Orders and consignments already under way keep the terms that applied when they started.</li>
