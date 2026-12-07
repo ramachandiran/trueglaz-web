@@ -22,7 +22,7 @@ export function RecordHead({ sku, order, title, chips, figures }: {
     <section className="c-card orr__head" aria-label="Order">
       <div>
         <p className="orr__sku tg-mono">{sku} <span aria-hidden="true">·</span> order {order}</p>
-        <h2 className="orr__title">{title}</h2>
+        <h1 className="orr__title">{title}</h1>
         <div className="orr__chips">{chips}</div>
       </div>
       <dl className="orr__figs">

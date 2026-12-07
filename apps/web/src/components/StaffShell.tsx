@@ -219,7 +219,7 @@ export function StaffShell() {
         <a className="skip-link" href="#main">Skip to content</a>
         <aside className="staff-side" aria-label="Console navigation">
           <div className="staff-side__brand">
-            <Link to="/admin" className="staff-side__logo" aria-label="TrueGlaz console home">
+            <Link to="/admin" className="staff-side__logo" aria-label="TrueGlaz Console home">
               <span className="staff-side__markbox"><LogoMark className="staff-side__mark" /></span>
               <span className="staff-side__word"><b>TrueGlaz</b><small>Console</small></span>
             </Link>

@@ -19,7 +19,7 @@ const ACCEPT = 'application/pdf,image/jpeg,image/png'
 const MAX_BYTES = 10 * 1024 * 1024
 
 /** Open a private document (invoice or policy) in a new tab via a short-lived link. */
-export async function openInsuranceDocument(docId: string) {
+export async function openInsuranceDocument(docId: string, onError: (message: string) => void) {
   // Opened first, filled after: a tab opened after an await is a popup to the browser.
   const tab = window.open('', '_blank')
   try {
@@ -28,7 +28,7 @@ export async function openInsuranceDocument(docId: string) {
     else window.location.href = url
   } catch (e) {
     tab?.close()
-    window.alert(e instanceof ApiError ? e.message : 'Could not open that document')
+    onError(e instanceof ApiError ? e.message : 'Could not open that document')
   }
 }
 
@@ -106,7 +106,7 @@ export function CoverStrip({ item, onQuote, onAddPolicy, onClaimHelp, onChanged 
           <span className="cover__hint">{p.insurerName ?? 'Insurer'} · {money(p.sumInsuredMinor)} · until {dateOnly(p.expiresOn)}</span>
         </div>
         <div className="cover__acts">
-          {p.documentId && <button className="cover__link" onClick={() => openInsuranceDocument(p.documentId!)}>Policy document</button>}
+          {p.documentId && <button className="cover__link" onClick={() => openInsuranceDocument(p.documentId!, setFailed)}>Policy document</button>}
           <button className="cover__link" onClick={onClaimHelp}>How to claim</button>
           {renewSoon && <button className="tg-button tg-button--small tg-button--primary" onClick={onAddPolicy}>Add renewed policy</button>}
         </div>

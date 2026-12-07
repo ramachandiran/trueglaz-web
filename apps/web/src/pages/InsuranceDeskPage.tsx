@@ -315,7 +315,7 @@ function Detail({ id, onChanged }: { id: string; onChanged: () => void }) {
           },
           {
             label: 'Invoice', value: x.invoice?.kind === 'upload' && x.invoice.documentId
-              ? <button type="button" className="c-btn c-btn--sm" onClick={() => openInsuranceDocument(x.invoice!.documentId!)}><Icon d={ICONS.audit} /> {x.invoice.label}</button>
+              ? <button type="button" className="c-btn c-btn--sm" onClick={() => openInsuranceDocument(x.invoice!.documentId!, setErr)}><Icon d={ICONS.audit} /> {x.invoice.label}</button>
               : x.invoice?.kind === 'trueglaz' && x.invoice.invoiceId
                 ? <button type="button" className="c-btn c-btn--sm" onClick={() => openTrueglazInvoice(x.invoice!.invoiceId!)}><Icon d={ICONS.audit} /> {x.invoice.label}</button>
                 : '—',
@@ -337,7 +337,7 @@ function Detail({ id, onChanged }: { id: string; onChanged: () => void }) {
           <FactGrid facts={[
             { label: 'Insurer', value: sp.insurerName },
             { label: 'Policy number', value: <span className="tg-mono">{sp.policyNo}</span> },
-            { label: 'Document', value: sp.documentId ? <button type="button" className="c-btn c-btn--sm" onClick={() => openInsuranceDocument(sp.documentId!)}><Icon d={ICONS.audit} /> Open policy</button> : '—', wide: true },
+            { label: 'Document', value: sp.documentId ? <button type="button" className="c-btn c-btn--sm" onClick={() => openInsuranceDocument(sp.documentId!, setErr)}><Icon d={ICONS.audit} /> Open policy</button> : '—', wide: true },
           ]} />
           {r.status === 'policy_uploaded' && (
             <>

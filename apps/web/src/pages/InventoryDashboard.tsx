@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   gradeStaffText,
   api, money, useApi, useSession, isStaff,
@@ -8,6 +8,7 @@ import {
 import { planMove, type Planned } from '../components/NextActions'
 import { ModelPhoto } from '../components/ModelPhoto'
 import { QueueScreen } from '../components/QueueScreen'
+import { rowOpen } from '../components/rowOpen'
 import { pageOf, useClearParams, useQueryState } from '../components/useQueryState'
 import { useStaffHome } from '../components/consoleTitle'
 import { useSearchParams } from 'react-router-dom'
@@ -62,6 +63,7 @@ const BENCH_STATES = ['RECEIVED', 'IN_INSPECTION', 'RE_INSPECTION', 'RETURN_RECE
 
 export function InventoryDashboard() {
   const { session } = useSession()
+  const nav = useNavigate()
   // All of it in the address (TG-126): a Control room widget opens this list
   // with ?state=, ?ids= or ?sold= and a label, and the tab, search and page
   // survive a reload or a pasted link.
@@ -224,7 +226,7 @@ export function InventoryDashboard() {
         </thead>
         <tbody>
           {paginatedItems.map((item) => (
-            <tr key={item.id}>
+            <tr key={item.id} {...rowOpen(() => nav(`/items/${item.id}`))}>
               <td>
                 <span className="inv__photo">
                   <ModelPhoto modelId={item.productModelId} kind="gear" size="mini" alt="" badge={false} />

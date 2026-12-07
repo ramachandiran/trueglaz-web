@@ -18,7 +18,7 @@
 .staff-shell h2 { font-weight: 600; }
 
 /* -- grid ------------------------------------------------------------------ */
-.c-stack { display: grid; gap: 24px; align-content: start; }
+.c-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-content: start; }
 .c-grid { display: grid; gap: 24px; }
 .c-grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .c-grid--3 { grid-template-columns: 1.1fr 1fr 1fr; }
@@ -117,8 +117,9 @@ a.c-hit:hover .c-kpi__go, a.c-hit:focus-visible .c-kpi__go { opacity: 1; }
 }
 .c-row:last-child { border-bottom: 0; }
 a.c-row:hover .c-row__title { color: var(--tg-accent-text); }
-.c-row__main { flex: 1; min-width: 0; }
-.c-row__title { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-row__main { flex: 1; min-width: 96px; }
+/* Titles wrap to two lines rather than cutting off at three letters (TG-274). */
+.c-row__title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-weight: 600; overflow: hidden; overflow-wrap: anywhere; }
 .c-row__meta { display: block; color: var(--tg-text-muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .c-row__side { color: var(--tg-text-muted); font-size: 12.5px; white-space: nowrap; }
 .c-thumb { width: 46px; height: 46px; border-radius: 10px; background: #fff; border: 1px solid var(--tg-border); overflow: hidden; flex: none; display: grid; place-items: center; }
@@ -328,3 +329,19 @@ button.c-kpi2 { text-align: left; font: inherit; color: inherit; width: 100%; }
 .q__table tbody tr.q__row--click:hover td,
 .c-table tbody tr.q__row--click:hover td { background: var(--tg-bg-hover); }
 .c-table tbody tr.q__row--click { cursor: pointer; }
+
+/* Narrow screens (TG-275): nothing may push the page sideways. */
+@media (max-width: 1024px) {
+  /* a table that is not already inside a scrolling box scrolls on its own */
+  :not(.q__table-container):not(.c-table-wrap) > .q__table { display: block; position: relative; max-width: 100%; overflow-x: auto; }
+}
+@media (max-width: 720px) {
+  /* a long row of tabs scrolls inside its own strip instead of wrapping or widening the page */
+  .c-tabs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+  .c-tabs__tab { flex: none; }
+}
+
+/* Inspection and the other queues: units, names and the assign list stay readable (TG-275). */
+.ops__gear .tg-mono, .q__table td .tg-mono { white-space: nowrap; }
+.q__table td:has(> .ops__model) { min-width: 200px; }
+.q__table select.tg-select { min-width: 180px; max-width: 100%; }

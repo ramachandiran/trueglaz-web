@@ -54,6 +54,9 @@ export function StaffHomePage() {
   const cur = months[months.length - (period === 'this' ? 1 : 2)]
   const prev = months[months.length - (period === 'this' ? 2 : 3)]
   const monthLabel = (m?: SalesPoint, style: 'short' | 'long' = 'short') => m ? monthName(m.period, style) : ''
+  // This month is still running, so a percentage against a finished month would
+  // mislead (5 days of December against all of November); show the plain figure.
+  const partial = period === 'this'
   const listedWeek = data.last7.reduce((n, d) => n + d.listed, 0)
 
   return (
@@ -61,9 +64,9 @@ export function StaffHomePage() {
       {head}
       <section className="c-kpis" aria-label="Headline figures">
         <Kpi to={cur ? soldHref(cur.period, 'month') : '/admin/inventory'} icon={ICONS.rupee} on title={period === 'this' ? 'Sales this month' : `Sales in ${monthLabel(cur, 'long')}`}
-          value={cur ? money(cur.salesMinor) : '—'} chip={<Delta cur={cur?.salesMinor} prev={prev?.salesMinor} />} note={prev ? `vs ${monthLabel(prev)}` : ''} />
+          value={cur ? money(cur.salesMinor) : '—'} chip={partial ? undefined : <Delta cur={cur?.salesMinor} prev={prev?.salesMinor} />} note={prev ? (partial ? `${monthLabel(prev)} in full: ${money(prev.salesMinor)}` : `vs ${monthLabel(prev)}`) : ''} />
         <Kpi to={cur ? soldHref(cur.period, 'month') : '/admin/inventory'} icon={ICONS.bag} title="Units sold"
-          value={cur ? String(cur.units) : '—'} chip={<Delta cur={cur?.units} prev={prev?.units} />} note={prev ? `vs ${monthLabel(prev)}` : ''} />
+          value={cur ? String(cur.units) : '—'} chip={partial ? undefined : <Delta cur={cur?.units} prev={prev?.units} />} note={prev ? (partial ? `${monthLabel(prev)} in full: ${prev.units}` : `vs ${monthLabel(prev)}`) : ''} />
         <Kpi to={inv('On sale now', ['LISTED', 'RESERVED'])} icon={ICONS.tag} title="On sale now"
           value={String(t.onSaleCount)} chip={<span className="c-chip2 c-chip2--good"><Icon d={ICONS.up} /> {listedWeek} this week</span>} note={`${money(t.onSaleValueMinor)} of stock`} />
         <Kpi to="/admin/fulfilment?tab=open" icon={ICONS.fulfilment} title="Orders to dispatch"
@@ -336,7 +339,7 @@ function SlaGauge({ sla }: { sla: InspectionSla | null }) {
         aria-label={pct == null ? 'Nothing inspected yet this month' : `${pct}% of this month's inspections finished within ${sla?.windowHours} hours`}>
         {Array.from({ length: n }, (_, i) => <path key={i} d={seg(i)} className={tone(i)} />)}
         <text x={cxy.x} y={cxy.y - 14} textAnchor="middle" className="home__gauge-n">{pct == null ? '—' : `${pct}%`}</text>
-        <text x={cxy.x} y={cxy.y + 8} textAnchor="middle" className="home__gauge-l">inspected within {sla?.windowHours ?? 48} h</text>
+        <text x={cxy.x} y={cxy.y + 8} textAnchor="middle" className="home__gauge-l">{pct == null ? 'none finished this month' : `inspected within ${sla?.windowHours ?? 48} h`}</text>
       </svg>
       {sla && (
         <>
