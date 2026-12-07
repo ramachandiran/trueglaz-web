@@ -102,8 +102,6 @@
 }
 .am__drop strong { color: var(--tg-text); font-size: var(--tg-text-md); }
 .am__drop--over { border-color: var(--tg-accent); background: var(--tg-accent-soft); }
-.am__table { width: 100%; border-collapse: collapse; font-size: var(--tg-text-sm); }
-.am__table th, .am__table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--tg-border); }
 .am__table td.tg-mono { word-break: break-all; }
 .am__row--done td:last-child { color: var(--tg-good); font-weight: var(--tg-weight-medium); }
 .am__row--error td:last-child { color: var(--tg-bad); }

@@ -301,7 +301,7 @@ function BulkUpload({ models, onDone }: { models: AdminModelRow[]; onDone: () =>
 
       {rows.length > 0 && (
         <>
-          <table className="am__table">
+          <div className="c-table-wrap"><table className="c-table am__table">
             <thead><tr><th>File</th><th>Model</th><th>Status</th></tr></thead>
             <tbody>
               {rows.map((r, i) => (
@@ -312,7 +312,7 @@ function BulkUpload({ models, onDone }: { models: AdminModelRow[]; onDone: () =>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           <div className="am__actions">
             <button className="tg-button tg-button--primary" disabled={running || ready === 0} onClick={start}>
               {running ? 'Uploading…' : `Upload ${ready} matched`}

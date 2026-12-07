@@ -1,0 +1,19 @@
+.jl { list-style: none; margin: 14px 0 6px; padding: 0; display: flex; }
+.jl__step { flex: 1; position: relative; padding-right: 8px; min-width: 0; }
+.jl__node { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; position: relative; z-index: 1;
+  background: var(--tg-bg-raised); border: 2px solid var(--tg-border-strong, #b9b49a); color: transparent; }
+.jl__step:not(:last-child)::after { content: ""; position: absolute; top: 13px; left: 28px; right: 0; height: 2px; background: var(--tg-border-strong, #d8d3b9); }
+.jl__step--done .jl__node { background: var(--tg-good); border-color: var(--tg-good); color: #fff; }
+.jl__step--done:not(:last-child)::after { background: var(--tg-good); }
+.jl__step--current .jl__node { background: var(--tg-cta); border-color: var(--tg-cta); color: #fff; box-shadow: 0 0 0 5px color-mix(in srgb, var(--tg-cta) 25%, transparent); }
+.jl__step--bad .jl__node { background: var(--tg-bad); border-color: var(--tg-bad); color: #fff; }
+.jl__text { display: block; margin-top: 8px; }
+.jl__text b { display: block; font-size: 13px; }
+.jl__text small { display: block; color: var(--tg-text-muted); font-size: 12px; overflow-wrap: anywhere; }
+.jl__step--upcoming .jl__text b { color: var(--tg-text-muted); font-weight: 500; }
+@media (max-width: 640px) {
+  .jl { flex-direction: column; }
+  .jl__step { display: grid; grid-template-columns: 28px 1fr; column-gap: 10px; padding: 0 0 12px; }
+  .jl__step:not(:last-child)::after { top: 28px; left: 13px; right: auto; width: 2px; height: calc(100% - 28px); }
+  .jl__text { margin-top: 2px; }
+}

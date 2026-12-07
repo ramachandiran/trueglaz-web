@@ -14,19 +14,19 @@ const GROUPS: { key: string; label: string }[] = [
  * What a person has done (TG-248): four numbers, then a timeline by day, newest first, in words.
  * Read from the records themselves; never an account number, PAN or Aadhaar.
  */
-export function PersonActivity({ userId }: { userId: string }) {
+export function PersonActivity({ userId, hideStats = false }: { userId: string; hideStats?: boolean }) {
   const [group, setGroup] = useState('')
   const a = useApi(() => api.staffActivity(userId, group || undefined), [userId, group])
   const s = a.data?.stats
   const days = groupByDay(a.data?.events ?? [])
   return (
     <div className="pact">
-      <dl className="pact__stats">
+      {!hideStats && <dl className="pact__stats">
         <div><dd>{s?.unitsConsigned ?? '–'}</dd><dt>Units consigned</dt></div>
         <div><dd>{s?.ordersBought ?? '–'}</dd><dt>Orders bought</dt></div>
         <div><dd>{s ? money(s.soldMinor) : '–'}</dd><dt>Sold for</dt></div>
         <div><dd>{s?.openRequests ?? '–'}</dd><dt>Open requests</dt></div>
-      </dl>
+      </dl>}
       <div className="pact__chips" role="group" aria-label="Show">
         {GROUPS.map((g) => (
           <button key={g.key} type="button" className={`pact__chip${group === g.key ? ' is-on' : ''}`} aria-pressed={group === g.key} onClick={() => setGroup(g.key)}>{g.label}</button>

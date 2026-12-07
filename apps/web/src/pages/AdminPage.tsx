@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useMemo, useState } from 'react'
 import { api, ApiError, dateOnly, dateTime, money, useApi, type InventoryRow, type PayoutDestination, type PayoutQueueRow, type RefundDue, type KycReview } from '@trueglaz/core'
 import { Empty, ErrorNote, Loading } from '../components/ui'
+import { TableFoot } from '../components/TableFoot'
 import { KycDocuments } from '../components/KycDocuments'
 import { PageHead } from '../components/PageHead'
 import { KpiCard, KpiRow } from '../components/KpiCard'
@@ -109,6 +110,7 @@ export function AdminPage() {
             )}
             <PayoutSection
               id="payouts-approved"
+              status={{ label: 'Approved', tone: 'good' }}
               title="Approved — ready to transfer"
               blurb="Paying marks the transfer and clears the seller's balance."
               state={approved}
@@ -118,6 +120,7 @@ export function AdminPage() {
 
             <PayoutSection
               id="payouts-pending"
+              status={{ label: 'Needs sign-off', tone: 'warn' }}
               title="Waiting on approval"
               blurb="Above the auto-release threshold, so a human signs them off."
               state={pending}
@@ -131,6 +134,7 @@ export function AdminPage() {
 
             <PayoutSection
               id="payouts-held"
+              status={{ label: 'On hold', tone: 'bad' }}
               title="On hold"
               blurb="Held because the seller has no verified payout account."
               state={onHold}
@@ -279,34 +283,55 @@ function payoutLabel(p: PayoutQueueRow): string {
   return parts.length > 0 ? parts.join(' · ') : `payout ${p.id.slice(0, 8)}`
 }
 
+const PAYOUTS_PER_PAGE = 25
+
 function PayoutSection({
-  id, title, blurb, state, busy, render,
+  id, title, blurb, state, busy, render, status,
 }: {
   id: string; title: string; blurb: string
   state: ReturnType<typeof useApi<PayoutQueueRow[]>>
   busy: string | null
   render: (p: PayoutQueueRow) => React.ReactNode
+  /** The chip each row carries, in the console's one set of colours. */
+  status: { label: string; tone: 'good' | 'warn' | 'bad' }
 }) {
+  const [page, setPage] = useState(1)
   if (state.loading) return null
-  const rows = state.data ?? []
-  if (rows.length === 0) return null
+  const all = state.data ?? []
+  if (all.length === 0) return null
+  const pages = Math.max(1, Math.ceil(all.length / PAYOUTS_PER_PAGE))
+  const current = Math.min(page, pages)
+  const rows = all.slice((current - 1) * PAYOUTS_PER_PAGE, current * PAYOUTS_PER_PAGE)
   return (
     <section className="tg-card ops__card" id={id}>
-      <h2 className="ops__subtitle">{title} ({rows.length})</h2>
+      <h2 className="ops__subtitle">{title} ({all.length})</h2>
       <p className="tg-muted ops__fineprint">{blurb}</p>
-      {rows.map((p) => (
-        <div key={p.id} className="ops__inbound">
-          <div>
-            <strong>{p.sellerName ?? 'Unknown seller'}</strong>
-            <span className="tg-muted"> · {payoutLabel(p)}</span>
-            <br />
-            <span className="tg-muted">gross {money(p.grossMinor)} · </span>
-            <strong>net {money(p.netMinor)}</strong>
-            {p.holdReasonCode && <span className="tg-badge tg-badge--warn">{p.holdReasonCode.replace(/_/g, ' ')}</span>}
-          </div>
-          <span aria-busy={busy === p.id}>{render(p)}</span>
-        </div>
-      ))}
+      <div className="c-table-wrap">
+        <table className="c-table">
+          <thead>
+            <tr><th>Seller and unit</th><th>Order</th><th className="c-num">Gross</th><th className="c-num">Net to seller</th><th>Status</th><th><span className="tg-visually-hidden">Action</span></th></tr>
+          </thead>
+          <tbody>
+            {rows.map((p) => (
+              <tr key={p.id}>
+                <td className="c-wrap">
+                  <b>{p.sellerName ?? 'Unknown seller'}</b>
+                  <span className="c-sub">{[p.itemTitle, p.itemSku].filter(Boolean).join(' · ') || `payout ${p.id.slice(0, 8)}`}</span>
+                </td>
+                <td className="tg-mono">{p.orderNumber ?? '—'}</td>
+                <td className="c-num">{money(p.grossMinor)}</td>
+                <td className="c-num"><b>{money(p.netMinor)}</b></td>
+                <td>
+                  <span className={`c-chip2 c-chip2--${status.tone}`}>{status.label}</span>
+                  {p.holdReasonCode && <span className="c-sub">{p.holdReasonCode.replace(/_/g, ' ')}</span>}
+                </td>
+                <td aria-busy={busy === p.id}>{render(p)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <TableFoot page={current} pages={pages} perPage={PAYOUTS_PER_PAGE} total={all.length} onPage={setPage} />
+      </div>
     </section>
   )
 }
@@ -364,42 +389,51 @@ function RefundsDue({ due, onChanged }: { due: ReturnType<typeof useApi<RefundDu
           : "Orders cancelled after the buyer paid. Refund each in the gateway's dashboard, then enter the gateway's reference here to clear it from escrow."}
       </p>
       {error && <p className="ops__error" role="alert">{error}</p>}
-      {rows.map((r) => (
-        <div key={r.orderId} className="ops__inbound">
-          <div>
-            <span className="tg-mono">{r.orderNumber}</span>
-            {r.sku && <span className="tg-muted"> · {r.sku}</span>}
-            <strong> {money(r.amountMinor)}</strong>
-            {r.paidAt && <span className="tg-muted"> · paid {dateTime(r.paidAt)}</span>}
-          </div>
-          <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {viaGateway && (
-              <button
-                className="tg-button tg-button--primary"
-                style={{ whiteSpace: 'nowrap' }}
-                disabled={busy === r.orderId}
-                onClick={() => refundThroughGateway(r.orderId, r.orderNumber, r.amountMinor)}
-              >
-                {busy === r.orderId ? 'Refunding…' : `Refund through ${gatewayName}`}
-              </button>
-            )}
-            <input
-              className="tg-input"
-              placeholder="Gateway refund reference"
-              value={refs[r.orderId] ?? ''}
-              onChange={(e) => setRefs({ ...refs, [r.orderId]: e.target.value })}
-            />
-            <button
-              className={`tg-button${viaGateway ? '' : ' tg-button--primary'}`}
-              style={{ whiteSpace: 'nowrap' }}
-              disabled={busy === r.orderId || !(refs[r.orderId] ?? '').trim()}
-              onClick={() => record(r.orderId)}
-            >
-              Record refund
-            </button>
-          </span>
-        </div>
-      ))}
+      <div className="c-table-wrap">
+        <table className="c-table">
+          <thead>
+            <tr><th>Order and unit</th><th className="c-num">Amount</th><th>Paid</th><th><span className="tg-visually-hidden">Refund</span></th></tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.orderId}>
+                <td className="c-wrap"><b className="tg-mono">{r.orderNumber}</b>{r.sku && <span className="c-sub tg-mono">{r.sku}</span>}</td>
+                <td className="c-num"><b>{money(r.amountMinor)}</b></td>
+                <td>{r.paidAt ? dateTime(r.paidAt) : '—'}</td>
+                <td className="c-wrap">
+                  <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    {viaGateway && (
+                      <button
+                        className="tg-button tg-button--primary"
+                        style={{ whiteSpace: 'nowrap' }}
+                        disabled={busy === r.orderId}
+                        onClick={() => refundThroughGateway(r.orderId, r.orderNumber, r.amountMinor)}
+                      >
+                        {busy === r.orderId ? 'Refunding…' : `Refund through ${gatewayName}`}
+                      </button>
+                    )}
+                    <input
+                      className="tg-input"
+                      placeholder="Gateway refund reference"
+                      aria-label={`Gateway refund reference for ${r.orderNumber}`}
+                      value={refs[r.orderId] ?? ''}
+                      onChange={(e) => setRefs({ ...refs, [r.orderId]: e.target.value })}
+                    />
+                    <button
+                      className={`tg-button${viaGateway ? '' : ' tg-button--primary'}`}
+                      style={{ whiteSpace: 'nowrap' }}
+                      disabled={busy === r.orderId || !(refs[r.orderId] ?? '').trim()}
+                      onClick={() => record(r.orderId)}
+                    >
+                      Record refund
+                    </button>
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   )
 }
@@ -471,14 +505,14 @@ function LedgerFeed() {
                   {debits === credits ? 'balanced' : 'UNBALANCED'}
                 </span>
               </summary>
-              <div className="c-table-wrap"><table className="sell__table">
-                <thead><tr><th>Account</th><th>Direction</th><th>Amount</th></tr></thead>
+              <div className="c-table-wrap"><table className="c-table">
+                <thead><tr><th>Account</th><th>Direction</th><th className="c-num">Amount</th></tr></thead>
                 <tbody>
                   {t.entries.map((e, i) => (
                     <tr key={i}>
                       <td className="tg-mono">{e.accountCode}</td>
                       <td>{e.direction}</td>
-                      <td>{money(e.amountMinor)}</td>
+                      <td className="c-num">{money(e.amountMinor)}</td>
                     </tr>
                   ))}
                 </tbody>

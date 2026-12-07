@@ -97,7 +97,7 @@ export function FeesSettingsPage() {
       <div className="st__card">
         <h3 className="st__card-title">Commission bands</h3>
         <p className="st__muted">Chosen by the sale price. Each band runs from its start up to, but not including, its end.</p>
-        <table className="st__bands">
+        <div className="c-table-wrap st__bandswrap"><table className="c-table st__bands">
           <thead><tr><th>From</th><th>Up to</th><th>Commission</th><th><span className="tg-visually-hidden">Actions</span></th></tr></thead>
           <tbody>
             {draft.map((b, i) => {
@@ -127,7 +127,7 @@ export function FeesSettingsPage() {
               )
             })}
           </tbody>
-        </table>
+        </table></div>
         <div className="st__actions">
           <button className="tg-button" onClick={addBand} disabled={draft.length >= 10}>Add a band</button>
           <span className="st__spacer" />
