@@ -47,6 +47,7 @@ export function CompanySettingsPage() {
         ...form!, gstin: blank(form!.gstin)?.toUpperCase() ?? null, pan: blank(form!.pan)?.toUpperCase() ?? null,
         tradeName: blank(form!.tradeName), addressLine2: blank(form!.addressLine2), email: blank(form!.email),
         phone: blank(form!.phone), website: blank(form!.website), invoiceFooter: blank(form!.invoiceFooter),
+        grievanceOfficerName: blank(form!.grievanceOfficerName ?? null), grievanceOfficerTitle: blank(form!.grievanceOfficerTitle ?? null),
       })
       setForm(r.profile)
       setSaved(true)
@@ -103,6 +104,8 @@ export function CompanySettingsPage() {
             {field('email', 'Email on invoices')}
             {field('phone', 'Phone on invoices')}
             {field('website', 'Website', { hint: 'https://…' })}
+            {field('grievanceOfficerName', 'Grievance Officer: name', { hint: 'Named on Contact, Terms and Privacy. Their email and phone are the ones above.' })}
+            {field('grievanceOfficerTitle', 'Grievance Officer: title', { hint: 'For example Head of Customer Support' })}
             <label className="st__f st__f--wide">
               <span>Invoice footer</span>
               <textarea className="tg-input" rows={2} maxLength={500} value={form.invoiceFooter ?? ''} onChange={set('invoiceFooter')} />

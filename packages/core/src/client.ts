@@ -468,6 +468,7 @@ export const api = {
   adminModels: (q: { q?: string; brand?: string; category?: string; show?: string } = {}) =>
     get<AdminModelList>('/admin/models?' + new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString()),
   modelImageHistory: (modelId: string) => get<ModelImageHistory[]>(`/admin/models/${modelId}/images`),
+  setModelOrigin: (modelId: string, country: string | null) => post<{ country: string | null }>(`/admin/models/${modelId}/origin`, { country }),
   removeModelImage: (modelId: string) => del<{ status: string }>(`/admin/models/${modelId}/image`),
   restoreModelImage: (modelId: string) => post<{ status: string }>(`/admin/models/${modelId}/image/restore`),
   /** Type-ahead for the consignment form. Matches the brand as well as the name. */

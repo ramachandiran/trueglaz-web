@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom'
-import { api, money, useApi, useGrades } from '@trueglaz/core'
+import { api, LEGAL_VERSIONS, money, useApi, useGrades } from '@trueglaz/core'
 import { GradeBadge } from '../components/ui'
 import './LegalPages.css'
 
 /** Bump whenever the wording changes, so people can see which version they read. */
-const UPDATED = '2 December 2026'
+const UPDATED = LEGAL_VERSIONS.terms
 
 /**
  * Terms and conditions (TG-222): the Terms of Sale for buyers and the
@@ -209,7 +209,7 @@ export function TermsPage() {
       <section id="grievances" className="legal__section">
         <h2>Grievances</h2>
         <p>
-          If something has gone wrong, write to {email ?? 'our support team'}
+          {s?.grievanceOfficerName ? <>Our Grievance Officer is <strong>{s.grievanceOfficerName}</strong>{s.grievanceOfficerTitle ? <>, {s.grievanceOfficerTitle}</> : null}. </> : null}If something has gone wrong, write to {email ?? 'our support team'}
           {s?.phone ? <> or call {s.phone}</> : null}. Every way to
           reach us is on our <Link to="/contact">Contact us</Link> page. We acknowledge every complaint within 48 hours and aim to resolve it
           within one month of receiving it.

@@ -76,6 +76,8 @@ export function ListingDetailPage() {
 
           <GradeSummary code={d.listing.gradeCode} />
 
+          {d.countryOfOrigin && <p className="product__origin"><span className="tg-muted">Country of origin:</span> <strong>{d.countryOfOrigin}</strong></p>}
+
           <hr className="product__rule" />
 
           <h2 className="product__heading">About this item</h2>

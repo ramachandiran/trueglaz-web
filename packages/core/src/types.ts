@@ -53,6 +53,8 @@ export interface ListingDetail {
   priceHistory: ListingPriceChange[]
   /** For the stock-image fallback. Null when the unit matched no model. */
   modelSlug: string | null
+  /** Where the model is made, when the catalogue says (TG-270). */
+  countryOfOrigin?: string | null
   /** True when the signed-in viewer is this unit's seller (they cannot buy it). */
   mine?: boolean
   /** The seller's own item record — only given to the seller. */
@@ -1455,6 +1457,7 @@ export interface Meta {
     name: string | null; legalName: string | null; email: string | null; phone: string | null; website: string | null
     /** Registered address and GSTIN, as printed on invoices (TG-222). */
     address?: string | null; gstin?: string | null
+    grievanceOfficerName?: string | null; grievanceOfficerTitle?: string | null
   } | null
 }
 
@@ -1480,6 +1483,10 @@ export interface SignUpDetails {
   mobile?: string
   /** One or more genre codes. People shoot more than one thing. */
   photographyGenres: string[]
+  /** The Terms and Privacy dates the sign-up form showed, and where (TG-271). */
+  termsVersion?: string
+  privacyVersion?: string
+  consentSource?: 'web' | 'ios' | 'android'
 }
 
 
@@ -1915,11 +1922,12 @@ export interface AdminModelRow {
   updatedBy: string | null
   previousCount: number
   liveListings: number
+  countryOfOrigin?: string | null
   image: MediaView | null
 }
 
 export interface AdminModelList {
-  counts: { total: number; photo: number; placeholder: number; missing: number }
+  counts: { total: number; photo: number; placeholder: number; missing: number; noOrigin?: number }
   brands: string[]
   models: AdminModelRow[]
 }
@@ -1960,6 +1968,9 @@ export interface CompanyProfile {
   phone: string | null
   website: string | null
   invoiceFooter: string | null
+  /** Named on Contact, Terms and Privacy (TG-269). */
+  grievanceOfficerName?: string | null
+  grievanceOfficerTitle?: string | null
 }
 
 export interface CompanyProfileView {

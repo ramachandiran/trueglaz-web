@@ -37,6 +37,14 @@ export function ContactPage() {
             <strong className="reach__value">{s.phone}</strong>
           </div>
         )}
+        {s?.grievanceOfficerName && (
+          <div className="tg-card reach__card">
+            <span className="reach__label">Grievance Officer</span>
+            <strong className="reach__value">{s.grievanceOfficerName}</strong>
+            {s.grievanceOfficerTitle && <span className="tg-muted">{s.grievanceOfficerTitle}</span>}
+            {s.email && <span className="tg-muted">{s.email}</span>}
+          </div>
+        )}
         {s?.address && (
           <div className="tg-card reach__card">
             <span className="reach__label">Registered address</span>

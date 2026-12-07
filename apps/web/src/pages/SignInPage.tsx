@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { api, ApiError, useSession, type AuthResult, type PhotographyGenre, type PublicInvite } from '@trueglaz/core'
+import { api, ApiError, LEGAL_VERSIONS, useSession, type AuthResult, type PhotographyGenre, type PublicInvite } from '@trueglaz/core'
 import { Logo } from '../components/Logo'
 import './SignInPage.css'
 
@@ -183,6 +183,9 @@ export function SignInPage() {
         lastName: lastName.trim(),
         email: email.trim().toLowerCase(),
         photographyGenres: chosen,
+        termsVersion: LEGAL_VERSIONS.terms,
+        privacyVersion: LEGAL_VERSIONS.privacy,
+        consentSource: 'web',
       }))
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not create your account')
