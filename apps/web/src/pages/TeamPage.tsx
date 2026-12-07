@@ -67,7 +67,8 @@ export function TeamPage() {
     if (!i.link) return
     const url = window.location.origin + i.link
     try { await navigator.clipboard.writeText(url); setNotice(`Link for ${i.email} copied. Share it only with them: it signs them up as ${label(i.role)}.`) }
-    catch { window.prompt('Copy this invite link', url) }
+    // No clipboard access (an older browser, or no permission): show the link where it can be selected.
+    catch { setNotice(`Copy this link for ${i.email} and share it only with them: ${url}`) }
   }
 
   return (

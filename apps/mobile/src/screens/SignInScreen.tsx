@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { FormScroll } from '../components/FormScroll'
 import { Animated, Image, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { api, useSession, type AuthResult, type Session, ApiError, onConnectivity } from '@trueglaz/core'
+import { api, LEGAL_VERSIONS, useSession, type AuthResult, type Session, ApiError, onConnectivity } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
 import { Button, Field } from '../components/form'
 import { OtpBoxes } from '../components/OtpBoxes'
@@ -145,6 +145,8 @@ export function SignInScreen() {
       const res = await api.signUp(contact.trim(), code.trim(), {
         firstName: firstName.trim(), lastName: lastName.trim(), email: email.trim(),
         photographyGenres: genres,
+        termsVersion: LEGAL_VERSIONS.terms, privacyVersion: LEGAL_VERSIONS.privacy,
+        consentSource: Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web',
       })
       succeed(toSession(res), `Welcome to TrueGlaz, ${firstName.trim()}`)
     } catch (e) { setError((e as Error).message) } finally { setBusy(false) }

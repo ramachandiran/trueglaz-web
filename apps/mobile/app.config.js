@@ -32,6 +32,9 @@ module.exports = ({ config }) => {
     plugins: [
       ...(config.plugins ?? []),
       'expo-secure-store',
+      // Android release builds: shrink and obfuscate code with R8 and drop unused
+      // resources (smaller download, harder to pick apart). TG-273.
+      ['expo-build-properties', { android: { enableMinifyInReleaseBuilds: true, enableShrinkResourcesInReleaseBuilds: true } }],
       ['expo-notifications', {
         icon: './assets/notification-icon.png', color: '#FF6B35', defaultChannel: 'buying',
         mode: process.env.IOS_APS_ENV === 'development' ? 'development' : 'production',

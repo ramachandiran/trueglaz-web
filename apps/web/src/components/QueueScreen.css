@@ -29,7 +29,7 @@
 .q__actions { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
 
 /* -- table ----------------------------------------------------------------- */
-.q__table-container { overflow-x: auto; border: 1px solid var(--tg-border); border-radius: 14px; }
+.q__table-container { position: relative; overflow-x: auto; border: 1px solid var(--tg-border); border-radius: 14px; }
 .q__table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .q__table th {
   padding: 13px 14px; text-align: left; white-space: nowrap; font-weight: 500; font-size: 13px;

@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom'
-import { api, useApi } from '@trueglaz/core'
+import { api, LEGAL_VERSIONS, useApi } from '@trueglaz/core'
 import './LegalPages.css'
 
 /** Bump whenever the wording changes, so people can see which version they read. */
-const UPDATED = '7 December 2026'
+const UPDATED = LEGAL_VERSIONS.privacy
 
 /**
  * Privacy policy (TG-267): what TrueGlaz collects, why, who else sees it, how
@@ -194,7 +194,7 @@ export function PrivacyPage() {
       <section id="contact" className="legal__section">
         <h2>Contact and grievances</h2>
         <p>
-          Questions, requests or complaints about your data: write to our Grievance Officer at {email ?? 'the support address on our Contact page'}
+          Questions, requests or complaints about your data: write to our Grievance Officer{s?.grievanceOfficerName ? <>, <strong>{s.grievanceOfficerName}</strong>{s.grievanceOfficerTitle ? <> ({s.grievanceOfficerTitle})</> : null},</> : null} at {email ?? 'the support address on our Contact page'}
           {s?.phone ? <> or call {s.phone}</> : null}. We acknowledge within 48 hours and aim to resolve within one month. All our contact details are on
           the <Link to="/contact">Contact us</Link> page. See also our <Link to="/terms">Terms and conditions</Link>.
         </p>

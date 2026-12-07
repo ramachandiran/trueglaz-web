@@ -308,3 +308,6 @@
   padding-top: var(--tg-space-4);
   border-top: 1px solid var(--tg-border);
 }
+
+/* Where the model is made (TG-270): printed under the grade, as the e-commerce rules ask. */
+.product__origin { margin: var(--tg-space-2) 0 0; }

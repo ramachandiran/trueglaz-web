@@ -7,7 +7,10 @@ import { ErrorNote, Loading } from '../components/ui'
 import './AdminModelsPage.css'
 
 const MIN_EDGE = 800
-type Show = 'needs' | 'all' | 'photo'
+type Show = 'needs' | 'all' | 'photo' | 'no_origin'
+
+/** Where gear is usually made, to pick from; anything else can be typed (TG-270). */
+const COUNTRIES = ['Japan', 'China', 'Thailand', 'Taiwan', 'Malaysia', 'Vietnam', 'Indonesia', 'Philippines', 'South Korea', 'Germany', 'India', 'Hong Kong']
 
 /**
  * Model photos: the picture of each catalogue model, set by an admin.
@@ -77,7 +80,7 @@ export function AdminModelsPage() {
           {(all.data?.brands ?? []).map((b) => <option key={b}>{b}</option>)}
         </select>
         <Seg value={category} onChange={setCategory} options={[['', 'All'], ['cameras', 'Cameras'], ['lenses', 'Lenses']]} label="Type" />
-        <Seg value={show} onChange={(v) => setShow(v as Show)} options={[['needs', 'Needs a photo'], ['photo', 'Has a photo'], ['all', 'All']]} label="Show" />
+        <Seg value={show} onChange={(v) => setShow(v as Show)} options={[['needs', 'Needs a photo'], ['photo', 'Has a photo'], ['no_origin', `No country of origin${counts?.noOrigin ? ` (${counts.noOrigin})` : ''}`], ['all', 'All']]} label="Show" />
       </div>
 
       {list.loading && !list.data && <Loading label="Loading models" />}
@@ -159,6 +162,8 @@ function ModelCard({ m, onChanged }: { m: AdminModelRow; onChanged: () => void }
           {m.liveListings > 0 ? `${m.liveListings} on sale now` : 'None on sale'}
           {m.updatedAt && !m.placeholder && ` · set ${dateOnly(m.updatedAt)}${m.updatedBy ? ` by ${m.updatedBy}` : ''}`}
         </p>
+
+        <OriginField m={m} onChanged={onChanged} />
 
         {preview ? (
           <div className="am__preview">
@@ -353,4 +358,34 @@ function pick(m: MediaView): string {
   const widths = Object.keys(m.sizes).map(Number).sort((a, b) => a - b)
   const w = widths.find((x) => x >= 400) ?? widths[widths.length - 1]
   return (w != null ? m.sizes[w] : undefined) ?? m.url
+}
+
+/**
+ * Where this model is made (TG-270): shown on every listing of it, as the
+ * e-commerce rules ask. A short list to pick from, or any country typed.
+ */
+function OriginField({ m, onChanged }: { m: AdminModelRow; onChanged: () => void }) {
+  const [value, setValue] = useState(m.countryOfOrigin ?? '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => { setValue(m.countryOfOrigin ?? '') }, [m.countryOfOrigin])
+  const dirty = value.trim() !== (m.countryOfOrigin ?? '')
+  async function save() {
+    setBusy(true); setError(null)
+    try { await api.setModelOrigin(m.id, value.trim() || null); onChanged() }
+    catch (e) { setError(e instanceof ApiError ? e.message : 'That did not work — try again') }
+    finally { setBusy(false) }
+  }
+  return (
+    <div className="am__origin">
+      <label>
+        <span className="am__hint">Country of origin{!m.countryOfOrigin && ' (not set)'}</span>
+        <input className="tg-input" list={`origin-${m.id}`} value={value} maxLength={60} placeholder="e.g. Japan"
+          onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && dirty) void save() }} />
+      </label>
+      <datalist id={`origin-${m.id}`}>{COUNTRIES.map((c) => <option key={c} value={c} />)}</datalist>
+      {dirty && <button type="button" className="tg-button" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>}
+      {error && <p className="am__error" role="alert">{error}</p>}
+    </div>
+  )
 }
