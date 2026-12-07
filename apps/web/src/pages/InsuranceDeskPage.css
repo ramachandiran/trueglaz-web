@@ -121,3 +121,8 @@
 .sp textarea.tg-input, .sp input.tg-input { font-family: var(--tg-font); font-size: 14px; }
 .sp .desk__note-row label, .sp .desk__date { margin: 0; padding: 0; }
 .sp .desk__note-row .desk__date { flex-direction: column; align-items: flex-start; gap: 4px; }
+
+/* The forms an action opens now sit under the action row (TG-279). */
+.desk__inline { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--tg-border); display: grid; gap: 10px; }
+.desk__close { margin-left: auto; }
+@media (max-width: 640px) { .desk__note-row { flex-wrap: wrap; } .desk__note-row .c-btn { margin-left: auto; } }

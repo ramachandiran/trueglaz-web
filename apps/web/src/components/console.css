@@ -295,10 +295,19 @@ a.c-row:hover .c-row__title { color: var(--tg-accent-text); }
 .c-tabs__n { font-size: 12px; background: var(--tg-bg-hover); border-radius: 10px; padding: 1px 7px; color: var(--tg-text-muted); font-weight: 600; }
 .c-tabs__tab--on .c-tabs__n, .c-tabs__tab[aria-selected='true'] .c-tabs__n { background: var(--tg-cta); color: var(--tg-on-cta); }
 
-/* the bordered table inside a table card */
-.c-tcard .c-table-wrap { border: 1px solid var(--tg-border); border-radius: 14px; margin: 0; padding: 0; }
-.c-tcard .c-table th { background: color-mix(in srgb, var(--tg-bg-sunken) 45%, var(--tg-bg-raised)); color: var(--tg-text-muted); font-weight: 500; font-size: 13px; padding: 13px 14px; }
-.c-tcard .c-table td { padding: 12px 14px; border-bottom-color: var(--tg-border); }
+/* One table for the whole console (TG-277): bordered box, pale header band, 56px rows, hover tint,
+   the last column is where the action lives. The queue screens' .q__table has the same look. */
+.c-table-wrap { position: relative; overflow-x: auto; margin: 0; padding: 0; border: 1px solid var(--tg-border); border-radius: 14px; background: var(--tg-bg-raised); }
+.c-table th { background: color-mix(in srgb, var(--tg-bg-sunken) 45%, var(--tg-bg-raised)); color: var(--tg-text-muted); font-weight: 500; font-size: 13px; padding: 13px 14px; border-bottom: 1px solid var(--tg-border); }
+.c-table td { padding: 10px 14px; height: 56px; border-bottom: 1px solid var(--tg-border); }
+.c-table tbody tr:hover td { background: var(--tg-bg-hover); }
+.c-table th:last-child, .c-table td:last-child { text-align: right; }
+.c-table td.c-wrap, .c-table th.c-wrap { white-space: normal; }
+/* the thing in a row, with one muted line under it */
+.c-table .c-sub { display: block; color: var(--tg-text-muted); font-size: 12.5px; font-weight: 400; }
+/* "Showing 1-25 of N" and the pager, under a list that runs past one page */
+.c-tfoot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-top: 1px solid var(--tg-border); color: var(--tg-text-muted); font-size: 13px; }
+.c-tfoot__pager { display: flex; gap: 8px; }
 .c-late { color: var(--tg-bad); font-weight: 600; }
 
 /* KpiCard variants (TG-199) */

@@ -145,9 +145,8 @@
 
 /* --- fees ------------------------------------------------------------------ */
 
-.st__bands { width: 100%; border-collapse: collapse; margin-top: var(--tg-space-3); font-size: var(--tg-text-sm); }
-.st__bands th { text-align: left; font-size: var(--tg-text-xs); text-transform: uppercase; letter-spacing: 0.05em; color: var(--tg-text-muted); padding: 6px 8px; border-bottom: 1px solid var(--tg-border); }
-.st__bands td { padding: 8px; border-bottom: 1px solid var(--tg-border); }
+.st__bandswrap { margin-top: var(--tg-space-3); }
+.st__bands td { height: auto; padding: 8px 14px; }
 .st__money { font-variant-numeric: tabular-nums; font-weight: var(--tg-weight-medium); }
 
 .st__calc { display: grid; gap: var(--tg-space-2); }
