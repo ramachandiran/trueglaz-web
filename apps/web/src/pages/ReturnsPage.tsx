@@ -12,7 +12,7 @@ import { useQueryState } from '../components/useQueryState'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { FactGrid } from '../components/SidePanel'
 import { PageCrumbs } from '../components/PageHead'
-import { Card, DeliverTo, JourneyCard, RecordHead, UnitCard, UnitShipments } from '../components/OrderRecord'
+import { Card, DeliverTo, JourneyCard, RecentEvents, RecordHead, RecordTabs, UnitCard, UnitShipments } from '../components/OrderRecord'
 import { returnSteps } from '../components/orderRecord'
 import { ErrorNote, Loading } from '../components/ui'
 import { LineHistory } from '../components/LineHistory'
@@ -65,6 +65,7 @@ export function ReturnsPage() {
   const setOpen = (id: string) => nav(`/admin/returns/${id}`)
   const [video, setVideo] = useState<ReturnCaseView | null>(null)
   const [done, setDone] = useState(0)
+  const [view, setView] = useQueryState('view', 'overview')
   // The open return's history, fetched once for both its journey line and its history card.
   const events = useApi(() => (lineId ? api.lineHistory(lineId) : Promise.resolve([])), [lineId, done])
   const perPage = 25
@@ -133,11 +134,41 @@ export function ReturnsPage() {
     const settled = SETTLED.includes(r.case.state)
     const mine = stages.find((x) => x.key === (settled ? 'settled' : r.case.state))
     const f = r.case.inspection
+    const active = view === 'history' || view === 'shipments' ? view : 'overview'
+    const evs = events.data ?? []
+    const found = (f || r.case.decisionNote || r.case.resolutionNote) ? (
+      <Card id="ret-found" title="Bench check" blurb="Is it the same unit, in the condition it left in, with what it left with? And what was decided.">
+        <FactGrid facts={[
+          ...(f ? [
+            { label: 'Serial', value: f.serialMatches ? 'Matches' : 'Does not match' },
+            { label: 'Condition', value: f.conditionOk ? 'As it left' : 'Worse than it left' },
+            { label: 'Accessories', value: f.accessoriesOk ? 'Complete' : 'Missing' },
+            ...(f.note ? [{ label: 'Bench note', value: f.note, wide: true }] : []),
+          ] : []),
+          ...(r.case.decisionNote ? [{ label: 'Declined because', value: r.case.decisionNote, wide: true }] : []),
+          ...(r.case.resolutionNote ? [{ label: 'Staff note', value: r.case.resolutionNote, wide: true }] : []),
+        ]} />
+      </Card>
+    ) : null
+    const said = (
+      <Card id="ret-said" title="What the buyer said" blurb="Why they are sending it back.">
+        {r.video ? (
+          <button type="button" className="orr__video" onClick={() => setVideo(r)}><span aria-hidden="true">▶</span>Watch the unboxing video</button>
+        ) : (
+          <p className="orr__novideo">{r.case.reasonCode === 'cancelled_in_transit' ? 'No unboxing video: the parcel was recalled from the courier.' : 'No unboxing video: the return was raised before one was required.'}</p>
+        )}
+        <FactGrid facts={[
+          { label: 'Reason', value: REASON_LABELS[r.case.reasonCode] ?? r.case.reasonCode },
+          { label: 'Asked', value: dateTime(r.case.requestedAt) },
+        ]} />
+        {r.case.buyerNote && <p className="orr__quote">“{r.case.buyerNote}”</p>}
+      </Card>
+    )
     return (
       <div className="orr">
         <PageCrumbs crumbs={crumbs} />
         <RecordHead
-          sku={r.itemSku} order={r.orderNumber} title={r.itemLabel}
+          sku={r.itemSku} order={r.orderNumber} title={r.itemLabel.replace(/\s*·\s*(Grade\s+\S+|TG-\d+)\s*$/, '')} modelId={r.productModelId}
           chips={<span className={`c-chip2 c-chip2--${r.case.state === 'escalated' ? 'bad' : settled ? 'good' : 'warn'}`}>{mine?.label ?? r.case.state.replace('_', ' ')}</span>}
           figures={[
             { label: 'Sale value', value: money(r.amountMinor) },
@@ -146,46 +177,42 @@ export function ReturnsPage() {
           ]}
         />
         <JourneyCard
-          title="Return" blurb={settled ? 'This return is settled.' : mine?.blurb} steps={returnSteps(events.data ?? [])}
+          title="Where this return is" blurb={settled ? 'This return is settled.' : mine?.blurb} steps={returnSteps(evs)}
           actions={!settled && mine?.show ? <div className="ret__panel-act">{render(r)}</div> : undefined}
           note={!settled && !mine?.show ? 'This stage belongs to another role' : undefined}
         />
         {error && <p className="ops__error" role="alert">{error}</p>}
 
-        <div className="orr__row">
-          <Card id="ret-said" title="What the buyer said" blurb="Why they are sending it back.">
-            <FactGrid facts={[
-              { label: 'Reason', value: REASON_LABELS[r.case.reasonCode] ?? r.case.reasonCode },
-              { label: 'Unboxing video', value: r.video
-                ? <button type="button" className="c-btn c-btn--sm" onClick={() => setVideo(r)}>▶ Watch</button>
-                : r.case.reasonCode === 'cancelled_in_transit' ? 'Recalled from the courier' : 'None (raised before it was required)' },
-              ...(r.case.buyerNote ? [{ label: 'In their words', value: `“${r.case.buyerNote}”`, wide: true }] : []),
-            ]} />
-          </Card>
-          <DeliverTo title="Buyer and pickup" blurb="Where the return is collected from." name={r.buyerName} phone={r.buyerPhone} email={r.buyerEmail} address={r.deliveryAddress} />
+        <RecordTabs label="Return" idPrefix="ret" active={active} onChange={setView}
+          tabs={[{ key: 'overview', label: 'Overview' }, { key: 'history', label: 'History', count: evs.length }, { key: 'shipments', label: 'Shipments' }]} />
+
+        <div id="ret-panel" role="tabpanel" aria-labelledby={`ret-tab-${active}`}>
+          {active === 'overview' && (
+            <div className="orr__cols">
+              <div className="orr__main">
+                {found}
+                {said}
+                <RecentEvents events={evs} onAll={() => setView('history')} />
+              </div>
+              <div className="orr__rail">
+                <DeliverTo title="Buyer and pickup" blurb="Where the return is collected from." name={r.buyerName} phone={r.buyerPhone} email={r.buyerEmail} address={r.deliveryAddress} />
+                <UnitCard itemId={r.case.consignmentItemId} sku={r.itemSku} />
+                <Card id="ret-sale" title="The sale">
+                  <FactGrid facts={[
+                    { label: 'Order', value: staff ? <Link className="orr__link tg-mono" to={`/admin/fulfilment/${r.orderLineId}`}>{r.orderNumber}</Link> : <span className="tg-mono">{r.orderNumber}</span>, wide: true },
+                    { label: 'Sale value', value: money(r.amountMinor), wide: true },
+                  ]} />
+                </Card>
+              </div>
+            </div>
+          )}
+          {active === 'history' && (
+            <Card id="ret-hist" title="Full history" blurb="Everything that happened to this order line, with who did it and when.">
+              <LineHistory lineId={r.orderLineId} staff refreshKey={done} events={events.data ?? undefined} />
+            </Card>
+          )}
+          {active === 'shipments' && <UnitShipments itemId={r.case.consignmentItemId} />}
         </div>
-
-        {(f || r.case.decisionNote || r.case.resolutionNote) && (
-          <Card id="ret-found" title="What we found" blurb="The bench check and what was decided.">
-            <FactGrid facts={[
-              ...(f ? [
-                { label: 'Serial', value: f.serialMatches ? 'Matches' : 'Does not match' },
-                { label: 'Condition', value: f.conditionOk ? 'As it left' : 'Worse than it left' },
-                { label: 'Accessories', value: f.accessoriesOk ? 'Complete' : 'Missing' },
-                ...(f.note ? [{ label: 'Bench note', value: f.note, wide: true }] : []),
-              ] : []),
-              ...(r.case.decisionNote ? [{ label: 'Declined because', value: r.case.decisionNote, wide: true }] : []),
-              ...(r.case.resolutionNote ? [{ label: 'Staff note', value: r.case.resolutionNote, wide: true }] : []),
-            ]} />
-          </Card>
-        )}
-
-        <Card id="ret-hist" title="Full history" blurb="Everything that happened to this order line, with who did it and when.">
-          <LineHistory lineId={r.orderLineId} staff refreshKey={done} events={events.data ?? undefined} />
-        </Card>
-
-        <UnitShipments itemId={r.case.consignmentItemId} />
-        <UnitCard itemId={r.case.consignmentItemId} sku={r.itemSku} />
         {video && <VideoDialog row={video} onClose={() => setVideo(null)} />}
       </div>
     )

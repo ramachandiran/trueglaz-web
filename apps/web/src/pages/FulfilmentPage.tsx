@@ -11,7 +11,7 @@ import { ModelPhoto } from '../components/ModelPhoto'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { FactGrid } from '../components/SidePanel'
 import { PageCrumbs } from '../components/PageHead'
-import { Card, DeliverTo, JourneyCard, RecordHead, UnitCard, UnitShipments } from '../components/OrderRecord'
+import { Card, DeliverTo, JourneyCard, RecentEvents, RecordHead, RecordTabs, UnitCard, UnitShipments } from '../components/OrderRecord'
 import { saleSteps } from '../components/orderRecord'
 import { ErrorNote, Loading } from '../components/ui'
 import { LineHistory } from '../components/LineHistory'
@@ -537,6 +537,7 @@ export function FulfilmentRecordPage() {
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [done, setDone] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)
+  const [view, setView] = useQueryState('view', 'overview')
   const events = useApi(() => api.lineHistory(lineId), [lineId, done])
 
   const l = (all.data ?? []).find((x) => x.id === lineId)
@@ -569,11 +570,14 @@ export function FulfilmentRecordPage() {
     : stage?.key === 'closed' ? 'The sale is complete and the seller’s payout is released.'
     : undefined
 
+  const evs = events.data ?? []
+  const active = view === 'history' || view === 'shipments' ? view : 'overview'
+
   return (
     <div className="orr">
       <PageCrumbs crumbs={crumbs} />
       <RecordHead
-        sku={l.internalSku ?? l.consignmentItemId.slice(0, 8)} order={order || '—'} title={title}
+        sku={l.internalSku ?? l.consignmentItemId.slice(0, 8)} order={order || '—'} title={title} modelId={l.productModelId}
         chips={<>
           <span className={`c-chip2 c-chip2--${st.tone}`}>{st.label}</span>
           {(c || l.cancelRequested) && <span className="c-chip2 c-chip2--bad">Buyer asked to cancel</span>}
@@ -588,7 +592,7 @@ export function FulfilmentRecordPage() {
       {notice && <p className="ful__notice" role="status">{notice}</p>}
 
       <JourneyCard
-        title="Fulfilment" blurb={blurb} steps={saleSteps(l, events.data ?? [])}
+        title="Where this order is" blurb={blurb} steps={saleSteps(l, evs)}
         actions={<div className="ful__buttons">
           {c && <>
             <button type="button" className="c-btn c-btn--cta" onClick={() => setDialog({ kind: 'cancel-approve', row: c })}>Approve cancellation</button>
@@ -599,38 +603,49 @@ export function FulfilmentRecordPage() {
         note={c ? undefined : 'No cancellation request is open'}
       />
 
-      {c && (
-        <Card id="ful-cancel" title="Cancellation request" blurb="Why the buyer wants out, and where the parcel is.">
-          <FactGrid facts={[
-            { label: 'Why', value: cap(CANCEL_REASONS[c.request.reasonCode] ?? c.request.reasonCode) },
-            { label: 'Asked', value: dateTime(c.request.requestedAt) },
-            { label: 'Where it is', value: c.lineState === 'dispatched' ? 'With the courier; approving recalls it through Returns' : 'Not dispatched; dispatch is on hold', wide: true },
-            ...(c.request.note ? [{ label: 'In their words', value: `\u201c${c.request.note}\u201d`, wide: true }] : []),
-          ]} />
-        </Card>
-      )}
+      <RecordTabs label="Order" idPrefix="ful" active={active} onChange={setView}
+        tabs={[{ key: 'overview', label: 'Overview' }, { key: 'history', label: 'History', count: evs.length }, { key: 'shipments', label: 'Shipments' }]} />
 
-      <div className="orr__row">
-        <DeliverTo name={l.buyerName} phone={l.buyerPhone} address={l.deliveryAddress} />
-        <Card id="ful-ship" title="Shipment" blurb="The leg to the buyer: courier, tracking and what it cost.">
-          <FactGrid facts={[
-            { label: 'Courier', value: l.courierCode ? courierName(l.courierCode) : 'Not dispatched' },
-            { label: 'Tracking', value: l.trackingNumber ? <span className="tg-mono">{l.trackingNumber}</span> : '\u2014' },
-            { label: 'Courier cost', value: l.courierCostMinor != null ? money(l.courierCostMinor) : '\u2014' },
-            { label: 'Dispatched', value: l.dispatchedAt ? dateTime(l.dispatchedAt) : '\u2014' },
-            { label: 'Delivered', value: l.deliveredAt ? dateTime(l.deliveredAt) : '\u2014' },
-            ...(l.dispatchNote ? [{ label: 'Dispatch note', value: l.dispatchNote, wide: true }] : []),
-            ...(l.deliveryRemarks ? [{ label: 'Delivery remarks', value: l.deliveryRemarks, wide: true }] : []),
-          ]} />
-        </Card>
+      <div id="ful-panel" role="tabpanel" aria-labelledby={`ful-tab-${active}`}>
+        {active === 'overview' && (
+          <div className="orr__cols">
+            <div className="orr__main">
+              {c && (
+                <Card id="ful-cancel" title="Cancellation request" blurb="Why the buyer wants out, and where the parcel is.">
+                  <FactGrid facts={[
+                    { label: 'Why', value: cap(CANCEL_REASONS[c.request.reasonCode] ?? c.request.reasonCode) },
+                    { label: 'Asked', value: dateTime(c.request.requestedAt) },
+                    { label: 'Where it is', value: c.lineState === 'dispatched' ? 'With the courier; approving recalls it through Returns' : 'Not dispatched; dispatch is on hold', wide: true },
+                    ...(c.request.note ? [{ label: 'In their words', value: `\u201c${c.request.note}\u201d`, wide: true }] : []),
+                  ]} />
+                </Card>
+              )}
+              <Card id="ful-ship" title="Shipment" blurb="The leg to the buyer: courier, tracking and what it cost.">
+                <FactGrid facts={[
+                  { label: 'Courier', value: l.courierCode ? courierName(l.courierCode) : 'Not dispatched' },
+                  { label: 'Tracking', value: l.trackingNumber ? <span className="tg-mono">{l.trackingNumber}</span> : '\u2014' },
+                  { label: 'Courier cost', value: l.courierCostMinor != null ? money(l.courierCostMinor) : '\u2014' },
+                  { label: 'Dispatched', value: l.dispatchedAt ? dateTime(l.dispatchedAt) : '\u2014' },
+                  { label: 'Delivered', value: l.deliveredAt ? dateTime(l.deliveredAt) : '\u2014' },
+                  ...(l.dispatchNote ? [{ label: 'Dispatch note', value: l.dispatchNote, wide: true }] : []),
+                  ...(l.deliveryRemarks ? [{ label: 'Delivery remarks', value: l.deliveryRemarks, wide: true }] : []),
+                ]} />
+              </Card>
+              <RecentEvents events={evs} onAll={() => setView('history')} />
+            </div>
+            <div className="orr__rail">
+              <DeliverTo name={l.buyerName} phone={l.buyerPhone} address={l.deliveryAddress} />
+              <UnitCard itemId={l.consignmentItemId} sku={l.internalSku ?? ''} />
+            </div>
+          </div>
+        )}
+        {active === 'history' && (
+          <Card id="ful-hist" title="Full history" blurb="Everything that happened to this order line, with who did it and when.">
+            <LineHistory lineId={lineId} staff refreshKey={done} events={events.data ?? undefined} />
+          </Card>
+        )}
+        {active === 'shipments' && <UnitShipments itemId={l.consignmentItemId} />}
       </div>
-
-      <Card id="ful-hist" title="Full history" blurb="Everything that happened to this order line, with who did it and when.">
-        <LineHistory lineId={lineId} staff refreshKey={done} events={events.data ?? undefined} />
-      </Card>
-
-      <UnitShipments itemId={l.consignmentItemId} />
-      <UnitCard itemId={l.consignmentItemId} sku={l.internalSku ?? ''} />
 
       {dialog?.kind === 'dispatch' && <DispatchDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
       {dialog?.kind === 'deliver' && <DeliverDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}

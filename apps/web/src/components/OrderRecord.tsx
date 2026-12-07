@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { api, money, useApi, type TimelineStep } from '@trueglaz/core'
+import { api, dateTime, money, orderEventTitle, useApi, type OrderLineEvent, type TimelineStep } from '@trueglaz/core'
 import { GradeBadge } from './ui'
-import { Timeline } from './Timeline'
+import { JourneyLine, type JourneyStep } from './JourneyLine'
+import { ModelPhoto } from './ModelPhoto'
 import { ShipmentLegs } from './ShipmentLegs'
 import { FactGrid } from './SidePanel'
 import { addressLines } from './orderRecord'
@@ -15,15 +16,18 @@ import './OrderRecord.css'
  * Fulfilment and Returns compose the same pieces.
  */
 
-export function RecordHead({ sku, order, title, chips, figures }: {
-  sku: string; order: string; title: string; chips: ReactNode; figures: { label: string; value: ReactNode }[]
+export function RecordHead({ sku, order, title, chips, figures, modelId }: {
+  sku: string; order: string; title: string; chips: ReactNode; figures: { label: string; value: ReactNode }[]; modelId?: string | null
 }) {
   return (
     <section className="c-card orr__head" aria-label="Order">
-      <div>
-        <p className="orr__sku tg-mono">{sku} <span aria-hidden="true">·</span> order {order}</p>
-        <h1 className="orr__title">{title}</h1>
-        <div className="orr__chips">{chips}</div>
+      <div className="orr__ident">
+        <ModelPhoto modelId={modelId ?? null} kind="gear" size="thumb" alt="" />
+        <div>
+          <p className="orr__sku tg-mono">{sku} <span aria-hidden="true">·</span> order {order}</p>
+          <h1 className="orr__title">{title}</h1>
+          <div className="orr__chips">{chips}</div>
+        </div>
       </div>
       <dl className="orr__figs">
         {figures.map((f) => <div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}
@@ -35,14 +39,16 @@ export function RecordHead({ sku, order, title, chips, figures }: {
 export function JourneyCard({ title, blurb, steps, actions, note }: {
   title: string; blurb?: string; steps: TimelineStep[]; actions?: ReactNode; note?: ReactNode
 }) {
+  const line: JourneyStep[] = steps.map((st) => ({
+    label: st.label,
+    sub: st.status === 'upcoming' ? 'Not yet' : st.occurredAt ? dateTime(st.occurredAt) : undefined,
+    status: st.status === 'current' ? (st.detour ? 'bad' : 'current') : st.status === 'done' ? 'done' : 'upcoming',
+  }))
   return (
     <section className="c-card orr__card" aria-labelledby="orr-journey">
-      <div className="orr__card-head">
-        <h2 id="orr-journey">{title}</h2>
-        <span className="tg-muted">{steps.filter((s) => s.status === 'done').length} of {steps.length} steps</span>
-      </div>
+      <div className="orr__card-head"><h2 id="orr-journey">{title}</h2></div>
       {blurb && <p className="tg-muted orr__blurb">{blurb}</p>}
-      <Timeline steps={steps} orientation="horizontal" />
+      <JourneyLine steps={line} label={title} />
       {(actions || note) && <div className="orr__actions">{actions}{note && <span className="orr__note">{note}</span>}</div>}
     </section>
   )
@@ -66,10 +72,12 @@ export function DeliverTo({ title = 'Deliver to', blurb = 'Where the parcel goes
   const street = lines.length > 1 ? lines.slice(1) : lines
   return (
     <Card id="orr-deliver" title={title} blurb={blurb}>
+      <p className="orr__person"><b>{name ?? lines[0] ?? '—'}</b></p>
+      <div className="orr__contact">
+        {phone ? <a className="c-btn c-btn--navy" href={`tel:${phone}`}>Call {phone}</a> : <span className="tg-muted">No phone on file</span>}
+        {email && <a className="c-btn c-btn--sm" href={`mailto:${email}`}>Email {email}</a>}
+      </div>
       <FactGrid facts={[
-        { label: 'Name', value: name ?? lines[0] ?? '—' },
-        { label: 'Phone', value: phone ?? '—' },
-        ...(email ? [{ label: 'Email', value: email }] : []),
         { label: 'Address', value: street.length ? street.map((l, i) => <span key={i} className="orr__line">{l}</span>) : '—', wide: true },
       ]} />
     </Card>
@@ -99,6 +107,44 @@ export function UnitShipments({ itemId }: { itemId: string }) {
   return (
     <Card id="orr-legs" title="Shipments of this unit" blurb="Every leg this unit has travelled: in from the seller, out to a buyer, and home again if it came back.">
       <ShipmentLegs itemId={itemId} />
+    </Card>
+  )
+}
+
+/** Overview, History, Shipments: the same three tabs on an order and on a return (TG-280). */
+export function RecordTabs({ tabs, active, onChange, label, idPrefix }: {
+  tabs: { key: string; label: string; count?: number }[]; active: string; onChange: (k: string) => void; label: string; idPrefix: string
+}) {
+  return (
+    <div className="c-tbar orr__tabbar">
+      <div className="c-tabs" role="tablist" aria-label={label}>
+        {tabs.map((t) => (
+          <button key={t.key} type="button" role="tab" id={`${idPrefix}-tab-${t.key}`} aria-controls={`${idPrefix}-panel`} aria-selected={active === t.key}
+            className={`c-tabs__tab${active === t.key ? ' c-tabs__tab--on' : ''}`} onClick={() => onChange(t.key)}>
+            {t.label}{t.count ? <span className="c-tabs__n">{t.count}</span> : null}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** The latest three moves on the line; the whole story is on the History tab. */
+export function RecentEvents({ events, onAll }: { events: OrderLineEvent[]; onAll: () => void }) {
+  const latest = [...events].reverse().slice(0, 3)
+  return (
+    <Card id="orr-recent" title="Recent history" blurb="The latest moves on this order line.">
+      {latest.length === 0 ? <p className="tg-muted">Nothing recorded yet.</p> : (
+        <ul className="orr__hist" aria-label="Recent history">
+          {latest.map((e, i) => (
+            <li key={`${e.kind}-${e.at}`}>
+              <span className={`orr__dot${i === 0 ? ' is-new' : ''}`} aria-hidden="true" />
+              <div><b>{orderEventTitle(e)}</b><small>{dateTime(e.at)}{e.actorName ? ` · ${e.actorName}${e.actorRole ? ` (${e.actorRole})` : ''}` : ''}</small></div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {events.length > latest.length && <p className="orr__more"><button type="button" className="orr__linkbtn" onClick={onAll}>All {events.length} moves →</button></p>}
     </Card>
   )
 }
