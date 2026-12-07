@@ -109,7 +109,30 @@ Third-party sharing: courier, payment gateways, identity partner, and, only on r
 
 ## 5. Still open from the audit (needs a decision or build work)
 
-1. A reviewer account with a fixed sign-in code (the app has only emailed codes, so a reviewer cannot get in otherwise).
+1. ~~A reviewer account with a fixed sign-in code~~ Built (TG-268). It is off until you switch it on: see section 6.
 2. A production API and site, with the app's `extra.apiOrigin` pointed at it. The app currently points at the staging site.
 3. A grievance officer's name and designation on the privacy page (it currently lists the support email and phone).
 4. Android release code shrinking and an explicit iOS privacy manifest, then a check of the Xcode privacy report.
+
+## 6. Switching the reviewer account on and off (TG-268)
+
+The API has a sign-in for store reviewers. It is **off by default** and gives a fixed code to **one named email only**; every
+other address still gets a random code by email. It never applies to an address that has a staff, technician or admin role.
+
+To turn it on, set three values in Parameter Store (the same place as the other `/trueglaz/` settings) and restart the API:
+
+| Parameter | Value |
+|---|---|
+| `/trueglaz/REVIEW_ACCOUNT_EMAIL` | The address reviewers type, for example `appreview@<your domain>`. It does not need a mailbox. |
+| `/trueglaz/REVIEW_ACCOUNT_CODE` | 4 to 8 digits, for example six random digits. Treat it as a secret (a SecureString parameter). Put the same digits in the review notes. |
+| `/trueglaz/REVIEW_ACCOUNT_UNTIL` | The last day it works, `yyyy-mm-dd`, at most 90 days from today. It stops working on its own after that date. |
+
+What it creates the first time the API starts with it on: a customer called "App Review" (not a staff member) who is an approved seller,
+with a delivery address, a made-up UPI payout account and a sandbox identity record marked `app_review`. It has no orders and no money.
+Reviewers can browse, sign in, open the Sell and Gear Vault tabs, request a return on anything they buy, and delete the account.
+
+To turn it off: delete the three parameters (or let the date pass) and restart. Sign-ins with the fixed code stop immediately.
+Each use of the code is written to the audit log (`auth.review_code_issued`) and the API log warns at startup while it is on.
+
+Still to decide for a smooth review: the payment page. Reviewers cannot pay with real money, so either give them a test way to
+complete checkout or tell them in the notes to stop at the payment page.
