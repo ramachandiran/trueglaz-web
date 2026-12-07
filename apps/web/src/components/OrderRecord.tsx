@@ -90,7 +90,7 @@ export function UnitCard({ itemId, sku }: { itemId: string; sku: string }) {
           { label: 'Where it is', value: d.data?.currentBinCode ? `Bin ${d.data.currentBinCode}` : '—' },
         ]} />
       )}
-      <p className="orr__more"><Link className="c-btn c-btn--sm" to={`/items/${itemId}`}>Open the unit {sku}</Link></p>
+      <p className="orr__more"><Link className="c-btn c-btn--sm" to={`/admin/units/${itemId}`}>Open the unit {sku}</Link></p>
     </Card>
   )
 }

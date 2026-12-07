@@ -226,12 +226,12 @@ export function InventoryDashboard() {
         </thead>
         <tbody>
           {paginatedItems.map((item) => (
-            <tr key={item.id} {...rowOpen(() => nav(`/items/${item.id}`))}>
+            <tr key={item.id} {...rowOpen(() => nav(`/admin/units/${item.id}`))}>
               <td>
                 <span className="inv__photo">
                   <ModelPhoto modelId={item.productModelId} kind="gear" size="mini" alt="" badge={false} />
                 </span>
-                <Link to={`/items/${item.id}`} className="inv__sku tg-mono">{item.internalSku}</Link>
+                <Link to={`/admin/units/${item.id}`} className="inv__sku tg-mono">{item.internalSku}</Link>
                 <span className="inv__gear">
                   {[brandName((item as any).brandId), modelName(item)].filter(Boolean).join(' ') || '—'}
                 </span>

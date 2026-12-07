@@ -1,0 +1,72 @@
+/* A unit's page inside the console (TG-276). Same shape as an order's page (OrderRecord.css). */
+.unit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+.unit__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding: 20px 24px; flex-wrap: wrap; }
+.unit__ident { display: flex; gap: 16px; min-width: 0; }
+.unit__sku { margin: 0; color: var(--tg-text-muted); font-size: 13px; }
+.unit__title { margin: 2px 0 10px; font: 600 26px var(--tg-font-heading); }
+.unit__chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.unit__figs { display: flex; gap: 32px; margin: 0; flex-wrap: wrap; }
+.unit__figs dt { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tg-text-muted); }
+.unit__figs dd { margin: 2px 0 0; font: 600 19px var(--tg-font-heading); }
+.unit__figs dd.unit__fig-s { font-size: 16px; padding-top: 3px; }
+.unit__link { color: inherit; text-decoration: underline; text-decoration-color: var(--tg-cta); text-underline-offset: 3px; }
+.unit__linkbtn { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--tg-cta); text-underline-offset: 3px; }
+
+.unit__card { padding: 20px 24px; margin: 0; }
+.unit__card h2 { margin: 0 0 4px; font: 600 17px var(--tg-font-heading); }
+.unit__blurb { margin: 0 0 14px; font-size: 13.5px; }
+.unit__sub { margin: 18px 0 8px; font: 600 14px var(--tg-font-heading); }
+.unit__more { margin: 10px 0 0; font-size: 13.5px; }
+
+.unit__phases { list-style: none; margin: 12px 0 6px; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.unit__phase b { display: block; margin-top: 7px; font-size: 13px; }
+.unit__phase small { color: var(--tg-text-muted); font-size: 12px; }
+.unit__phase.is-ahead b { color: var(--tg-text-muted); font-weight: 500; }
+.unit__bar { display: block; height: 8px; border-radius: 99px; background: var(--tg-bg-sunken); border: 1px solid var(--tg-border); overflow: hidden; }
+.unit__bar u { display: block; height: 100%; background: var(--tg-good); text-decoration: none; }
+.unit__phase.is-now .unit__bar u { background: var(--tg-cta); }
+.unit__offpath { margin: 8px 0 0; font-size: 13.5px; }
+.unit__last { margin: 14px 0 0; padding: 10px 14px; background: var(--tg-bg-sunken); border-radius: 12px; font-size: 13.5px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.unit__stages { margin-top: 14px; overflow-x: auto; }
+.unit__actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--tg-border); }
+.unit__actions:empty { display: none; }
+
+.unit__tabbar { margin: 0; }
+.unit__cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.unit__main, .unit__rail { display: grid; gap: 16px; min-width: 0; }
+
+.unit__band { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--tg-bg-sunken); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; }
+.unit__qc { margin-left: auto; color: var(--tg-good); font-weight: 600; font-size: 13px; }
+.unit__card .sp__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.unit__rail .sp__facts { grid-template-columns: minmax(0, 1fr); }
+.unit__person { margin: 0 0 10px; display: flex; flex-direction: column; }
+.unit__person small { color: var(--tg-text-muted); font-size: 12.5px; }
+
+.unit__hist { list-style: none; margin: 0; padding: 0; }
+.unit__hist li { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--tg-border); }
+.unit__hist li:first-child { border-top: 0; }
+.unit__hist small { display: block; color: var(--tg-text-muted); font-size: 12.5px; }
+.unit__hist .unit__note { color: var(--tg-text); margin-top: 2px; }
+.unit__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--tg-text-muted); margin-top: 6px; flex: none; }
+.unit__dot.is-new { background: var(--tg-cta); }
+
+.unit__defects { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.unit__defects li > div { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.unit__defects p { margin: 2px 0 0; }
+.unit__listings { list-style: none; margin: 0; padding: 0; }
+.unit__listings li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--tg-border); flex-wrap: wrap; }
+.unit__listings li:first-child { border-top: 0; }
+.unit__scroll { overflow-x: auto; position: relative; }
+.unit__back { margin: 4px 0 0; font-size: 13.5px; }
+
+@media (max-width: 960px) { .unit__cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .unit__head, .unit__card { padding: 16px; }
+  .unit__title { font-size: 22px; }
+  .unit__figs { gap: 20px; }
+  .unit__phases { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; }
+  .unit__card .sp__facts { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* The actions row draws its own divider; the shared actions component must not add a second (TG-276). */
+.unit__actions .next { margin: 0; padding: 0; border: 0; }

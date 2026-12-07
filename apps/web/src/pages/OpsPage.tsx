@@ -420,7 +420,7 @@ function IntakeRow({ s, names, seller, reload, dialog }: { s: Submission; names:
   ]
 
   return (
-    <tr className={first ? 'q__row--click' : undefined} onClick={() => { if (first) navigate(`/items/${first.id}`) }}>
+    <tr className={first ? 'q__row--click' : undefined} onClick={() => { if (first) navigate(`/admin/units/${first.id}`) }}>
       <td>
         <span className="ops__model">{title}{items.length > 1 ? ` +${items.length - 1} more` : ''}</span>
         {first && (
@@ -534,7 +534,7 @@ function InboundTable({
             const unposted = r.items.every((i) => i.currentState === 'PRE_APPROVED')
             const facts: Array<[string, ReactNode]> = [['Seller', seller], ['In the box', r.items.map((i) => i.internalSku).join(', ')], ['Ship by', c?.shipBy ? dateOnly(c.shipBy) : '—']]
             return (
-              <tr key={r.id} className="q__row--click" onClick={() => navigate(`/items/${first.id}`)}>
+              <tr key={r.id} className="q__row--click" onClick={() => navigate(`/admin/units/${first.id}`)}>
                 <td>
                   <span className="ops__model">{title}{r.items.length > 1 ? ` +${r.items.length - 1} more` : ''}</span>
                   <span className="ops__gear">
@@ -700,7 +700,7 @@ function InspectTable({
       </thead>
       <tbody>
         {rows.map((i) => (
-          <tr key={i.id} className={`q__row--click${picked.has(i.id) ? ' ops__row--picked' : ''}`} onClick={() => navigate(`/items/${i.id}`)}>
+          <tr key={i.id} className={`q__row--click${picked.has(i.id) ? ' ops__row--picked' : ''}`} onClick={() => navigate(`/admin/units/${i.id}`)}>
             {staff && (
               <td className="ops__pick" onClick={(e) => e.stopPropagation()}>
                 {i.currentState === 'RECEIVED'
@@ -775,7 +775,7 @@ function PricingTable({ rows, names, reload }: { rows: ConsignmentItem[]; names:
         </thead>
         <tbody>
           {rows.map((i) => (
-            <tr key={i.id} className="q__row--click" onClick={() => navigate(`/items/${i.id}`)}>
+            <tr key={i.id} className="q__row--click" onClick={() => navigate(`/admin/units/${i.id}`)}>
               {/* Pricing takes the fee snapshot: it is what the payout will read, whatever the fee table says later. */}
               <ItemCell item={i} names={names} meta={`declared ${gradeStaffText(i.declaredGradeCode)} · takes the fee snapshot`} />
               <td><GradeBadge code={i.assignedGradeCode} staff /></td>

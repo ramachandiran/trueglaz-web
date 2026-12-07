@@ -219,7 +219,7 @@ function SellingTab({ userId }: { userId: string }) {
       <tbody>
         {page.rows.map((r) => (
           <tr key={r.itemId}>
-            <td><Link to={`/items/${r.itemId}`} className="people__name">{withoutGrade(r.title)}</Link></td>
+            <td><Link to={`/admin/units/${r.itemId}`} className="people__name">{withoutGrade(r.title)}</Link></td>
             <td><span className="tg-badge">{label(r.state)}</span></td>
             <td>{r.gradeCode ? <GradeBadge code={r.gradeCode} staff /> : '—'}</td>
             <td className="people__num">{r.askingMinor ? money(r.askingMinor) : '—'}</td>

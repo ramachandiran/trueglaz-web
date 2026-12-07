@@ -114,7 +114,7 @@ export function StaffHomePage() {
           <div className="c-rows">
             {data.recent.length === 0 && <p className="c-empty">Nothing has moved yet.</p>}
             {data.recent.slice(0, 6).map((r) => (
-              <Link key={r.itemId} to={`/items/${r.itemId}`} className="c-row">
+              <Link key={r.itemId} to={`/admin/units/${r.itemId}`} className="c-row">
                 <span className="c-thumb"><ModelPhoto slug={r.modelSlug} kind="gear" size="mini" alt="" badge={false} /></span>
                 <span className="c-row__main">
                   <span className="c-row__title">{r.title}</span>
