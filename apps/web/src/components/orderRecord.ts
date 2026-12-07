@@ -25,14 +25,15 @@ function pick(label: string, key: string, e: OrderLineEvent | undefined, fallbac
   }
 }
 
-/** Marks the first step that is not done as the current one, the rest as ahead. */
-function mark(parts: Array<Omit<TimelineStep, 'status'> & { done: boolean }>, stopAtCurrent = false): TimelineStep[] {
-  let found = false
-  return parts.map(({ done, ...p }) => {
-    if (done) return { ...p, status: 'done' as const }
-    if (!found && !stopAtCurrent) { found = true; return { ...p, status: 'current' as const } }
-    return { ...p, status: 'upcoming' as const }
-  })
+/**
+ * Marks where it is (TG-280): the last step reached is the current one, and what follows is ahead.
+ * It used to mark the next step as current, which read as though it had already got there.
+ */
+function mark(parts: Array<Omit<TimelineStep, 'status'> & { done: boolean }>): TimelineStep[] {
+  const at = Math.max(0, parts.map((p) => p.done).lastIndexOf(true))
+  return parts.map(({ done, ...p }, i) => ({
+    ...p, status: i === at ? ('current' as const) : done ? ('done' as const) : ('upcoming' as const),
+  }))
 }
 
 /**
@@ -54,7 +55,7 @@ export function saleSteps(line: StaffOrderLine, events: OrderLineEvent[]): Timel
     pick('Accepted', 'accepted', accepted, line.acceptedAt),
   ]
   if (cancelled) {
-    const base = mark(parts.slice(0, 1)).concat()
+    const base = parts.slice(0, 1).map(({ done: _d, ...p }) => ({ ...p, status: 'done' as const }))
     return [...base, { state: 'cancelled', label: 'Cancelled', status: 'current', detour: true, occurredAt: cancelled.at, actorRole: cancelled.actorRole }]
   }
   return mark(parts)
@@ -75,5 +76,7 @@ export function returnSteps(events: OrderLineEvent[]): TimelineStep[] {
     pick(outcomeLabel, 'outcome', outcome),
   ]
   // A declined return stops there: nothing comes back, so nothing is checked or refunded.
-  return mark(declined ? parts.slice(0, 2) : parts)
+  const marked = mark(declined ? parts.slice(0, 2) : parts)
+  // A declined return ends at the decline: shown as a stop, not a step forward.
+  return declined ? marked.map((m) => (m.state === 'approved' ? { ...m, detour: true } : m)) : marked
 }

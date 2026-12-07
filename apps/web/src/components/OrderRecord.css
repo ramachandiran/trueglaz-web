@@ -18,3 +18,27 @@
 .orr__more { margin: 14px 0 0; }
 .orr__card .sp__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 860px) { .orr__row { grid-template-columns: minmax(0, 1fr); } .orr__figs { gap: 22px; } }
+
+/* An order's and a return's page share the unit page's layout (TG-280). */
+.orr__ident { display: flex; gap: 16px; min-width: 0; }
+.orr__tabbar { margin: 0; }
+.orr__cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.orr__main, .orr__rail { display: grid; gap: 16px; min-width: 0; }
+.orr__card .orr__blurb + .jl { margin-top: 4px; }
+.orr__person { margin: 0 0 8px; }
+.orr__contact { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.orr__quote { margin: 12px 0 0; padding: 4px 0 4px 14px; border-left: 3px solid var(--tg-cta); font-size: 15px; }
+.orr__video { display: grid; place-items: center; gap: 6px; width: 100%; min-height: 150px; margin: 0 0 12px; border: 0; border-radius: 14px; background: #1a2e3b; color: #fff; cursor: pointer; font: 600 15px var(--tg-font); }
+.orr__video span { width: 52px; height: 52px; border-radius: 50%; background: rgb(255 255 255 / 0.18); display: grid; place-items: center; font-size: 22px; }
+.orr__novideo { margin: 0 0 12px; padding: 14px 16px; border: 1px dashed var(--tg-border); border-radius: 14px; background: var(--tg-bg-sunken); color: var(--tg-text-muted); }
+.orr__linkbtn { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--tg-cta); text-underline-offset: 3px; }
+.orr__hist { list-style: none; margin: 0; padding: 0; }
+.orr__hist li { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--tg-border); }
+.orr__hist li:first-child { border-top: 0; }
+.orr__hist small { display: block; color: var(--tg-text-muted); font-size: 12.5px; }
+.orr__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--tg-text-muted); margin-top: 6px; flex: none; }
+.orr__dot.is-new { background: var(--tg-cta); }
+.orr .orr__actions > * { max-width: 100%; }
+@media (max-width: 960px) { .orr__cols { grid-template-columns: minmax(0, 1fr); } }
+.orr__link { color: inherit; text-decoration: underline; text-decoration-color: var(--tg-cta); text-underline-offset: 3px; }
+.orr__rail .orr__card .sp__facts { grid-template-columns: minmax(0, 1fr); }
