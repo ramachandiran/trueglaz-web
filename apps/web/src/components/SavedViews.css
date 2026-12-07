@@ -1,0 +1,22 @@
+/* Saved views (TG-285): a button in a list's toolbar and the small panel under it. */
+.sv { position: relative; }
+.sv__btn { height: 40px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.sv__btn svg { width: 16px; height: 16px; flex: none; }
+.sv__pop {
+  position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: min(320px, calc(100vw - 32px));
+  background: var(--tg-bg-raised); border: 1px solid var(--tg-border); border-radius: 14px; padding: 14px; box-shadow: var(--c-shadow, 0 8px 28px rgb(0 0 0 / .14));
+}
+.sv__pop h2 { margin: 0 0 8px; font-size: 15px; }
+.sv__list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; }
+.sv__list li { display: flex; gap: 4px; align-items: center; }
+.sv__apply { flex: 1; min-width: 0; text-align: left; border: 1px solid transparent; background: none; border-radius: 10px; padding: 8px 10px; font: 500 14px var(--tg-font); color: var(--tg-text); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv__apply:hover { background: var(--tg-bg-sunken); }
+.sv__apply.is-on { background: var(--c-navy-soft); font-weight: 600; }
+.sv__del { border: 0; background: none; color: var(--tg-text-muted); cursor: pointer; width: 32px; height: 32px; border-radius: 8px; }
+.sv__del:hover { background: var(--tg-bg-sunken); color: var(--tg-bad); }
+.sv__save label { display: block; font-size: 12.5px; color: var(--tg-text-muted); margin-bottom: 4px; }
+.sv__save > div { display: flex; gap: 8px; }
+.sv__save input { flex: 1; min-width: 0; }
+.sv__empty { margin: 0 0 8px; font-size: 13px; }
+.sv__note { margin: 10px 0 0; font-size: 12px; }
+@media (max-width: 640px) { .sv__pop { left: auto; right: 0; } }

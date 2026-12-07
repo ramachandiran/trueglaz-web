@@ -7,6 +7,7 @@ import { QueueScreen } from '../components/QueueScreen'
 import { KpiCard, KpiRow } from '../components/KpiCard'
 import { Icon, ICONS } from '../components/StaffShell'
 import { useQueryState } from '../components/useQueryState'
+import { BulkBar, BulkResult, runBulk, useSelection, type BulkOutcome } from '../components/BulkBar'
 import { useSort, SortTh } from '../components/useSort'
 import { downloadCsv, ExportButton, rupees } from '../components/csv'
 import { ModelPhoto } from '../components/ModelPhoto'
@@ -56,6 +57,7 @@ type Dialog =
   | { kind: 'deliver'; line: StaffOrderLine }
   | { kind: 'tracking'; line: StaffOrderLine }
   | { kind: 'close'; line: StaffOrderLine }
+  | { kind: 'bulk-dispatch'; lines: StaffOrderLine[] }
   | { kind: 'cancel-approve'; row: StaffCancelRow }
   | { kind: 'cancel-decline'; row: StaffCancelRow }
 
@@ -102,6 +104,10 @@ export function FulfilmentPage() {
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [, setDone] = useState(0)
   const perPage = 25
+  // Dispatching several at once (TG-286): only the To dispatch tab, one courier and day for the batch.
+  const sel = useSelection()
+  const [bulkOutcome, setBulkOutcome] = useState<BulkOutcome<StaffOrderLine> | null>(null)
+  useEffect(() => { sel.clear() }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const rows = all.data ?? []
   // Arriving with a search and no tab (the command menu's order results): open
@@ -128,6 +134,7 @@ export function FulfilmentPage() {
       .some((v) => v?.toLowerCase().includes(t))
   })
   const isCancel = tab === 'cancel'
+  const chosen = filtered.filter((l) => sel.picked.has(l.id))
   const listLen = isCancel ? cancelRows.length : filtered.length
   const pages = Math.ceil(listLen / perPage)
   const p = Math.min(Math.max(1, page), pages || 1)
@@ -235,9 +242,24 @@ export function FulfilmentPage() {
             </tbody>
           </table>
         ) : (
+        <>
+        {tab === 'open' && (
+          <BulkBar count={chosen.length} onClear={sel.clear}>
+            <button type="button" className="c-btn c-btn--sm c-btn--cta" disabled={chosen.length === 0} onClick={() => setDialog({ kind: 'bulk-dispatch', lines: chosen })}>
+              Dispatch {chosen.length}
+            </button>
+          </BulkBar>
+        )}
+        {bulkOutcome && <BulkResult outcome={bulkOutcome} verb="dispatched" label={(l) => `${l.orderNumber ?? l.internalSku}`} onClose={() => setBulkOutcome(null)} />}
         <table className="q__table ful">
           <thead>
             <tr>
+              {tab === 'open' && (
+                <th className="ops__pick">
+                  <input type="checkbox" aria-label="Select every order on this page" checked={shown.length > 0 && shown.every((l) => sel.picked.has(l.id))}
+                    onChange={() => sel.setAll(shown.map((l) => l.id), !shown.every((l) => sel.picked.has(l.id)))} />
+                </th>
+              )}
               <SortTh sort={lineSort} k="item">Item</SortTh>
               <SortTh sort={lineSort} k="order">Order</SortTh>
               <SortTh sort={lineSort} k="price" first="desc" className="q__num">Price</SortTh>
@@ -248,7 +270,12 @@ export function FulfilmentPage() {
           </thead>
           <tbody>
             {shown.map((l) => (
-                <tr key={l.id} {...rowOpen(() => setOpen(l.id))}>
+                <tr key={l.id} {...rowOpen(() => setOpen(l.id), sel.picked.has(l.id) ? 'ops__row--picked' : '')}>
+                  {tab === 'open' && (
+                    <td className="ops__pick">
+                      <input type="checkbox" aria-label={`Select order ${l.orderNumber ?? ''}, ${l.internalSku ?? ''}`} checked={sel.picked.has(l.id)} onChange={() => sel.toggle(l.id)} />
+                    </td>
+                  )}
                   <td>
                     <div className="ful__item">
                       <span className="ops__pic"><ModelPhoto modelId={l.productModelId} kind="gear" size="mini" alt="" badge={false} /></span>
@@ -286,9 +313,11 @@ export function FulfilmentPage() {
             ))}
           </tbody>
         </table>
+        </>
         )}
       </QueueScreen>
 
+      {dialog?.kind === 'bulk-dispatch' && <BulkDispatchDialog lines={dialog.lines} onClose={() => setDialog(null)} onDone={(o) => { setDialog(null); setBulkOutcome(o); sel.clear(); setDone((n) => n + 1); all.reload(); cancels.reload() }} />}
       {dialog?.kind === 'dispatch' && <DispatchDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
       {dialog?.kind === 'deliver' && <DeliverDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
       {dialog?.kind === 'tracking' && <TrackingDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
@@ -405,6 +434,85 @@ function useSubmit(onDone: () => void) {
     try { await fn(); onDone() } catch (e) { setError(e instanceof ApiError ? e.message : 'That did not work') } finally { setBusy(false) }
   }
   return { busy, error, setError, run }
+}
+
+/**
+ * Dispatching several orders in one go (TG-286): one courier and one handover day for the batch, and
+ * for each parcel its own tracking number and what it cost. Each is dispatched on its own, as if
+ * done by hand, so an order that has since been cancelled or already sent is left and listed.
+ */
+function BulkDispatchDialog({ lines, onClose, onDone }: { lines: StaffOrderLine[]; onClose: () => void; onDone: (o: BulkOutcome<StaffOrderLine>) => void }) {
+  const [courier, setCourier] = useState('bluedart')
+  const [other, setOther] = useState('')
+  const [on, setOn] = useState(todayIST())
+  const [fill, setFill] = useState('')
+  const [tracking, setTracking] = useState<Record<string, string>>({})
+  const [cost, setCost] = useState<Record<string, string>>({})
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const code = courier === 'other' ? other.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') : courier
+  const costOf = (id: string) => cost[id] ?? fill
+  const bad = (id: string) => { const t = costOf(id).trim(); return t === '' || !Number.isFinite(Number(t)) || Number(t) < 0 }
+  const valid = code.length >= 2 && lines.every((l) => !bad(l.id))
+
+  async function go() {
+    if (!valid) { setErr('Choose the courier and enter what each parcel cost.'); return }
+    setErr(null); setProgress({ done: 0, total: lines.length })
+    const out = await runBulk(
+      lines,
+      (l) => api.dispatchLine(l.id, {
+        courierCode: code, trackingNumber: (tracking[l.id] ?? '').trim() || null,
+        courierCostMinor: Math.round(Number(costOf(l.id)) * 100), dispatchedOn: on, notes: null,
+      }),
+      (done, total) => setProgress({ done, total }),
+    )
+    onDone(out)
+  }
+
+  return (
+    <ConfirmDialog
+      open title={`Dispatch ${lines.length} order${lines.length === 1 ? '' : 's'}`} confirmLabel={progress ? `Dispatching… ${progress.done} of ${progress.total}` : `Dispatch ${lines.length}`}
+      busy={!!progress} onCancel={onClose} onConfirm={go}
+    >
+      <p className="tg-muted">Each buyer is told the courier and tracking number; the cost stays with staff. Each order is checked again as it goes.</p>
+      <div className="ful__form">
+        <label className="ful__field">
+          <span>Courier</span>
+          <select className="tg-select" value={courier} onChange={(e) => setCourier(e.target.value)}>
+            {COURIER_CHOICES.map((c) => <option key={c} value={c}>{courierName(c)}</option>)}
+            <option value="other">Other…</option>
+          </select>
+        </label>
+        {courier === 'other' && (
+          <label className="ful__field"><span>Courier name</span>
+            <input className="tg-input" value={other} onChange={(e) => setOther(e.target.value)} placeholder="e.g. Professional Couriers" />
+          </label>
+        )}
+        <label className="ful__field"><span>Handed over on</span>
+          <DateField aria-label="Handed over on" value={on} max={todayIST()} onChange={setOn} />
+        </label>
+        <label className="ful__field"><span>Same cost for every parcel (₹) <em className="tg-muted">(change any below)</em></span>
+          <input className="tg-input" inputMode="decimal" value={fill} onChange={(e) => setFill(e.target.value.replace(/[^0-9.]/g, ''))} placeholder="e.g. 180" />
+        </label>
+      </div>
+      <div className="c-table-wrap ful__bulk">
+        <table className="c-table">
+          <thead><tr><th>Order</th><th>Tracking number <span className="tg-muted">(or later)</span></th><th className="c-num">Cost (₹)</th></tr></thead>
+          <tbody>
+            {lines.map((l) => (
+              <tr key={l.id}>
+                <td className="c-wrap"><b className="tg-mono">{l.orderNumber ?? '—'}</b><span className="c-sub">{l.title?.split('·')[0].trim()} · {l.buyerName ?? 'Buyer'}</span></td>
+                <td><input className="tg-input tg-mono" aria-label={`Tracking number for order ${l.orderNumber}`} value={tracking[l.id] ?? ''} onChange={(e) => setTracking({ ...tracking, [l.id]: e.target.value })} /></td>
+                <td className="c-num"><input className="tg-input" inputMode="decimal" aria-label={`Courier cost for order ${l.orderNumber}`} aria-invalid={bad(l.id) && (cost[l.id] !== undefined || fill !== '')}
+                  value={costOf(l.id)} onChange={(e) => setCost({ ...cost, [l.id]: e.target.value.replace(/[^0-9.]/g, '') })} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {err && <p className="ops__error" role="alert">{err}</p>}
+    </ConfirmDialog>
+  )
 }
 
 function DispatchDialog({ line, onClose, onDone }: { line: StaffOrderLine; onClose: () => void; onDone: () => void }) {

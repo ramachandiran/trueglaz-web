@@ -306,3 +306,11 @@
 .ops__notice--bad { background: var(--tg-bad-soft); color: var(--tg-bad); }
 .ops__notice button { margin-left: auto; border: 0; background: none; color: inherit; cursor: pointer; font-size: 14px; }
 .ops__wait { white-space: nowrap; }
+
+/* The payouts a bulk approval names (TG-286). */
+.money__bulk-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.money__bulk-list li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--tg-border); }
+.money__bulk-list li:first-child { border-top: 0; }
+.money__bulk-list b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.c-table th.ops__pick, .c-table td.ops__pick { width: 44px; padding-right: 0; }
+.c-table tr.ops__row--picked td { background: var(--tg-accent-soft); }

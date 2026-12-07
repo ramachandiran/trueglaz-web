@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { rowOpen } from '../components/rowOpen'
-import { api, ApiError, dateOnly, isAdmin, useApi, useSession, type StaffUserRow } from '@trueglaz/core'
+import { api, ApiError, dateOnly, isAdmin, KYC_REDO_REASONS, PAN_REUPLOAD_REASONS, PAYOUT_UPDATE_REASONS, useApi, useSession, type SellerRequestKind, type StaffUserRow } from '@trueglaz/core'
+import { ConfirmDialog } from '../components/ConfirmDialog'
+import { BulkBar, BulkResult, runBulk, useSelection, type BulkOutcome } from '../components/BulkBar'
 import { PayoutReviewStrip } from '../components/PayoutCheckPanel'
 import { QueueScreen } from '../components/QueueScreen'
 import { PeopleTabs } from '../components/PeopleTabs'
@@ -9,6 +11,7 @@ import { KpiCard, KpiRow } from '../components/KpiCard'
 import { Icon, ICONS } from '../components/StaffShell'
 import { useQueryState } from '../components/useQueryState'
 import './StaffUsersPage.css'
+import './FulfilmentPage.css'
 import { useSort, SortTh } from '../components/useSort'
 import { downloadCsv, ExportButton } from '../components/csv'
 
@@ -48,6 +51,10 @@ export function StaffUsersPage() {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const perPage = 10
+  // Asking several sellers for the same thing at once (TG-286): a PAN again, the identity check, a new payout account.
+  const sel = useSelection()
+  const [asking, setAsking] = useState<StaffUserRow[] | null>(null)
+  const [outcome, setOutcome] = useState<BulkOutcome<StaffUserRow> | null>(null)
 
   // Everybody, once. The filtering and the counts are both done here, so the
   // tab row cannot disagree with the table under it.
@@ -74,6 +81,7 @@ export function StaffUsersPage() {
   const pages = Math.ceil(ordered.length / perPage)
   const validPage = Math.min(Math.max(1, page), pages || 1)
   const shown = ordered.slice((validPage - 1) * perPage, validPage * perPage)
+  const chosen = ordered.filter((u) => sel.picked.has(u.userId))
 
   async function decide(u: StaffUserRow, approve: boolean) {
     setBusy(u.userId); setError(null)
@@ -94,7 +102,7 @@ export function StaffUsersPage() {
       subtitle="Who is on the platform, and who may sell. A passed identity check is not a decision — this is."
       tabs={GROUPS.map((g) => ({ key: g.key, label: g.label, count: countFor(g.states) }))}
       active={group.key}
-      onTab={(k) => { setView(k); setPage(1) }}
+      onTab={(k) => { setView(k); setPage(1); sel.clear() }}
       search={search}
       onSearch={(v) => { setSearch(v); setPage(1) }}
       searchPlaceholder="Search by name, email or phone…"
@@ -135,9 +143,20 @@ export function StaffUsersPage() {
         <PayoutReviewStrip /><DeletionStrip />
       </>}
     >
+      <>
+      <BulkBar count={chosen.length} noun="selected" onClear={sel.clear}>
+        <button type="button" className="c-btn c-btn--sm c-btn--cta" disabled={chosen.length === 0} onClick={() => setAsking(chosen)}>
+          Ask {chosen.length} for…
+        </button>
+      </BulkBar>
+      {outcome && <BulkResult outcome={outcome} verb="asked" label={(u) => u.displayName} onClose={() => setOutcome(null)} />}
       <table className="q__table">
         <thead>
           <tr>
+            <th className="ops__pick">
+              <input type="checkbox" aria-label="Select everyone on this page" checked={shown.length > 0 && shown.every((u) => sel.picked.has(u.userId))}
+                onChange={() => sel.setAll(shown.map((u) => u.userId), !shown.every((u) => sel.picked.has(u.userId)))} />
+            </th>
             <SortTh sort={sort} k="person">Person</SortTh>
             <SortTh sort={sort} k="identity">Identity</SortTh>
             <SortTh sort={sort} k="selling">Selling</SortTh>
@@ -148,10 +167,13 @@ export function StaffUsersPage() {
         </thead>
         <tbody>
           {error && (
-            <tr><td colSpan={6}><p className="ppl__error" role="alert">{error}</p></td></tr>
+            <tr><td colSpan={7}><p className="ppl__error" role="alert">{error}</p></td></tr>
           )}
           {shown.map((u) => (
-            <tr key={u.userId} {...rowOpen(() => nav(`/admin/people/${u.userId}`))}>
+            <tr key={u.userId} {...rowOpen(() => nav(`/admin/people/${u.userId}`), sel.picked.has(u.userId) ? 'ops__row--picked' : '')}>
+              <td className="ops__pick">
+                <input type="checkbox" aria-label={`Select ${u.displayName}`} checked={sel.picked.has(u.userId)} onChange={() => sel.toggle(u.userId)} />
+              </td>
               <td>
                 <Link to={`/admin/people/${u.userId}`} className="ppl__name ppl__peek">{u.displayName}</Link>
                 <span className="ppl__contact tg-muted">{u.email ?? u.phone ?? 'No contact'}</span>
@@ -171,7 +193,63 @@ export function StaffUsersPage() {
           ))}
         </tbody>
       </table>
+      </>
+      {asking && <BulkAskDialog people={asking} onClose={() => setAsking(null)} onDone={(o) => { setAsking(null); setOutcome(o); sel.clear(); people.reload() }} />}
     </QueueScreen>
+  )
+}
+
+const ASK_KINDS: { kind: SellerRequestKind; label: string; reasons: { code: string; label: string }[]; effect: string }[] = [
+  { kind: 'pan', label: 'A new PAN upload', reasons: PAN_REUPLOAD_REASONS, effect: 'Their payouts wait until the new card is uploaded and approved.' },
+  { kind: 'kyc', label: 'To redo the identity check', reasons: KYC_REDO_REASONS, effect: 'They cannot send in new items, and their payouts wait, until they redo it.' },
+  { kind: 'payout_account', label: 'To update the payout account', reasons: PAYOUT_UPDATE_REASONS, effect: 'Their payouts wait until a new account is added and verified.' },
+]
+
+/**
+ * Asking several sellers for the same thing at once (TG-286). It holds their payouts until they
+ * answer, so it names how many people and what happens to them, and each request is sent on its
+ * own: a person who already has one open, or is not a seller, is left and listed.
+ */
+function BulkAskDialog({ people, onClose, onDone }: { people: StaffUserRow[]; onClose: () => void; onDone: (o: BulkOutcome<StaffUserRow>) => void }) {
+  const [kind, setKind] = useState<SellerRequestKind>('pan')
+  const [reason, setReason] = useState('')
+  const [note, setNote] = useState('')
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
+  const k = ASK_KINDS.find((x) => x.kind === kind)!
+  const ready = !!reason && (reason !== 'other' || !!note.trim())
+
+  async function go() {
+    if (!ready) return
+    setProgress({ done: 0, total: people.length })
+    const out = await runBulk(people, (u) => api.staffCreateRequest(u.userId, kind, reason, note.trim() || undefined), (done, total) => setProgress({ done, total }))
+    window.dispatchEvent(new Event('tg:seller-requests'))
+    onDone(out)
+  }
+
+  return (
+    <ConfirmDialog
+      open title={`Ask ${people.length} ${people.length === 1 ? 'person' : 'people'} for something`} confirmLabel={progress ? `Sending… ${progress.done} of ${progress.total}` : `Send to ${people.length}`}
+      busy={!!progress} onCancel={onClose} onConfirm={go}
+    >
+      <p className="tg-muted">Each is told why, by app, email and push, and lands where they can do it. {k.effect}</p>
+      <div className="ful__form">
+        <label className="ful__field"><span>Ask for</span>
+          <select className="tg-select" value={kind} onChange={(e) => { setKind(e.target.value as SellerRequestKind); setReason('') }}>
+            {ASK_KINDS.map((x) => <option key={x.kind} value={x.kind}>{x.label}</option>)}
+          </select>
+        </label>
+        <label className="ful__field"><span>Why</span>
+          <select className="tg-select" value={reason} onChange={(e) => setReason(e.target.value)}>
+            <option value="">Pick a reason…</option>
+            {k.reasons.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
+          </select>
+        </label>
+        <label className="ful__field"><span>A note for them <em className="tg-muted">{reason === 'other' ? '(needed)' : '(optional)'}</em></span>
+          <textarea className="tg-input" rows={2} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+        </label>
+      </div>
+      <p className="tg-muted"><b>Who:</b> {people.slice(0, 6).map((p) => p.displayName).join(', ')}{people.length > 6 ? ` and ${people.length - 6} more` : ''}.</p>
+    </ConfirmDialog>
   )
 }
 

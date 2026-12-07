@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api, ApiError, dateOnly, dateTime, money, useApi, type InventoryRow, type PayoutQueueRow, type RefundDue, type KycReview } from '@trueglaz/core'
 import { Empty, ErrorNote, Loading } from '../components/ui'
 import { TableFoot } from '../components/TableFoot'
@@ -12,6 +12,8 @@ import { useHashTarget, useQueryState } from '../components/useQueryState'
 import { useSort, SortTh } from '../components/useSort'
 import { downloadCsv, rupees } from '../components/csv'
 import { ConfirmDialog, useConfirm } from '../components/ConfirmDialog'
+import { BulkBar, BulkResult, runBulk, useSelection, type BulkOutcome } from '../components/BulkBar'
+import { exact } from '../components/LedgerTrail'
 import './OpsPage.css'
 import '../components/dashboard.css'
 
@@ -59,6 +61,33 @@ export function AdminPage() {
     } finally { setBusy(null) }
   }
 
+  // Approving several at once (TG-286): one confirmation that names every seller and the total,
+  // then each approved on its own, so one the server refuses does not hold up the rest.
+  const { ask, dialog: bulkDialog } = useConfirm()
+  const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number } | null>(null)
+  const [bulkOutcome, setBulkOutcome] = useState<BulkOutcome<PayoutQueueRow> | null>(null)
+  async function bulkApprove(rows: PayoutQueueRow[]) {
+    const total = rows.reduce((n, p) => n + p.netMinor, 0)
+    const ok = await ask({
+      title: `Release ${exact(total)} to ${new Set(rows.map((p) => p.sellerName)).size} seller${new Set(rows.map((p) => p.sellerName)).size === 1 ? '' : 's'}?`,
+      confirmLabel: `Approve ${rows.length}`,
+      body: (
+        <>
+          <ul className="money__bulk-list">
+            {rows.slice(0, 8).map((p) => <li key={p.id}><span>{p.sellerName ?? 'Seller'} · {p.itemSku ?? p.orderNumber}</span><b>{exact(p.netMinor)}</b></li>)}
+            {rows.length > 8 && <li className="tg-muted">and {rows.length - 8} more</li>}
+          </ul>
+          <p className="tg-muted">Each is approved on its own and checked again as it goes. Approving moves it to "ready to transfer"; sending is still done one at a time.</p>
+        </>
+      ),
+    })
+    if (!ok) return
+    setBulkOutcome(null); setBulkProgress({ done: 0, total: rows.length })
+    const out = await runBulk(rows, (p) => api.approvePayout(p.id), (done, t) => setBulkProgress({ done, total: t }))
+    setBulkProgress(null); setBulkOutcome(out)
+    pending.reload(); onHold.reload(); approved.reload(); recon.reload(); accounts.reload()
+  }
+
   const kyc = useApi(() => api.kycQueue(), [])
   const refunds = useApi(() => api.refundsDue(), [])
 
@@ -88,6 +117,8 @@ export function AdminPage() {
           <Link to="/admin/inventory" className="c-btn">Every unit in Inventory <Icon d={ICONS.chevron} /></Link>
         </>} />
       {error && <p className="ops__error" role="alert">{error}</p>}
+      {bulkDialog}
+      {bulkOutcome && <BulkResult outcome={bulkOutcome} verb="approved" label={(p) => `${p.sellerName ?? 'Seller'} · ${p.itemSku ?? p.orderNumber}`} onClose={() => setBulkOutcome(null)} />}
 
       <Widgets w={w} recon={recon.data} waiting={waiting} onPayouts={() => setTab('payouts')} />
 
@@ -125,8 +156,10 @@ export function AdminPage() {
               id="payouts-pending"
               status={{ label: 'Needs sign-off', tone: 'warn' }}
               title="Waiting on approval"
-              blurb="Above the auto-release threshold, so a human signs them off."
+              blurb="Above the auto-release threshold, so a human signs them off. Tick several to approve them together."
               state={pending}
+              onBulkApprove={bulkApprove}
+              bulkProgress={bulkProgress}
               busy={busy}
               render={(p) => (
                 <span className="money__acts">
@@ -148,7 +181,7 @@ export function AdminPage() {
               render={(p) => <OpenPayout p={p} label="Open the checks" />}
             />
 
-            <RefundsDue due={refunds} onChanged={() => { refunds.reload(); recon.reload(); accounts.reload() }} />
+            <RefundsDue due={refunds} />
           </>
         )}
 
@@ -313,9 +346,12 @@ function exportRefunds(rows: RefundDue[]) {
 }
 
 function PayoutSection({
-  id, title, blurb, state, busy, render, status,
+  id, title, blurb, state, busy, render, status, onBulkApprove, bulkProgress,
 }: {
   id: string; title: string; blurb: string
+  /** Waiting-on-approval only: the rows chosen, for the page to confirm and approve together. */
+  onBulkApprove?: (rows: PayoutQueueRow[]) => void
+  bulkProgress?: { done: number; total: number } | null
   state: ReturnType<typeof useApi<PayoutQueueRow[]>>
   busy: string | null
   render: (p: PayoutQueueRow) => React.ReactNode
@@ -324,6 +360,9 @@ function PayoutSection({
 }) {
   const nav = useNavigate()
   const [page, setPage] = useState(1)
+  const sel = useSelection()
+  // A payout that has gone (approved, or paid by someone else) drops out of the choice with the list.
+  useEffect(() => { sel.clear() }, [state.data]) // eslint-disable-line react-hooks/exhaustive-deps
   // One order for every payout list on the tab: "biggest first" reads the same in each.
   const sort = useSort<PayoutQueueRow>(PAYOUT_SORTS, { key: '', dir: 'asc' }, () => setPage(1))
   if (state.loading) return null
@@ -332,6 +371,8 @@ function PayoutSection({
   const pages = Math.max(1, Math.ceil(all.length / PAYOUTS_PER_PAGE))
   const current = Math.min(page, pages)
   const rows = all.slice((current - 1) * PAYOUTS_PER_PAGE, current * PAYOUTS_PER_PAGE)
+  const chosen = all.filter((p) => sel.picked.has(p.id))
+  const allOn = rows.length > 0 && rows.every((p) => sel.picked.has(p.id))
   return (
     <section className="tg-card ops__card" id={id}>
       <div className="c-sechead">
@@ -341,10 +382,23 @@ function PayoutSection({
         </button>
       </div>
       <p className="tg-muted ops__fineprint">{blurb}</p>
+      {onBulkApprove && (
+        <BulkBar count={chosen.length} progress={bulkProgress} busy={!!bulkProgress} onClear={sel.clear}>
+          <span className="tg-muted">{exact(chosen.reduce((n, p) => n + p.netMinor, 0))} to sellers</span>
+          <button type="button" className="c-btn c-btn--sm c-btn--cta" disabled={chosen.length === 0 || !!bulkProgress} onClick={() => onBulkApprove(chosen)}>
+            Approve {chosen.length}
+          </button>
+        </BulkBar>
+      )}
       <div className="c-table-wrap">
         <table className="c-table">
           <thead>
             <tr>
+              {onBulkApprove && (
+                <th className="ops__pick">
+                  <input type="checkbox" aria-label="Select every payout on this page" checked={allOn} onChange={() => sel.setAll(rows.map((p) => p.id), !allOn)} />
+                </th>
+              )}
               <SortTh sort={sort} k="seller">Seller and unit</SortTh>
               <SortTh sort={sort} k="order">Order</SortTh>
               <SortTh sort={sort} k="gross" first="desc" className="c-num">Gross</SortTh>
@@ -355,7 +409,12 @@ function PayoutSection({
           </thead>
           <tbody>
             {rows.map((p) => (
-              <tr key={p.id} {...rowOpen(() => nav(`/admin/money/payouts/${p.id}`))}>
+              <tr key={p.id} {...rowOpen(() => nav(`/admin/money/payouts/${p.id}`), sel.picked.has(p.id) ? 'ops__row--picked' : '')}>
+                {onBulkApprove && (
+                  <td className="ops__pick">
+                    <input type="checkbox" aria-label={`Select ${p.sellerName ?? 'payout'}, ${p.itemSku ?? p.id.slice(0, 8)}`} checked={sel.picked.has(p.id)} onChange={() => sel.toggle(p.id)} />
+                  </td>
+                )}
                 <td className="c-wrap">
                   <b>{p.sellerName ?? 'Unknown seller'}</b>
                   <span className="c-sub">{[p.itemTitle, p.itemSku].filter(Boolean).join(' · ') || `payout ${p.id.slice(0, 8)}`}</span>
@@ -383,48 +442,14 @@ function PayoutSection({
  * it was paid. The transfer back is made in the gateway's own dashboard; recording
  * it here, with the gateway's reference, is what clears the escrow.
  */
-function RefundsDue({ due, onChanged }: { due: ReturnType<typeof useApi<RefundDue[]>>; onChanged: () => void }) {
-  const { ask, dialog } = useConfirm()
-  const meta = useApi(() => api.meta(), [])
-  const viaGateway = meta.data?.gatewayRefunds === true
-  const gatewayName = meta.data?.paymentGateway === 'razorpay' ? 'Razorpay' : 'the gateway'
-  const [refs, setRefs] = useState<Record<string, string>>({})
-  const [busy, setBusy] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
+function RefundsDue({ due }: { due: ReturnType<typeof useApi<RefundDue[]>> }) {
+  const nav = useNavigate()
   const sort = useSort<RefundDue>(REFUND_SORTS, { key: '', dir: 'asc' })
   const rows = sort.apply(due.data ?? [])
   if (due.loading || rows.length === 0) return null
 
-  async function refundThroughGateway(orderId: string, orderNumber: string, amount: number) {
-    const ok = await ask({
-      title: `Refund ${money(amount)} for ${orderNumber}?`,
-      body: `It goes through ${gatewayName}, back to the buyer's original payment method.`,
-      confirmLabel: 'Refund',
-    })
-    if (!ok) return
-    setBusy(orderId); setError(null)
-    try {
-      await api.refundViaGateway(orderId)
-      due.reload(); onChanged()
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'That did not work')
-    } finally { setBusy(null) }
-  }
-
-  async function record(orderId: string) {
-    setBusy(orderId); setError(null)
-    try {
-      await api.refundOrder(orderId, (refs[orderId] ?? '').trim())
-      due.reload(); onChanged()
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'That did not work')
-    } finally { setBusy(null) }
-  }
-
   return (
     <section className="tg-card ops__card" id="refunds">
-      {dialog}
       <div className="c-sechead">
         <h2 className="ops__subtitle">Refunds due ({rows.length})</h2>
         <button type="button" className="c-btn c-btn--sm" onClick={() => exportRefunds(rows)}>
@@ -432,11 +457,9 @@ function RefundsDue({ due, onChanged }: { due: ReturnType<typeof useApi<RefundDu
         </button>
       </div>
       <p className="tg-muted ops__fineprint">
-        {viaGateway
-          ? `Orders cancelled after the buyer paid. Refund each through ${gatewayName} here (it goes back to the buyer's original method and clears escrow), or, if you refunded it in the dashboard, enter that reference instead.`
-          : "Orders cancelled after the buyer paid. Refund each in the gateway's dashboard, then enter the gateway's reference here to clear it from escrow."}
+        Orders cancelled after the buyer paid, so their money is still held here. Open one to see why it was cancelled,
+        what was paid and through what, and to send the refund and record its reference.
       </p>
-      {error && <p className="ops__error" role="alert">{error}</p>}
       <div className="c-table-wrap">
         <table className="c-table">
           <thead>
@@ -444,43 +467,17 @@ function RefundsDue({ due, onChanged }: { due: ReturnType<typeof useApi<RefundDu
               <SortTh sort={sort} k="order">Order and unit</SortTh>
               <SortTh sort={sort} k="amount" first="desc" className="c-num">Amount</SortTh>
               <SortTh sort={sort} k="paid" first="desc">Paid</SortTh>
-              <th><span className="tg-visually-hidden">Refund</span></th>
+              <th><span className="tg-visually-hidden">Open</span></th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.orderId}>
+              <tr key={r.orderId} {...rowOpen(() => nav(`/admin/money/refunds/${r.orderId}`))}>
                 <td className="c-wrap"><b className="tg-mono">{r.orderNumber}</b>{r.sku && <span className="c-sub tg-mono">{r.sku}</span>}</td>
                 <td className="c-num"><b>{money(r.amountMinor)}</b></td>
                 <td>{r.paidAt ? dateTime(r.paidAt) : '—'}</td>
                 <td className="c-wrap">
-                  <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                    {viaGateway && (
-                      <button
-                        className="tg-button tg-button--primary"
-                        style={{ whiteSpace: 'nowrap' }}
-                        disabled={busy === r.orderId}
-                        onClick={() => refundThroughGateway(r.orderId, r.orderNumber, r.amountMinor)}
-                      >
-                        {busy === r.orderId ? 'Refunding…' : `Refund through ${gatewayName}`}
-                      </button>
-                    )}
-                    <input
-                      className="tg-input"
-                      placeholder="Gateway refund reference"
-                      aria-label={`Gateway refund reference for ${r.orderNumber}`}
-                      value={refs[r.orderId] ?? ''}
-                      onChange={(e) => setRefs({ ...refs, [r.orderId]: e.target.value })}
-                    />
-                    <button
-                      className={`tg-button${viaGateway ? '' : ' tg-button--primary'}`}
-                      style={{ whiteSpace: 'nowrap' }}
-                      disabled={busy === r.orderId || !(refs[r.orderId] ?? '').trim()}
-                      onClick={() => record(r.orderId)}
-                    >
-                      Record refund
-                    </button>
-                  </span>
+                  <Link to={`/admin/money/refunds/${r.orderId}`} className="tg-button" aria-label={`Open and refund: order ${r.orderNumber}`}>Open and refund</Link>
                 </td>
               </tr>
             ))}
@@ -615,7 +612,7 @@ function KycQueue({ queue }: { queue: ReturnType<typeof useApi<KycReview[]>> }) 
       ) : rows.map((k) => (
         <div key={k.userId} className="ops__inbound">
           <div>
-            <strong>{k.legalName ?? k.displayName}</strong>
+            <strong>{k.legalName ?? k.displayName}</strong> <Link className="orr__link" to={`/admin/people/${k.userId}`}>Open the person</Link>
             <span className="tg-muted">
               {' '}· {k.displayName}{k.email ? ` · ${k.email}` : ''}
             </span>

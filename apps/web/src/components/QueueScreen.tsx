@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react'
 import { Empty, ErrorNote, Loading } from './ui'
 import { PageHead } from './PageHead'
+import { SavedViews } from './SavedViews'
 import './QueueScreen.css'
 
 export interface QueueTab {
@@ -108,6 +109,7 @@ export function QueueScreen({
               aria-label={`Search ${title.toLowerCase()}`}
             />
           </label>
+          <SavedViews />
           {actions && <div className="q__actions">{actions}</div>}
         </div>
 
