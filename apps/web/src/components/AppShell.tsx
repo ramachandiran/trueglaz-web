@@ -23,6 +23,7 @@ export function AppShell() {
           <NavLink to="/how-it-works">How it works</NavLink>
           <NavLink to="/contact">Contact us</NavLink>
           <NavLink to="/terms">Terms and conditions</NavLink>
+          <NavLink to="/privacy">Privacy policy</NavLink>
           <NavLink to="/refund-policy">Returns and refunds</NavLink>
         </nav>
       </footer>

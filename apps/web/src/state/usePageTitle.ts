@@ -21,6 +21,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/how-it-works/, 'How it works'],
   [/^\/contact/, 'Contact us'],
   [/^\/terms/, 'Terms and conditions'],
+  [/^\/privacy/, 'Privacy policy'],
   [/^\/refund-policy/, 'Returns and refund policy'],
   [/^\/sign-in/, 'Sign in'],
   [/^\/kyc\/digilocker/, 'Identity check'],

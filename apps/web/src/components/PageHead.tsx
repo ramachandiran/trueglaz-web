@@ -24,6 +24,23 @@ export function PageHead(props: PageHeadProps) {
   return <PageHeadView {...props} />
 }
 
+/** Only the breadcrumb, for a page whose heading is its own header card (TG-266). */
+export function PageCrumbs({ crumbs }: { crumbs: { label: string; to?: string }[] }) {
+  useConsoleTitle(crumbs[crumbs.length - 1]?.label ?? '', undefined, true)
+  return (
+    <nav className="c-crumbs orr__crumbs" aria-label="Breadcrumb">
+      <ol>
+        {crumbs.map((c, i) => (
+          <li key={i}>
+            {c.to ? <Link to={c.to}>{c.label}</Link> : <span aria-current="page">{c.label}</span>}
+            {i < crumbs.length - 1 && <Icon d={ICONS.chevron} />}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  )
+}
+
 /** The heading itself, for the shell to draw on a screen's behalf. */
 export function PageHeadView({ title, subtitle, crumbs, badge, actions }: PageHeadProps) {
   return (

@@ -1,0 +1,79 @@
+import type { OrderLineEvent, StaffOrderLine, TimelineStep } from '@trueglaz/core'
+
+const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
+
+/** An order's address snapshot as printed lines: name, street, city and pincode. */
+export function addressLines(a: Record<string, unknown> | undefined | null): string[] {
+  if (!a) return []
+  const place = [str(a.city), str(a.state)].filter(Boolean).join(', ')
+  const pin = str(a.pincode) ?? str(a.postalCode)
+  return [
+    str(a.recipientName) ?? str(a.name),
+    str(a.line1), str(a.line2), str(a.landmark),
+    [place, pin].filter(Boolean).join(' '),
+  ].filter((x): x is string => !!x)
+}
+
+const last = (events: OrderLineEvent[], ...kinds: string[]) =>
+  [...events].reverse().find((e) => kinds.includes(e.kind))
+
+function pick(label: string, key: string, e: OrderLineEvent | undefined, fallbackAt?: string | null): Omit<TimelineStep, 'status'> & { done: boolean } {
+  return {
+    state: key, label, detour: false, done: !!e || !!fallbackAt,
+    occurredAt: e?.at ?? fallbackAt ?? undefined,
+    actorRole: e?.actorRole ?? null,
+  }
+}
+
+/** Marks the first step that is not done as the current one, the rest as ahead. */
+function mark(parts: Array<Omit<TimelineStep, 'status'> & { done: boolean }>, stopAtCurrent = false): TimelineStep[] {
+  let found = false
+  return parts.map(({ done, ...p }) => {
+    if (done) return { ...p, status: 'done' as const }
+    if (!found && !stopAtCurrent) { found = true; return { ...p, status: 'current' as const } }
+    return { ...p, status: 'upcoming' as const }
+  })
+}
+
+/**
+ * The sale's journey as one line (TG-266): paid, dispatched, delivered, the
+ * buyer's acceptance window, accepted. A cancellation that went through ends it
+ * early, shown as a step of its own.
+ */
+export function saleSteps(line: StaffOrderLine, events: OrderLineEvent[]): TimelineStep[] {
+  const cancelled = last(events, 'cancel_approved')
+  const accepted = last(events, 'closed')
+  const delivered = last(events, 'delivered')
+  const windowEnds = line.acceptanceWindowEndsAt
+  const windowOver = !!accepted || (!!windowEnds && new Date(windowEnds).getTime() < Date.now())
+  const parts = [
+    pick('Paid', 'paid', last(events, 'paid'), line.orderedAt),
+    pick('Dispatched', 'dispatched', last(events, 'dispatched'), line.dispatchedAt),
+    pick('Delivered', 'delivered', delivered, line.deliveredAt),
+    { ...pick('Acceptance window', 'window', undefined, null), done: !!delivered && windowOver, occurredAt: (accepted?.at ?? windowEnds) ?? undefined },
+    pick('Accepted', 'accepted', accepted, line.acceptedAt),
+  ]
+  if (cancelled) {
+    const base = mark(parts.slice(0, 1)).concat()
+    return [...base, { state: 'cancelled', label: 'Cancelled', status: 'current', detour: true, occurredAt: cancelled.at, actorRole: cancelled.actorRole }]
+  }
+  return mark(parts)
+}
+
+/** A return's journey, from the buyer's request to the decision. */
+export function returnSteps(events: OrderLineEvent[]): TimelineStep[] {
+  const declined = last(events, 'return_declined')
+  const outcome = last(events, 'return_refunded', 'return_sale_stands', 'return_escalated')
+  const outcomeLabel = outcome?.kind === 'return_refunded' ? 'Refunded'
+    : outcome?.kind === 'return_sale_stands' ? 'Sale stands'
+      : outcome?.kind === 'return_escalated' ? 'Passed to an admin' : 'Decision'
+  const parts = [
+    pick('Requested', 'requested', last(events, 'return_requested')),
+    pick(declined ? 'Declined' : 'Approved', 'approved', last(events, 'return_approved', 'return_declined')),
+    pick('Received', 'received', last(events, 'return_received')),
+    pick('Checked', 'checked', last(events, 'return_checked')),
+    pick(outcomeLabel, 'outcome', outcome),
+  ]
+  // A declined return stops there: nothing comes back, so nothing is checked or refunded.
+  return mark(declined ? parts.slice(0, 2) : parts)
+}

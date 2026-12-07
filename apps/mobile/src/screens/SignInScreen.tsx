@@ -11,6 +11,8 @@ import { useReducedMotion } from '../hooks/useReducedMotion'
 import { Card, Muted } from '../components/ui'
 import { useTheme } from '../theme/ThemeContext'
 import { takeFarewell } from '../farewell'
+import * as WebBrowser from 'expo-web-browser'
+import { API_ORIGIN } from '../config'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -234,6 +236,14 @@ export function SignInScreen() {
                     </View>
                   </View>
                 )}
+                <Muted size={t.size.xs} style={{ textAlign: 'center' }}>
+                  By creating an account you confirm you are 18 or older and agree to our{' '}
+                  <Txt accessibilityRole="link" style={{ color: t.colors.accentText, textDecorationLine: 'underline', fontSize: t.size.xs }}
+                    onPress={() => WebBrowser.openBrowserAsync(`${API_ORIGIN.replace(/\/$/, '')}/terms`)}>Terms</Txt>
+                  {' '}and{' '}
+                  <Txt accessibilityRole="link" style={{ color: t.colors.accentText, textDecorationLine: 'underline', fontSize: t.size.xs }}
+                    onPress={() => WebBrowser.openBrowserAsync(`${API_ORIGIN.replace(/\/$/, '')}/privacy`)}>Privacy policy</Txt>.
+                </Muted>
                 <Button label="Create account" variant="cta" onPress={completeSignUp} loading={busy} />
               </>
             )}

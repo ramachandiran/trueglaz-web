@@ -168,6 +168,7 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
             <Button label="How it works" variant="ghost" onPress={() => openSitePage('/how-it-works')} />
             <Button label="Contact us" variant="ghost" onPress={() => openSitePage('/contact')} />
             <Button label="Terms and conditions" variant="ghost" onPress={() => openSitePage('/terms')} />
+            <Button label="Privacy policy" variant="ghost" onPress={() => openSitePage('/privacy')} />
             <Button label="Returns and refund policy" variant="ghost" onPress={() => openSitePage('/refund-policy')} />
             <Muted size={t.size.xs}>
               {meta.data?.support?.legalName ? `${meta.data.support.legalName}. ` : ''}Every unit graded, every defect disclosed.
