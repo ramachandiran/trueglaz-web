@@ -1617,6 +1617,27 @@ export interface PayoutRecord {
   events: { action: string; at: string; detail: string | null; byName: string; byRole: string | null }[]
 }
 
+/** One cancelled order's refund as its record page reads it (TG-284). */
+export interface RefundRecord {
+  orderId: string
+  orderNumber: string
+  orderState: string
+  placedAt: string | null
+  totalMinor: number
+  shippingMinor: number
+  /** due | refunded | not_due */
+  state: 'due' | 'refunded' | 'not_due'
+  buyer: { userId: string; name: string | null; email: string | null; phone: string | null }
+  payment: { gateway: string; gatewayRef: string; method: string | null; amountMinor: number; state: string; capturedAt: string | null } | null
+  lines: { lineId: string; itemId: string; sku: string; title: string | null; productModelId: string | null; priceMinor: number; state: string }[]
+  cancellation: { reasonCode: string; note: string | null; requestedAt: string | null; decidedAt: string | null; decidedBy: string | null; decisionNote: string | null; outcome: string | null } | null
+  refundedAt: string | null
+  refundedBy: string | null
+  refundReference: string | null
+  trail: { transactionId: string; kind: string; at: string; account: string; direction: 'debit' | 'credit'; amountMinor: number }[]
+  events: { kind: string; at: string; note: string | null; reference: string | null; byName: string; byRole: string | null }[]
+}
+
 /** Where an approved payout is to be sent. The account number is shown here and nowhere else. */
 export interface PayoutDestination {
   payoutId: string

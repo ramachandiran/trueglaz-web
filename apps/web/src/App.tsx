@@ -52,6 +52,7 @@ import { SignInPage } from './pages/SignInPage'
 import { RouteTitle } from './state/usePageTitle'
 import { UnitPage } from './pages/UnitPage'
 import { PayoutPage } from './pages/PayoutPage'
+import { RefundPage } from './pages/RefundPage'
 
 /**
  * Smart home page that redirects based on user role.
@@ -152,6 +153,7 @@ export function App() {
 
           <Route path="/admin/money" element={<Guard need="admin"><AdminPage /></Guard>} />
           <Route path="/admin/money/payouts/:id" element={<Guard need="admin"><PayoutPage /></Guard>} />
+          <Route path="/admin/money/refunds/:orderId" element={<Guard need="admin"><RefundPage /></Guard>} />
           <Route path="/admin/settings" element={<Guard need="admin"><SettingsLayout /></Guard>}>
             <Route index element={<SettingsOverview />} />
             <Route path="selling" element={<SettingsGroupPage key="selling" group="selling" />} />

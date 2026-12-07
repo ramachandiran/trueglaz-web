@@ -6,6 +6,7 @@ import {
 } from '@trueglaz/core'
 import { Empty, ErrorNote, Loading } from '../components/ui'
 import { useQueryState } from '../components/useQueryState'
+import { SavedViews } from '../components/SavedViews'
 import { useSort, SortTh } from '../components/useSort'
 import { downloadCsv, ExportButton, rupees } from '../components/csv'
 import { openInsuranceDocument } from '../components/VaultInsurance'
@@ -112,6 +113,7 @@ export function InsuranceDeskPage() {
             </button>
           ))}
         </div>
+        <SavedViews />
       </div>
 
       <section className="c-card c-tcard desk__card" aria-label={`${STATUS_LABEL[tab]} requests`}>

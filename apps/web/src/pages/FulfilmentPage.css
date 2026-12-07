@@ -51,3 +51,8 @@ dialog.confirm:has(.ful__form), dialog.confirm:has(.ret__review) { width: min(60
 .pg__body { display: flex; flex-direction: column; gap: 16px; }
 .pg__body .sp__sec--card { padding: 18px 20px; }
 .pg__eyebrow { text-transform: none; }
+
+/* The batch dispatch dialog (TG-286): one row per parcel, its own tracking and cost. */
+.ful__bulk { max-height: 280px; overflow: auto; margin-top: 12px; }
+.ful__bulk .tg-input { width: 100%; min-width: 120px; }
+.ful__bulk td.c-num .tg-input { max-width: 110px; text-align: right; }

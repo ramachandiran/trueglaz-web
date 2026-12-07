@@ -5,6 +5,7 @@ import {
   type PayoutDestination, type PayoutRecord,
 } from '@trueglaz/core'
 import { PageCrumbs } from '../components/PageHead'
+import { exact, LedgerTrail } from '../components/LedgerTrail'
 import { Card, RecordHead, RecordTabs } from '../components/OrderRecord'
 import { JourneyLine, type JourneyStep } from '../components/JourneyLine'
 import { FactGrid } from '../components/SidePanel'
@@ -32,23 +33,6 @@ const HOLD_REASONS: Record<string, string> = {
   payout_account_update: 'Payout account being updated',
   payout_account_unverified: 'Payout account not verified',
 }
-
-const ACCOUNT_NAMES: Record<string, string> = {
-  escrow_liability: 'Held in escrow',
-  seller_payable: 'Owed to sellers',
-  commission_revenue: 'Commission',
-  gst_payable: 'GST payable',
-  shipping_revenue: 'Shipping',
-  fee_revenue: 'Fees',
-  bank: 'Bank',
-  gateway_clearing: 'Gateway clearing',
-  payment_processing_expense: 'Processing cost',
-  refund_expense: 'Refunds',
-}
-const accountName = (code: string) => ACCOUNT_NAMES[code] ?? code.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
-
-/** Money with its paise. The page's figures are the ones a bank transfer is made from, so nothing is rounded to rupees here. */
-const exact = (minor: number) => `₹${(minor / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 const KIND_TITLES: Record<string, string> = {
   acceptance: 'Sale settled',
@@ -185,7 +169,7 @@ export function PayoutPage() {
           </div>
         )}
 
-        {active === 'trail' && <MoneyTrail r={r} />}
+        {active === 'trail' && <LedgerTrail id="pay-trail" rows={r.trail} titles={KIND_TITLES} blurb="The ledger entries for this payout. Every transaction balances: what is debited equals what is credited." />}
 
         {active === 'history' && (
           <Card id="pay-hist" title="History" blurb="Who did what to this payout, newest first.">
@@ -369,37 +353,6 @@ function Row({ label, value, copy }: { label: string; value: string; copy?: bool
       <span className="pay__v tg-mono">{value}</span>
       {copy ? <button type="button" className="c-btn c-btn--sm" aria-label={`Copy ${label.toLowerCase()}`} onClick={doCopy}>{done ? 'Copied' : 'Copy'}</button> : <span />}
     </div>
-  )
-}
-
-/** The ledger entries this payout caused, one block per transaction, as debits and credits. */
-function MoneyTrail({ r }: { r: PayoutRecord }) {
-  const groups = new Map<string, PayoutRecord['trail']>()
-  for (const t of r.trail) groups.set(t.transactionId, [...(groups.get(t.transactionId) ?? []), t])
-  return (
-    <Card id="pay-trail" title="Money trail" blurb="The ledger entries for this payout. Every transaction balances: what is debited equals what is credited.">
-      {groups.size === 0 ? <p className="tg-muted">Nothing has been recorded in the ledger for this payout yet.</p> : (
-        [...groups.values()].map((rows) => (
-          <div key={rows[0].transactionId} className="pay__txn">
-            <h3>{KIND_TITLES[rows[0].kind] ?? rows[0].kind.replace(/_/g, ' ')} <small>{dateTime(rows[0].at)}</small></h3>
-            <div className="c-table-wrap">
-              <table className="c-table">
-                <thead><tr><th>Account</th><th className="c-num">Debit</th><th className="c-num">Credit</th></tr></thead>
-                <tbody>
-                  {rows.map((t, i) => (
-                    <tr key={i}>
-                      <td>{accountName(t.account)}</td>
-                      <td className="c-num">{t.direction === 'debit' ? exact(t.amountMinor) : ''}</td>
-                      <td className="c-num">{t.direction === 'credit' ? exact(t.amountMinor) : ''}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ))
-      )}
-    </Card>
   )
 }
 
