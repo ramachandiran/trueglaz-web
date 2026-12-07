@@ -1634,8 +1634,13 @@ export interface RefundRecord {
   refundedAt: string | null
   refundedBy: string | null
   refundReference: string | null
+  /** original | bank_transfer | upi | other; null on a refund recorded before this was asked. */
+  refundMethod: string | null
+  /** The day it was sent (ISO date). */
+  refundedOn: string | null
+  refundNote: string | null
   trail: { transactionId: string; kind: string; at: string; account: string; direction: 'debit' | 'credit'; amountMinor: number }[]
-  events: { kind: string; at: string; note: string | null; reference: string | null; byName: string; byRole: string | null }[]
+  events: { kind: string; at: string; note: string | null; reference: string | null; method: string | null; refundedOn: string | null; refundNote: string | null; byName: string; byRole: string | null }[]
 }
 
 /** Where an approved payout is to be sent. The account number is shown here and nowhere else. */

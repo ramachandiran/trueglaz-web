@@ -7,6 +7,8 @@ import { JourneyLine, type JourneyStep } from '../components/JourneyLine'
 import { exact, LedgerTrail } from '../components/LedgerTrail'
 import { FactGrid } from '../components/SidePanel'
 import { ErrorNote, Loading } from '../components/ui'
+import { invalidateStaffHome } from '../components/consoleTitle'
+import { DateField } from '../components/DateField'
 import { useQueryState } from '../components/useQueryState'
 import { useConfirm } from '../components/ConfirmDialog'
 import '../components/OrderRecord.css'
@@ -33,10 +35,13 @@ export function RefundPage() {
   const { session } = useSession()
   const admin = isAdmin(session)
   const rec = useApi(() => api.refundRecord(orderId), [orderId])
-  const meta = useApi(() => api.meta(), [])
   const [view, setView] = useQueryState('view', 'overview')
   const { ask, dialog } = useConfirm()
+  // The transaction detail, as the bank or gateway shows it (TG-288).
   const [ref, setRef] = useState('')
+  const [on, setOn] = useState(todayIST())
+  const [how, setHow] = useState('bank_transfer')
+  const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -45,27 +50,28 @@ export function RefundPage() {
   if (rec.error || !rec.data) return <div className="orr"><PageCrumbs crumbs={crumbs} /><ErrorNote error={rec.error ?? new Error('That order could not be found')} onRetry={rec.reload} /></div>
   const r = rec.data
 
-  const viaGateway = meta.data?.gatewayRefunds === true
-  const gatewayName = meta.data?.paymentGateway === 'razorpay' ? 'Razorpay' : 'the gateway'
   const history = historyOf(r)
   const active = ['overview', 'trail', 'history'].includes(view) ? view : 'overview'
   const first = r.lines[0]
   const title = first ? `${first.title ?? first.sku}${r.lines.length > 1 ? ` +${r.lines.length - 1} more` : ''}` : r.orderNumber
 
-  async function refundThroughGateway() {
+  const refValid = /^[A-Za-z0-9][A-Za-z0-9 _/.:-]{2,63}$/.test(ref.trim())
+
+  /** The refund was sent outside this system (bank, gateway dashboard); this records it and marks the order refunded. */
+  async function markRefunded() {
     const ok = await ask({
-      title: `Refund ${exact(r.totalMinor)} for ${r.orderNumber}?`,
-      body: `It goes through ${gatewayName}, back to the buyer's original payment method.`,
-      confirmLabel: 'Refund',
+      title: `Mark ${exact(r.payment?.amountMinor ?? r.totalMinor)} as refunded to ${r.buyer.name ?? 'the buyer'}?`,
+      confirmLabel: 'Mark as refunded',
+      body: (
+        <>
+          <p><strong>{r.orderNumber}</strong> · {METHODS[how]} · reference <span className="tg-mono">{ref.trim()}</span> · {dateOnly(on)}</p>
+          <p className="tg-muted">This clears the money held for the buyer and tells them it has been sent. It cannot be undone here, so check the reference against the transaction.</p>
+        </>
+      ),
     })
     if (!ok) return
     setBusy(true); setError(null)
-    try { await api.refundViaGateway(r.orderId); rec.reload() }
-    catch (e) { setError(e instanceof ApiError ? e.message : 'That did not work'); setBusy(false) }
-  }
-  async function record() {
-    setBusy(true); setError(null)
-    try { await api.refundOrder(r.orderId, ref.trim()); rec.reload() }
+    try { await api.refundOrder(r.orderId, { reference: ref, refundedOn: on, method: how, note }); invalidateStaffHome(); rec.reload() }
     catch (e) { setError(e instanceof ApiError ? e.message : 'That did not work'); setBusy(false) }
   }
 
@@ -92,24 +98,41 @@ export function RefundPage() {
         {error && <p className="ops__error" role="alert">{error}</p>}
 
         {r.state === 'due' && (admin ? (
-          <div className="pay__xfer">
-            <h3>Send {exact(r.payment?.amountMinor ?? r.totalMinor)} back to {r.buyer.name ?? 'the buyer'}</h3>
+          <form className="pay__xfer" onSubmit={(e) => { e.preventDefault(); if (refValid && !busy) void markRefunded() }}>
+            <h3>Record the refund of {exact(r.payment?.amountMinor ?? r.totalMinor)} to {r.buyer.name ?? 'the buyer'}</h3>
             <p className="tg-muted pay__sub">
-              {viaGateway
-                ? `It goes back to the buyer's original method through ${gatewayName} and clears the escrow. If you already refunded it in the dashboard, enter that reference instead.`
-                : "Refund it in the gateway's dashboard, then enter the gateway's reference here to clear it from escrow."}
+              Send it from your bank or the gateway's dashboard, then enter the transaction here. That marks the order as refunded and clears the money held for the buyer.
             </p>
-            {viaGateway && (
-              <div className="orr__actions pay__xfer-open">
-                <button type="button" className="c-btn c-btn--cta" disabled={busy} onClick={refundThroughGateway}>{busy ? 'Refunding…' : `Refund through ${gatewayName}`}</button>
-              </div>
-            )}
-            <div className="pay__ref">
-              <label htmlFor="ref-ref">The gateway's refund reference</label>
-              <input id="ref-ref" className="tg-input tg-mono" placeholder="e.g. rfnd_…" value={ref} onChange={(e) => setRef(e.target.value)} autoComplete="off" />
-              <button type="button" className={`c-btn${viaGateway ? '' : ' c-btn--cta'}`} disabled={busy || ref.trim().length < 3} onClick={record}>Record refund</button>
+            <div className="pay__grid">
+              <label className="pay__field pay__field--wide">
+                <span>Transaction reference</span>
+                <input className="tg-input tg-mono" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="e.g. UTR 4059… or rfnd_…" autoComplete="off" aria-invalid={ref.trim() !== '' && !refValid} />
+                {ref.trim() !== '' && !refValid && <em className="pay__hint pay__hint--bad">3 to 64 letters, digits or - _ / . :</em>}
+              </label>
+              <label className="pay__field">
+                <span>Refunded on</span>
+                <DateField aria-label="Refunded on" value={on} max={todayIST()} onChange={setOn} />
+              </label>
+              <label className="pay__field">
+                <span>Sent by</span>
+                <select className="tg-select" value={how} onChange={(e) => setHow(e.target.value)}>
+                  {Object.entries(METHODS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                </select>
+              </label>
+              <label className="pay__field">
+                <span>Amount</span>
+                <input className="tg-input" value={exact(r.payment?.amountMinor ?? r.totalMinor)} readOnly aria-readonly="true" />
+                <em className="pay__hint">The whole payment goes back.</em>
+              </label>
+              <label className="pay__field pay__field--wide">
+                <span>Note <em className="tg-muted">(optional)</em></span>
+                <input className="tg-input" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Sent from the HDFC current account" />
+              </label>
             </div>
-          </div>
+            <div className="orr__actions pay__xfer-open">
+              <button type="submit" className="c-btn c-btn--cta" disabled={busy || !refValid || !on}>{busy ? 'Recording…' : 'Mark as refunded'}</button>
+            </div>
+          </form>
         ) : <div className="orr__actions"><span className="orr__note">An admin sends refunds</span></div>)}
       </section>
 
@@ -120,6 +143,18 @@ export function RefundPage() {
         {active === 'overview' && (
           <div className="orr__cols">
             <div className="orr__main">
+              {r.state === 'refunded' && (
+                <Card id="ref-detail" title="Transaction detail" blurb="What was recorded when the refund was sent.">
+                  <FactGrid facts={[
+                    { label: 'Transaction reference', value: <span className="tg-mono">{r.refundReference ?? '—'}</span> },
+                    { label: 'Refunded on', value: r.refundedOn ? dateOnly(r.refundedOn) : (r.refundedAt ? dateOnly(r.refundedAt) : '—') },
+                    { label: 'Sent by', value: r.refundMethod ? (METHODS[r.refundMethod] ?? r.refundMethod) : 'Not recorded' },
+                    { label: 'Amount', value: exact(r.payment?.amountMinor ?? r.totalMinor) },
+                    { label: 'Recorded by', value: `${r.refundedBy ?? '—'}${r.refundedAt ? ` · ${dateTime(r.refundedAt)}` : ''}` },
+                  ]} />
+                  {r.refundNote && <p className="orr__quote">“{r.refundNote}”</p>}
+                </Card>
+              )}
               <Card id="ref-paid" title="What the buyer paid" blurb="The payment this refund returns, in full.">
                 {!r.payment ? <p className="tg-muted">No captured payment is on file for this order.</p> : (
                   <FactGrid facts={[
@@ -195,11 +230,21 @@ export function RefundPage() {
   )
 }
 
+/** Today in India, as the yyyy-mm-dd a date field wants. */
+const todayIST = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+
+const METHODS: Record<string, string> = {
+  bank_transfer: 'Bank transfer',
+  upi: 'UPI',
+  original: "Gateway dashboard (buyer's original method)",
+  other: 'Other',
+}
+
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 function blurbFor(r: RefundRecord): string {
-  if (r.state === 'due') return 'The order was cancelled after the buyer paid, so their money is still held here. Send it back, then record it.'
-  if (r.state === 'refunded') return `The money went back${r.refundedAt ? ` on ${dateOnly(r.refundedAt)}` : ''}${r.refundReference ? ` with the gateway's reference ${r.refundReference}` : ''}.`
+  if (r.state === 'due') return 'The order was cancelled after the buyer paid, so their money is still held here. Send it back from your bank or the gateway, then record the transaction to mark it refunded.'
+  if (r.state === 'refunded') return `The money went back${r.refundedAt ? ` on ${dateOnly(r.refundedAt)}` : ''}${r.refundReference ? ` with the transaction reference ${r.refundReference}` : ''}.`
   return 'There is nothing to send back: this order is not cancelled, or it was never paid.'
 }
 
@@ -224,7 +269,7 @@ function historyOf(r: RefundRecord): HistoryItem[] {
     if (e.kind === 'paid') out.push({ at: e.at, title: 'The buyer paid', by: who })
     else if (e.kind === 'cancel_requested') out.push({ at: e.at, title: `Cancellation requested${e.note ? `: ${e.note}` : ''}`, by: who })
     else if (e.kind === 'cancel_approved') out.push({ at: e.at, title: 'Cancellation approved', by: who })
-    else if (e.kind === 'refunded') out.push({ at: e.at, title: `Refund recorded${e.reference ? ` · reference ${e.reference}` : ''}`, by: who })
+    else if (e.kind === 'refunded') out.push({ at: e.at, title: `Marked as refunded${e.reference ? ` · reference ${e.reference}` : ''}${e.method ? ` · ${METHODS[e.method] ?? e.method}` : ''}`, by: who })
   }
   return out.sort((a, b) => b.at.localeCompare(a.at))
 }

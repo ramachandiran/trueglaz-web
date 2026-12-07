@@ -398,19 +398,26 @@ function BenchCheck({ row, busy, act }: { row: ReturnCaseView; busy: boolean; ac
   const [note, setNote] = useState('')
   const bad = !serial || !cond || !acc
   return (
-    <span style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
-      <label><input type="checkbox" checked={serial} onChange={(e) => setSerial(e.target.checked)} /> Serial matches</label>
-      <label><input type="checkbox" checked={cond} onChange={(e) => setCond(e.target.checked)} /> Condition as it left</label>
-      <label><input type="checkbox" checked={acc} onChange={(e) => setAcc(e.target.checked)} /> Accessories complete</label>
-      <input className="tg-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={bad ? 'What was wrong (required)' : 'Note (optional)'} style={{ minWidth: 260 }} />
-      <button
-        className="tg-button tg-button--primary"
-        disabled={busy || (bad && note.trim().length < 10)}
-        onClick={() => act(row.orderLineId, () => api.returnInspect(row.orderLineId, { serialMatches: serial, conditionOk: cond, accessoriesOk: acc, note }))}
-      >
-        Record check
-      </button>
-    </span>
+    <div className="ret__bench">
+      <div className="ret__bench-checks" role="group" aria-label="What the bench found">
+        <label><input type="checkbox" checked={serial} onChange={(e) => setSerial(e.target.checked)} /> Serial matches</label>
+        <label><input type="checkbox" checked={cond} onChange={(e) => setCond(e.target.checked)} /> Condition as it left</label>
+        <label><input type="checkbox" checked={acc} onChange={(e) => setAcc(e.target.checked)} /> Accessories complete</label>
+      </div>
+      <label className="ret__bench-note">
+        <span>{bad ? 'What was wrong' : 'Note'} <em className="tg-muted">{bad ? '(required, at least 10 characters)' : '(optional)'}</em></span>
+        <input className="tg-input" value={note} onChange={(e) => setNote(e.target.value)} aria-invalid={bad && note.trim().length > 0 && note.trim().length < 10} />
+      </label>
+      <div>
+        <button
+          className="tg-button tg-button--primary"
+          disabled={busy || (bad && note.trim().length < 10)}
+          onClick={() => act(row.orderLineId, () => api.returnInspect(row.orderLineId, { serialMatches: serial, conditionOk: cond, accessoriesOk: acc, note }))}
+        >
+          Record check
+        </button>
+      </div>
+    </div>
   )
 }
 
