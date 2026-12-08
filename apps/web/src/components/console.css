@@ -120,7 +120,7 @@ a.c-row:hover .c-row__title { color: var(--tg-accent-text); }
 .c-row__main { flex: 1; min-width: 96px; }
 /* Titles wrap to two lines rather than cutting off at three letters (TG-274). */
 .c-row__title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-weight: 600; overflow: hidden; overflow-wrap: anywhere; }
-.c-row__meta { display: block; color: var(--tg-text-muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-row__meta { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; color: var(--tg-text-muted); font-size: 13px; overflow: hidden; overflow-wrap: anywhere; }
 .c-row__side { color: var(--tg-text-muted); font-size: 12.5px; white-space: nowrap; }
 .c-thumb { width: 46px; height: 46px; border-radius: 10px; background: #fff; border: 1px solid var(--tg-border); overflow: hidden; flex: none; display: grid; place-items: center; }
 .c-thumb img { width: 100%; height: 100%; object-fit: contain; }
