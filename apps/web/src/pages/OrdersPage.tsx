@@ -288,7 +288,7 @@ function LineRow({
           <span className="line__price">{money(line.itemPriceMinor)}</span>
         </p>
 
-        <Progress line={line} />
+        <Progress line={line} unpaid={order.state === 'pending_payment'} />
 
         {waiting ? (
           <p className="line__window" role="status">
@@ -360,10 +360,13 @@ function AddToVaultButton({ line }: { line: OrderLineSummary }) {
 }
 
 /** Where the parcel is, in the four steps it actually has. */
-function Progress({ line }: { line: OrderLineSummary }) {
+function Progress({ line, unpaid }: { line: OrderLineSummary; unpaid?: boolean }) {
   // A returned or cancelled line never walked this path, and drawing it part
   // of the way along would say it is still coming.
   if (['returned', 'cancelled'].includes(line.state)) return null
+  // An order still waiting for its money has not reached "Paid"; the bar would
+  // light that step and read as a purchase. The banner above says where it stands.
+  if (unpaid) return null
 
   const steps = ['Paid', 'Dispatched', 'Delivered', 'Confirmed']
   const done = line.state === 'accepted'
@@ -673,6 +676,8 @@ function CancelPanel({ line, order, onChanged }: { line: OrderLineSummary; order
     )
   }
   if (!CANCELLABLE.includes(line.state)) return null
+  // Nothing is paid yet, so there is nothing to cancel; the payment banner above says where it stands.
+  if (order.state === 'pending_payment') return null
 
   if (cr?.state === 'requested') {
     return (
