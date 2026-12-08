@@ -99,8 +99,8 @@ export function StaffHomePage() {
                       <span className="c-row__main">
                         <span className="c-row__title">{a.title}</span>
                         <span className="c-row__meta">{a.hint}</span>
+                        {a.tone === 'urgent' && <span className="c-pill c-pill--bad home__urgent">urgent</span>}
                       </span>
-                      {a.tone === 'urgent' && <span className="c-pill c-pill--bad">urgent</span>}
                       <span className="c-chip">{a.count}</span>
                     </Link>
                   ))}
@@ -122,10 +122,10 @@ export function StaffHomePage() {
                     {r.sku} · {STATE_LABELS[r.toState] ?? r.toState}
                     {r.priceMinor != null && ['LISTED', 'SOLD', 'DISPATCHED', 'DELIVERED', 'ACCEPTED'].includes(r.toState) && ` · ${money(r.priceMinor)}`}
                   </span>
-                </span>
-                <span className="home__moved-side">
-                  {r.grade && <GradeBadge code={r.grade} staff />}
-                  <time className="c-row__side" dateTime={r.at ?? undefined}>{relative(r.at)}</time>
+                  <span className="home__moved-side">
+                    {r.grade && <GradeBadge code={r.grade} staff />}
+                    <time className="c-row__side" dateTime={r.at ?? undefined}>{relative(r.at)}</time>
+                  </span>
                 </span>
               </Link>
             ))}

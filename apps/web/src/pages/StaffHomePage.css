@@ -22,9 +22,10 @@
 .home__ring-lab { font: 600 15px var(--tg-font-heading); fill: var(--tg-text); }
 .home__ring-num { font: 600 20px var(--tg-font-heading); fill: var(--tg-text); }
 
-.home__moved-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
+/* Under the name, not beside it: the card is too narrow to share a line with a grade badge and a time. */
+.home__moved-side { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; }
+.home__urgent { display: inline-block; margin-top: 4px; }
 .home__q .home__qtile { width: 40px; height: 40px; }
-.home__q .c-pill { flex: none; }
 .home__order { font-weight: 600; color: var(--tg-text); text-decoration: none; }
 .home__order:hover { color: var(--tg-accent-text); }
 .c-tile--navy { background: var(--c-navy-soft); color: var(--tg-brand); }
