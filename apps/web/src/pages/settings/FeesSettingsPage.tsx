@@ -95,7 +95,7 @@ export function FeesSettingsPage() {
       </SectionHead>
 
       <div className="st__card">
-        <h3 className="st__card-title">Commission bands</h3>
+        <h2 className="st__card-title">Commission bands</h2>
         <p className="st__muted">Chosen by the sale price. Each band runs from its start up to, but not including, its end.</p>
         <div className="c-table-wrap st__bandswrap"><table className="c-table st__bands">
           <thead><tr><th>From</th><th>Up to</th><th>Commission</th><th><span className="tg-visually-hidden">Actions</span></th></tr></thead>
@@ -142,7 +142,7 @@ export function FeesSettingsPage() {
       </div>
 
       <div className="st__card st__calc">
-        <h3 className="st__card-title">What a sale works out to</h3>
+        <h2 className="st__card-title">What a sale works out to</h2>
         <label className="st__field st__calc-input">
           <span>If it sells for</span>
           <span className="st__prefix">₹</span>
@@ -159,11 +159,11 @@ export function FeesSettingsPage() {
       </div>
 
       <div className="st__card">
-        <h3 className="st__card-title">GST and delivery</h3>
+        <h2 className="st__card-title">GST and delivery</h2>
         <StagedSettings bare settings={fees.data.settings} onSaved={fees.reload} />
       </div>
 
-      <h3 className="st__kicker">Earlier commission bands</h3>
+      <h2 className="st__kicker">Earlier commission bands</h2>
       <ul className="st__changes">
         {fees.data.history.map((h, i) => (
           <li key={i}>

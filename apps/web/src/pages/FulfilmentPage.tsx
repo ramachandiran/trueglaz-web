@@ -655,12 +655,12 @@ export function FulfilmentRecordPage() {
   const order = l?.orderNumber ?? c?.orderNumber ?? ''
   const crumbs = [{ label: 'Control room', to: '/admin' }, { label: 'Fulfilment', to: back }, { label: order ? `Order ${order}` : 'Order' }]
 
-  if ((all.loading && !all.data) || (cancels.loading && !cancels.data)) return <><PageCrumbs crumbs={crumbs} /><Loading label="Loading the order" /></>
-  if (all.error && !all.data) return <><PageCrumbs crumbs={crumbs} /><ErrorNote error={all.error} onRetry={all.reload} /></>
+  if ((all.loading && !all.data) || (cancels.loading && !cancels.data)) return <><PageCrumbs crumbs={crumbs} named /><Loading label="Loading the order" /></>
+  if (all.error && !all.data) return <><PageCrumbs crumbs={crumbs} named /><ErrorNote error={all.error} onRetry={all.reload} /></>
   if (!l) {
     return (
       <>
-        <PageCrumbs crumbs={crumbs} />
+        <PageCrumbs crumbs={crumbs} named />
         <p className="tg-muted">That order line is not here any more. <Link to="/admin/fulfilment">Back to Fulfilment</Link></p>
       </>
     )

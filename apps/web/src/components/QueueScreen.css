@@ -55,6 +55,9 @@
   .q__table thead th { position: sticky; top: 96px; z-index: 2; box-shadow: 0 1px 0 var(--tg-border); }
   .q__table thead th:first-child { border-top-left-radius: 14px; }
   .q__table thead th:last-child { border-top-right-radius: 14px; }
+  /* A table wider than its card scrolls inside it (see TableFit); its header then stays with the table. */
+  .q__table-container--wide { overflow-x: auto; }
+  .q__table-container--wide .q__table thead th { position: static; }
 }
 
 /* -- pager ----------------------------------------------------------------- */

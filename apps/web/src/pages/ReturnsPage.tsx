@@ -131,10 +131,10 @@ export function ReturnsPage() {
       { label: 'Returns', to: r ? `/admin/returns?tab=${SETTLED.includes(r.case.state) ? 'settled' : r.case.state}` : '/admin/returns' },
       { label: r ? `Order ${r.orderNumber}` : 'Return' },
     ]
-    if (all.loading && !all.data) return <><PageCrumbs crumbs={crumbs} /><Loading label="Loading the return" /></>
-    if (all.error && !all.data) return <><PageCrumbs crumbs={crumbs} /><ErrorNote error={all.error} onRetry={all.reload} /></>
+    if (all.loading && !all.data) return <><PageCrumbs crumbs={crumbs} named /><Loading label="Loading the return" /></>
+    if (all.error && !all.data) return <><PageCrumbs crumbs={crumbs} named /><ErrorNote error={all.error} onRetry={all.reload} /></>
     if (!r) {
-      return <><PageCrumbs crumbs={crumbs} /><p className="tg-muted">That return is not here any more. <Link to="/admin/returns">Back to Returns</Link></p></>
+      return <><PageCrumbs crumbs={crumbs} named /><p className="tg-muted">That return is not here any more. <Link to="/admin/returns">Back to Returns</Link></p></>
     }
     const settled = SETTLED.includes(r.case.state)
     const mine = stages.find((x) => x.key === (settled ? 'settled' : r.case.state))

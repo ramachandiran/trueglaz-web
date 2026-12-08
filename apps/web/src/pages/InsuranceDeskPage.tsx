@@ -10,6 +10,7 @@ import { SavedViews } from '../components/SavedViews'
 import { useSort, SortTh } from '../components/useSort'
 import { downloadCsv, ExportButton, rupees } from '../components/csv'
 import { openInsuranceDocument } from '../components/VaultInsurance'
+import { TableFit } from '../components/QueueScreen'
 import './OpsPage.css'
 import './InsuranceDeskPage.css'
 import { PageCrumbs, PageHead } from '../components/PageHead'
@@ -129,7 +130,7 @@ export function InsuranceDeskPage() {
           <Empty title={`Nothing in ${STATUS_LABEL[tab]}`} hint="Requests appear here when owners ask for a quote in their Gear Vault." />
         )}
         {rows.length > 0 && (
-          <div className="q__table-container">
+          <TableFit>
             <table className="q__table desk__table">
               <thead>
                 <tr>
@@ -174,7 +175,7 @@ export function InsuranceDeskPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableFit>
         )}
       </section>
 
