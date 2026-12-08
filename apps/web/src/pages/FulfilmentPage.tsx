@@ -391,7 +391,7 @@ function ApproveCancelDialog({ row, onClose, onDone }: { row: StaffCancelRow; on
     try {
       const d = await api.approveCancel(row.request.orderLineId, note)
       onDone(d.refund === 'refunded' ? `Cancelled. ${money(row.amountMinor)} refunded to the buyer (ref ${d.refundRef}); the item is back on sale.`
-        : d.refund === 'refund_due' ? `Cancelled and the item is back on sale. The refund could not go out automatically (${d.refundNote}) — it is waiting under Money → Refunds due.`
+        : d.refund === 'refund_due' ? `Cancelled and the item is back on sale. ${money(row.amountMinor)} is waiting under Money → Refunds due for an admin to send to the buyer.`
           : d.refund === 'recall' ? 'Approved. The parcel is recalled and now waits under Returns → On its way back; the buyer is refunded once it is back and checked.'
             : 'Cancelled.')
     } catch (e) { setError(e instanceof ApiError ? e.message : 'That did not work') } finally { setBusy(false) }

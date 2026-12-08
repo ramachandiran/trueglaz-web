@@ -483,6 +483,9 @@ export interface OrderSummary {
 
   paidAt: string | null
 
+  /** While the order waits for payment: when the shop stops holding the item for it. */
+  holdEndsAt?: string | null
+
   /** Null until the payment is captured and the invoice raised. */
   invoiceId: string | null
   invoiceNumber: string | null

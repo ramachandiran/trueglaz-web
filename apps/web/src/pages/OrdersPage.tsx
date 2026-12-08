@@ -226,7 +226,7 @@ function OrderCard({ order, onChanged }: { order: OrderSummary; onChanged: () =>
         <div className="order__unpaid" role="status">
           <div>
             <strong>Payment not finished</strong>
-            <span>Your item is held for you for a short time. No money was taken.</span>
+            <span>{order.holdEndsAt ? `Your item is held for you until ${dateTime(order.holdEndsAt)}. After that it goes back on sale. No money was taken.` : 'Your item is held for you for a short time. No money was taken.'}</span>
           </div>
           <Link className="tg-button tg-button--primary" to={`/checkout/${order.lines[0].listingId}?step=review`}>Pay {money(order.totalMinor)}</Link>
         </div>
