@@ -676,6 +676,8 @@ function CancelPanel({ line, order, onChanged }: { line: OrderLineSummary; order
     )
   }
   if (!CANCELLABLE.includes(line.state)) return null
+  // Nothing is paid yet, so there is nothing to cancel; the payment banner above says where it stands.
+  if (order.state === 'pending_payment') return null
 
   if (cr?.state === 'requested') {
     return (
