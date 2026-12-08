@@ -90,7 +90,7 @@ export function NotificationsPage() {
       )}
     >
       <table className="q__table">
-        <thead><tr><th>Notice</th><th className="nt__wide">Area</th><th className="nt__wide">When</th><th /></tr></thead>
+        <thead><tr><th>Notice</th><th className="nt__wide">Area</th><th className="nt__wide">When</th><th><span className="tg-visually-hidden">Open</span></th></tr></thead>
         <tbody>
           {rows.map((n) => (
             <tr key={n.id} {...rowOpen(() => { void open(n) }, n.readAt ? '' : 'is-unread')}>

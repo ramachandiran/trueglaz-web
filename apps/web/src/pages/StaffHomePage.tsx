@@ -232,8 +232,8 @@ function SalesInsights({ months, weeks, loading }: { months: SalesPoint[]; weeks
       </div>
       <div className="home__big">
         <span className="home__bignum">{cur ? money(cur.salesMinor) : '—'}</span>
-        {cur && prev && <Delta cur={cur.salesMinor} prev={prev.salesMinor} />}
-        <span className="home__bigsub">{unit === 'month' ? 'this month' : 'this week'}</span>
+        {/* The latest bar is a period still running, so a percentage against the finished one would mislead (5 days of Dec vs all of Nov). */}
+        <span className="home__bigsub">{unit === 'month' ? 'this month' : 'this week'}{prev ? ` · ${label(prev)} in full: ${money(prev.salesMinor)}` : ''}</span>
         <ul className="home__legend" aria-label="Legend">
           <li><i className="home__key home__key--sales" />Sales</li>
           {admin && <li><i className="home__key home__key--comm" />Commission</li>}

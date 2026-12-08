@@ -25,9 +25,12 @@ export function PageHead(props: PageHeadProps) {
 }
 
 /** Only the breadcrumb, for a page whose heading is its own header card (TG-266). */
-export function PageCrumbs({ crumbs }: { crumbs: { label: string; to?: string }[] }) {
+export function PageCrumbs({ crumbs, named }: { crumbs: { label: string; to?: string }[]; named?: boolean }) {
   useConsoleTitle(crumbs[crumbs.length - 1]?.label ?? '', undefined, true)
   return (
+    <>
+    {/* A record that has not loaded (or is gone) has no header card yet, so the page still needs its one h1. */}
+    {named && <h1 className="tg-visually-hidden">{crumbs[crumbs.length - 1]?.label}</h1>}
     <nav className="c-crumbs orr__crumbs" aria-label="Breadcrumb">
       <ol>
         {crumbs.map((c, i) => (
@@ -38,6 +41,7 @@ export function PageCrumbs({ crumbs }: { crumbs: { label: string; to?: string }[
         ))}
       </ol>
     </nav>
+    </>
   )
 }
 

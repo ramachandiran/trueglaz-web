@@ -1,8 +1,32 @@
-import { type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Empty, ErrorNote, Loading } from './ui'
 import { PageHead } from './PageHead'
 import { SavedViews } from './SavedViews'
 import './QueueScreen.css'
+
+/**
+ * The card a list's table sits in. On a desktop the table spills out of it so its
+ * header can stick to the page; when a table is wider than the card (a laptop,
+ * many columns) it scrolls sideways inside the card instead of pushing the page.
+ */
+export function TableFit({ children, className = '', ...rest }: { children: ReactNode; className?: string } & React.HTMLAttributes<HTMLDivElement>) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const fit = () => {
+      const t = el.querySelector('table')
+      el.classList.toggle('q__table-container--wide', !!t && t.offsetWidth > el.clientWidth + 1)
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    const t = el.querySelector('table')
+    if (t) ro.observe(t)
+    return () => ro.disconnect()
+  })
+  return <div ref={box} className={`q__table-container ${className}`.trim()} {...rest}>{children}</div>
+}
 
 export interface QueueTab {
   key: string
@@ -129,7 +153,7 @@ export function QueueScreen({
 
         {!loading && shown > 0 && (
           <>
-            <div className="q__table-container">{children}</div>
+            <TableFit>{children}</TableFit>
             <div className="q__pagination">
               <span className="q__page-info">
                 Showing <b>{from}</b> to <b>{to}</b> of <b>{shown}</b> {unit}

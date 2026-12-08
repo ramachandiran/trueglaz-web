@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { api, useApi } from '@trueglaz/core'
-import { PageHead } from '../../components/PageHead'
+import { PageCrumbs, PageHead } from '../../components/PageHead'
 import { Icon, ICONS } from '../../components/StaffShell'
 import './Settings.css'
 
@@ -43,6 +43,7 @@ export function useSettingsAttention(): Partial<Record<SettingsPageKey, string>>
  */
 export function SettingsLayout() {
   const attention = useSettingsAttention()
+  const { pathname } = useLocation()
   const body = useRef<HTMLDivElement>(null)
   // TG-206: on a desktop the settings fit the window: the menu stays put and
   // the page scrolls inside its own pane. Where the pane starts depends on the
@@ -64,9 +65,13 @@ export function SettingsLayout() {
     return () => { ro.disconnect(); window.removeEventListener('resize', fit) }
   }, [])
   const groups = [...new Set(SETTINGS_PAGES.map((p) => p.group))]
+  // Each sub-page names itself: its card heading is the page's one h1, and the head above is only the trail.
+  const here = SETTINGS_PAGES.find((p) => p.to !== '' && pathname.replace(/\/+$/, '').endsWith('/settings/' + p.to))
   return (
     <div className="c-stack st">
-      <PageHead title="Settings" crumbs={[{ label: 'Control room', to: '/admin' }, { label: 'Settings' }]} />
+      {here
+        ? <PageCrumbs crumbs={[{ label: 'Control room', to: '/admin' }, { label: 'Settings', to: '/admin/settings' }, { label: here.label }]} />
+        : <PageHead title="Settings" crumbs={[{ label: 'Control room', to: '/admin' }, { label: 'Settings' }]} />}
       <div className="st__body" ref={body}>
         <aside className="st__side" aria-label="Settings pages">
           <nav className="st__nav">
@@ -101,7 +106,8 @@ export function SectionHead({ page, children, aside }: { page: SettingsPageKey; 
       <span className="st__hero-ic"><Icon d={p.icon} /></span>
       <div className="st__hero-text">
         {p.group && <div className="st__eyebrow">{p.group}</div>}
-        <h2 className="st__h">{p.label}</h2>
+        {/* A sub-page's card names the page (its one h1); on the overview the head above does. */}
+        {page === '' ? <h2 className="st__h">{p.label}</h2> : <h1 className="st__h">{p.label}</h1>}
         {children && <p className="st__lede">{children}</p>}
       </div>
       {aside && <div className="st__hero-aside">{aside}</div>}

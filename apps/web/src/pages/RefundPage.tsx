@@ -46,8 +46,8 @@ export function RefundPage() {
   const [error, setError] = useState<string | null>(null)
 
   const crumbs = [{ label: 'Control room', to: '/admin' }, { label: 'Money', to: '/admin/money' }, { label: rec.data ? `Refund · ${rec.data.orderNumber}` : 'Refund' }]
-  if (rec.loading && !rec.data) return <div className="orr"><PageCrumbs crumbs={crumbs} /><Loading label="Loading the refund" /></div>
-  if (rec.error || !rec.data) return <div className="orr"><PageCrumbs crumbs={crumbs} /><ErrorNote error={rec.error ?? new Error('That order could not be found')} onRetry={rec.reload} /></div>
+  if (rec.loading && !rec.data) return <div className="orr"><PageCrumbs crumbs={crumbs} named /><Loading label="Loading the refund" /></div>
+  if (rec.error || !rec.data) return <div className="orr"><PageCrumbs crumbs={crumbs} named /><ErrorNote error={rec.error ?? new Error('That order could not be found')} onRetry={rec.reload} /></div>
   const r = rec.data
 
   const history = historyOf(r)
