@@ -85,10 +85,12 @@ function orderSteps(orderState: string, line: OrderLine | undefined): TrackStep[
     ]
   }
   // An order still waiting for its money is on the payment step.
-  const stage = orderState === 'pending_payment' ? 1 : STAGE[s] ?? 2
+  const unpaid = orderState === 'pending_payment'
+  const stage = unpaid ? 1 : STAGE[s] ?? 2
   const defs = [
     { title: 'Order placed', desc: undefined as string | undefined },
-    { title: 'Payment confirmed', desc: undefined },
+    // Not "Payment confirmed" while no money has been taken (TG-291 did the same on the web).
+    { title: unpaid ? 'Awaiting payment' : 'Payment confirmed', desc: undefined },
     { title: 'Preparing to ship', desc: undefined },
     { title: 'On the way', desc: undefined },
     // The accept-by date only matters while it is still the buyer's move.
@@ -97,7 +99,7 @@ function orderSteps(orderState: string, line: OrderLine | undefined): TrackStep[
   ]
   return defs.map((d, i): TrackStep => {
     const state: TrackStep['state'] = i < stage ? 'done' : i === stage ? 'current' : 'upcoming'
-    return { title: d.title, desc: d.desc, state, meta: state === 'current' ? 'In progress' : i === 5 && state === 'done' ? 'Completed' : undefined }
+    return { title: d.title, desc: d.desc, state, meta: state === 'current' ? (unpaid ? 'Not paid yet' : 'In progress') : i === 5 && state === 'done' ? 'Completed' : undefined }
   })
 }
 
@@ -204,7 +206,9 @@ export function OrderDetailScreen({ route, navigation }: { route: any; navigatio
         ) : awaitingPayment || unpaid ? (
           <View style={{ gap: t.space.x3 }}>
             <StatusHero tone="warn" badge="Awaiting payment" title="This order is placed but not yet paid"
-              body="Pay to confirm it. If it stays unpaid, the order lapses and the item goes back on sale." />
+              body={data.holdEndsAt
+                ? `Your item is held for you until ${dateTime(data.holdEndsAt)}. After that it goes back on sale. No money was taken.`
+                : 'Pay to confirm it. If it stays unpaid, the order lapses and the item goes back on sale.'} />
             {unpaid && <Button label={`Pay ${money(order.totalMinor)}`} variant="cta" onPress={() => navigation.navigate('Pay', { orderId: order.id })} />}
           </View>
         ) : null /* No "Where your order is" card: the Order status tracker below says it (TG-182). */}
