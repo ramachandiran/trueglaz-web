@@ -204,7 +204,9 @@ export function OrderDetailScreen({ route, navigation }: { route: any; navigatio
         ) : awaitingPayment || unpaid ? (
           <View style={{ gap: t.space.x3 }}>
             <StatusHero tone="warn" badge="Awaiting payment" title="This order is placed but not yet paid"
-              body="Pay to confirm it. If it stays unpaid, the order lapses and the item goes back on sale." />
+              body={data.holdEndsAt
+                ? `Your item is held for you until ${dateTime(data.holdEndsAt)}. After that it goes back on sale. No money was taken.`
+                : 'Pay to confirm it. If it stays unpaid, the order lapses and the item goes back on sale.'} />
             {unpaid && <Button label={`Pay ${money(order.totalMinor)}`} variant="cta" onPress={() => navigation.navigate('Pay', { orderId: order.id })} />}
           </View>
         ) : null /* No "Where your order is" card: the Order status tracker below says it (TG-182). */}

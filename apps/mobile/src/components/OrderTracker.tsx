@@ -1,6 +1,6 @@
 import { Animated, Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { courierName, money, relative, type OrderSummary, type Theme } from '@trueglaz/core'
+import { courierName, dateTime, money, relative, type OrderSummary, type Theme } from '@trueglaz/core'
 import { Txt } from './Txt'
 import { GearArt, lift } from './kit'
 import { FadeIn, LiveDot, Pop, statusKey, useFill, useStatusChange } from './motion'
@@ -13,7 +13,7 @@ const STEPS = ['Paid', 'Packed', 'Shipped', 'Delivered'] as const
 function progress(o: OrderSummary): { step: number; title: string; note: string; tone: 'cta' | 'good' | 'warn'; line: Line | undefined } | null {
   const line = o.lines.find((l) => !['cancelled', 'returned', 'accepted'].includes(l.state)) ?? o.lines[0]
   if (o.state === 'pending_payment') {
-    return { step: -1, title: 'Waiting for payment', note: 'Pay to confirm, or it lapses and goes back on sale', tone: 'warn', line }
+    return { step: -1, title: 'Waiting for payment', note: o.holdEndsAt ? `Held for you until ${dateTime(o.holdEndsAt)}` : 'Pay to confirm, or it lapses and goes back on sale', tone: 'warn', line }
   }
   if (!['paid', 'dispatched', 'delivered'].includes(o.state) || !line) return null
   if (line.cancelRequest?.state === 'requested') {

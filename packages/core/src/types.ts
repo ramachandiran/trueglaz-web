@@ -455,6 +455,8 @@ export interface OrderDetail {
   /** Order line id to what the item is called (the listing title). */
   lineTitles?: Record<string, string>
   payments: Payment[]
+  /** When an unpaid order's held item goes back on sale; null once it is paid or closed. */
+  holdEndsAt?: string | null
 }
 
 /**
