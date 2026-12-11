@@ -38,6 +38,22 @@ export function PayScreen({ route, navigation }: { route: any; navigation: any }
   const [exit, setExit] = useState<{ name: string; params: object } | null>(null)
   // Between pages of the bank's site: a thin line along the top instead of a white screen.
   const [progress, setProgress] = useState(0)
+  // The bank's page has drawn something. Until then our own card covers the WebView: the WebView's
+  // built-in loading view stops at its first page event, long before ICICI's page paints (TG-300).
+  const [bankReady, setBankReady] = useState(false)
+  const [bankSeen, setBankSeen] = useState(false)
+  const readyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const bankShown = useCallback(() => {
+    if (readyTimer.current) clearTimeout(readyTimer.current)
+    readyTimer.current = null
+    setBankReady(true); setBankSeen(true)
+  }, [])
+  // Never trap the buyer behind the card: whatever the page reports, it lifts after a while.
+  const liftLater = useCallback((ms: number) => {
+    if (readyTimer.current) clearTimeout(readyTimer.current)
+    readyTimer.current = setTimeout(bankShown, ms)
+  }, [bankShown])
+  useEffect(() => () => { if (readyTimer.current) clearTimeout(readyTimer.current) }, [])
 
   const finish = useCallback(() => {
     if (done.current) return
@@ -170,24 +186,31 @@ export function PayScreen({ route, navigation }: { route: any; navigation: any }
         <View style={{ height: 2, backgroundColor: t.colors.border }}>
           {progress > 0 && progress < 1 && <View style={{ height: 2, width: `${Math.round(progress * 100)}%`, backgroundColor: t.colors.accent }} />}
         </View>
-        <WebView
-          source={{ uri: session.url }}
-          style={{ flex: 1, backgroundColor: t.colors.bg }}
-          javaScriptEnabled
-          setSupportMultipleWindows={false}
-          startInLoadingState
-          renderLoading={() => (
+        <View style={{ flex: 1 }}>
+          <WebView
+            source={{ uri: session.url }}
+            style={{ flex: 1, backgroundColor: t.colors.bg }}
+            javaScriptEnabled
+            setSupportMultipleWindows={false}
+            // Tells us when the page has visible text, not just when it has loaded: ICICI's page paints after.
+            injectedJavaScript={BANK_READY_JS}
+            onMessage={(e) => { if (e.nativeEvent.data === BANK_READY) bankShown() }}
+            onLoadStart={() => { setBankReady(false); liftLater(15_000) }}
+            onLoadEnd={() => liftLater(6_000)}
+            onLoadProgress={(e) => setProgress(e.nativeEvent.progress)}
+            onError={() => setNote("The bank's page could not be loaded. Nothing was charged. You can try again.")}
+            onShouldStartLoadWithRequest={(req) => {
+              if (req.url.includes('/pay/return')) { setReturned(true); return false }
+              return true
+            }}
+          />
+          {!bankReady && (
             <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: t.colors.bg }}>
-              <BankWait title="Opening ICICI Bank" amount={money(session.amountMinor, session.currency)} orderNumber={session.orderNumber} />
+              <BankWait title={bankSeen ? 'Loading the next step' : 'Opening ICICI Bank'}
+                amount={money(session.amountMinor, session.currency)} orderNumber={session.orderNumber} />
             </View>
           )}
-          onLoadProgress={(e) => setProgress(e.nativeEvent.progress)}
-          onError={() => setNote("The bank's page could not be loaded. Nothing was charged. You can try again.")}
-          onShouldStartLoadWithRequest={(req) => {
-            if (req.url.includes('/pay/return')) { setReturned(true); return false }
-            return true
-          }}
-        />
+        </View>
       </View>
     )
   }
@@ -199,6 +222,18 @@ export function PayScreen({ route, navigation }: { route: any; navigation: any }
     </Centered>
   )
 }
+
+/** Posted by the bank's page once it shows text; polled because ICICI's page paints after it has loaded. */
+const BANK_READY = 'tg:bank-ready'
+const BANK_READY_JS = `(function () {
+  var tries = 0
+  function check() {
+    var b = document.body
+    if ((b && (b.innerText || '').trim().length > 10) || tries > 60) { window.ReactNativeWebView.postMessage('${BANK_READY}') }
+    else { tries++; setTimeout(check, 150) }
+  }
+  check()
+})(); true;`
 
 /** What the bank's page sits under: who is taking the money, for what, and how much. */
 function SecureStrip({ amount, orderNumber }: { amount: string; orderNumber: string }) {
