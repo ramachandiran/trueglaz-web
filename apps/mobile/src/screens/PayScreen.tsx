@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, Platform, View } from 'react-native'
+import { Alert, Platform, View } from 'react-native'
 import { WebView, type WebViewMessageEvent } from 'react-native-webview'
 import { usePreventRemove } from '@react-navigation/native'
-import Ionicons from '@expo/vector-icons/Ionicons'
-import { api, money, type PaymentSessionView, type RazorpayCheckout } from '@trueglaz/core'
-import { Txt } from '../components/Txt'
+import { api, ApiError, money, type OrderDetail, type PaymentSessionView, type RazorpayCheckout } from '@trueglaz/core'
 import { useTheme } from '../theme/ThemeContext'
 import { Button } from '../components/form'
-import { ErrorNote, Muted } from '../components/ui'
+import { Muted } from '../components/ui'
+import {
+  BankWait, CancelledView, ConfirmingView, DeclinedView, HoldEndedView, ReceivedView, RefundView, SecureStrip, SlowView,
+  TroubleView, UnreachableView,
+} from '../components/PayStates'
 
 /**
  * Paying for an order with the real gateway.
@@ -23,16 +25,40 @@ import { ErrorNote, Muted } from '../components/ui'
  * - A gateway with a hosted page (`session.url`): the page opens in the WebView
  *   and this screen polls `payment-status` until the gateway has reported.
  * - The stub (demo) gateway approves at once, as checkout always has.
+ *
+ * Every way it can end has its own screen (TG-301, see PayStates): received, declined,
+ * cancelled at the bank, still confirming, bank unreachable, paid too late (refund),
+ * hold ended, and anything else.
  */
+type Outcome =
+  | { kind: 'received' }
+  | { kind: 'declined'; reason: string | null }
+  | { kind: 'cancelled' }
+  | { kind: 'slow' }
+  | { kind: 'unreachable' }
+  | { kind: 'refund' }
+  | { kind: 'holdEnded' }
+  | { kind: 'trouble'; message: string }
+
+/** ICICI's reason for a failure: a cancel on its page reads differently from a refusal. */
+const failed = (reason: string | null | undefined): Outcome =>
+  reason && /cancel/i.test(reason) ? { kind: 'cancelled' } : { kind: 'declined', reason: reason ?? null }
+
+const PAID_STATES = ['paid', 'dispatched', 'delivered', 'completed']
+
 export function PayScreen({ route, navigation }: { route: any; navigation: any }) {
   const t = useTheme()
   const orderId: string = route.params.orderId
   const [session, setSession] = useState<PaymentSessionView | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [note, setNote] = useState<string | null>(null)
+  const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [confirming, setConfirming] = useState(false)
   // The bank's page has sent the buyer back to us: the API is checking with the bank.
   const [returned, setReturned] = useState(false)
+  const [lastCheck, setLastCheck] = useState<number | null>(null)
+  const [checking, setChecking] = useState(false)
+  const [, tick] = useState(0)
+  // The order itself: its number and total before a session exists, how long it is held, what it was.
+  const [order, setOrder] = useState<OrderDetail | null>(null)
   const done = useRef(false)
   // Where to go once the screen is allowed to leave (see the guard below).
   const [exit, setExit] = useState<{ name: string; params: object } | null>(null)
@@ -55,17 +81,29 @@ export function PayScreen({ route, navigation }: { route: any; navigation: any }
   }, [bankShown])
   useEffect(() => () => { if (readyTimer.current) clearTimeout(readyTimer.current) }, [])
 
+  const loadOrder = useCallback(() => { api.order(orderId).then(setOrder).catch(() => {}) }, [orderId])
+  useEffect(() => { loadOrder() }, [loadOrder])
+
+  // Paid: a moment of "done" on the Payment received screen, then the Order placed screen.
   const finish = useCallback(() => {
     if (done.current) return
     done.current = true
-    // A moment of "it worked" first; the order (and its invoice) is one tap from there.
-    setExit({ name: 'OrderPlaced', params: { orderId } })
-  }, [orderId])
+    setOutcome({ kind: 'received' })
+  }, [])
+  useEffect(() => {
+    if (outcome?.kind !== 'received') return
+    const id = setTimeout(() => setExit({ name: 'OrderPlaced', params: { orderId } }), 1800)
+    return () => clearTimeout(id)
+  }, [outcome, orderId])
 
   useEffect(() => { if (exit) navigation.replace(exit.name, exit.params) }, [exit, navigation])
 
+  const reset = () => {
+    setOutcome(null); setReturned(false); setSession(null); setLastCheck(null)
+    setBankReady(false); setBankSeen(false); setProgress(0)
+  }
+
   const open = useCallback(async () => {
-    setError(null); setNote(null); setSession(null)
     try {
       // Idempotent: asking again returns the open session rather than a second payment.
       const opened = await api.paymentSession(orderId)
@@ -75,41 +113,67 @@ export function PayScreen({ route, navigation }: { route: any; navigation: any }
         return
       }
       setSession(opened)
-    } catch (e) { setError((e as Error).message) }
+    } catch (e) {
+      // Why the bank page could not open decides which screen says so. The order's own state first:
+      // a lapsed hold and an order that is already paid are not errors to the buyer.
+      const now = await api.order(orderId).catch(() => null)
+      if (now) setOrder(now)
+      const state = now?.order.state
+      const status = e instanceof ApiError ? e.status : 0
+      if (state === 'cancelled') setOutcome({ kind: 'holdEnded' })
+      else if (state && PAID_STATES.includes(state)) finish()
+      else if (status === 0 || status === 502 || status === 503) setOutcome({ kind: 'unreachable' })
+      else setOutcome({ kind: 'trouble', message: (e as Error).message })
+    }
   }, [orderId, finish])
 
   useEffect(() => { open() }, [open])
 
-  // A hosted page reports to the API, not to us: watch for the outcome.
+  const retry = () => { reset(); open() }
+  const later = () => setExit({ name: 'OrderDetail', params: { id: orderId, awaitingPayment: true } })
+
+  /** Where the hosted-page payment stands, from the API (which asked the bank). */
+  const check = useCallback(async () => {
+    try {
+      const s = await api.paymentStatus(orderId)
+      setLastCheck(Date.now())
+      if (s.state === 'captured' && s.orderState === 'cancelled') { done.current = true; setOutcome({ kind: 'refund' }) }
+      else if (s.state === 'captured' || PAID_STATES.includes(s.orderState)) finish()
+      else if (s.state === 'failed') { setReturned(false); loadOrder(); setOutcome(failed(s.reason)) }
+    } catch { /* the next tick tries again */ }
+  }, [orderId, finish, loadOrder])
+
+  // A hosted page reports to the API, not to us: watch for the outcome, also while the bank is slow.
+  const watching = !!session?.url && !session.checkout && (!outcome || outcome.kind === 'slow')
   useEffect(() => {
-    if (!session?.url || session.checkout) return
-    const id = setInterval(async () => {
-      try {
-        const s = await api.paymentStatus(orderId)
-        if (s.state === 'captured') finish()
-        else if (s.state === 'failed') {
-          setReturned(false)
-          setNote(`${(s.reason ?? 'The payment did not go through').replace(/\.$/, '')}. No money was taken. You can try again.`)
-        }
-      } catch { /* the next tick tries again */ }
-    }, returned ? 2000 : 3000)
-    // Back from the bank but still nothing after a minute: say so, and promise nothing we cannot see.
-    const give = returned ? setTimeout(() => {
-      setReturned(false)
-      setNote('The bank has not confirmed the payment yet. If money left your account, your order will update by itself. Please do not pay again.')
-    }, 60_000) : null
-    return () => { clearInterval(id); if (give) clearTimeout(give) }
-  }, [session, orderId, finish, returned])
+    if (!watching) return
+    const id = setInterval(check, outcome?.kind === 'slow' ? 5000 : returned ? 2000 : 3000)
+    return () => clearInterval(id)
+  }, [watching, returned, outcome, check])
+  // Back from the bank but still no answer after a minute: the slow screen, which keeps checking.
+  useEffect(() => {
+    if (!returned || outcome) return
+    const id = setTimeout(() => setOutcome({ kind: 'slow' }), 60_000)
+    return () => clearTimeout(id)
+  }, [returned, outcome])
+  // "Checked 20 seconds ago" stays true.
+  useEffect(() => {
+    if (outcome?.kind !== 'slow') return
+    const id = setInterval(() => tick((n) => n + 1), 5000)
+    return () => clearInterval(id)
+  }, [outcome])
+
+  const checkNow = async () => { setChecking(true); await check(); setChecking(false) }
 
   // While the bank's page is open, the header's back arrow, Android's back button and the iOS swipe all ask
   // first, then go to the order (not back to the listing): there is no separate Close button.
-  const onBankPage = !!session?.url && !session.checkout && !note && !error && !returned && !confirming && !exit
+  const onBankPage = !!session?.url && !session.checkout && !outcome && !returned && !confirming && !exit
   usePreventRemove(onBankPage, () => Alert.alert(
     'Leave payment?',
     'If you have not paid, nothing is charged. You can pay later from this order.',
     [
       { text: 'Stay', style: 'cancel' },
-      { text: 'Leave', style: 'destructive', onPress: () => setExit({ name: 'OrderDetail', params: { id: orderId, awaitingPayment: true } }) },
+      { text: 'Leave', style: 'destructive', onPress: later },
     ],
   ))
 
@@ -121,40 +185,57 @@ export function PayScreen({ route, navigation }: { route: any; navigation: any }
       try {
         const r = await api.paymentConfirm(orderId, msg.fields)
         if (r.status === 'captured' || r.status === 'duplicate') finish()
-        else if (r.status === 'pending') setNote('Your bank is still confirming the payment. We will update this order as soon as it does.')
-        else setNote('The payment did not go through. You can try again.')
-      } catch (err) { setError((err as Error).message) } finally { setConfirming(false) }
+        else if (r.status === 'pending') setOutcome({ kind: 'slow' })
+        else { loadOrder(); setOutcome({ kind: 'declined', reason: null }) }
+      } catch (err) { setOutcome({ kind: 'trouble', message: (err as Error).message }) } finally { setConfirming(false) }
     } else if (msg.type === 'dismiss') {
-      setNote(msg.reason ? `${msg.reason}. You can try again.` : 'Payment was not completed. You can try again, or pay later from Orders.')
-      setSession(null)
+      loadOrder()
+      setOutcome(msg.reason ? { kind: 'declined', reason: msg.reason } : { kind: 'cancelled' })
     } else if (msg.type === 'error') {
-      setError(msg.reason ?? 'The payment window did not load.')
+      setOutcome({ kind: 'unreachable' })
     }
   }
 
-  if (error || note || (!session && !confirming)) {
-    if (!error && !note) return <BankWait title="Preparing your payment" />
-    return (
-      <Centered>
-        {error ? <ErrorNote error={new Error(error)} /> : <Txt style={{ color: t.colors.text, textAlign: 'center' }}>{note}</Txt>}
-        <Button label="Try again" onPress={open} />
-        <Button label="Pay later" variant="ghost" onPress={() => navigation.replace('OrderDetail', { id: orderId, awaitingPayment: true })} />
-      </Centered>
-    )
+  const amount = session ? money(session.amountMinor, session.currency) : order ? money(order.order.totalMinor, 'INR') : ''
+  const orderNumber = session?.orderNumber ?? order?.order.orderNumber ?? ''
+  const holdEndsAt = order?.holdEndsAt ?? null
+  const listingId = order?.lines?.[0]?.listingId ?? undefined
+  const strip = amount && orderNumber ? <SecureStrip amount={amount} orderNumber={orderNumber} /> : null
+  const withStrip = (body: React.ReactNode) => <View style={{ flex: 1, backgroundColor: t.colors.bg }}>{strip}{body}</View>
+  const toShop = () => setExit({ name: 'Tabs', params: { screen: 'Shop' } })
+
+  if (outcome) {
+    switch (outcome.kind) {
+      case 'received': return withStrip(<ReceivedView amount={amount} orderNumber={orderNumber} />)
+      case 'declined': return withStrip(<DeclinedView reason={outcome.reason} holdEndsAt={holdEndsAt} onRetry={retry} onLater={later} />)
+      case 'cancelled': return withStrip(<CancelledView holdEndsAt={holdEndsAt} onRetry={retry} onLater={later} />)
+      case 'slow': {
+        const ago = lastCheck ? Math.max(0, Math.round((Date.now() - lastCheck) / 1000)) : null
+        return withStrip(<SlowView amount={amount} checking={checking} onCheck={checkNow}
+          onOrder={() => setExit({ name: 'OrderDetail', params: { id: orderId } })}
+          checkedAgo={ago == null ? 'Checking with the bank' : ago < 5 ? 'Checked just now' : `Checked ${ago} seconds ago`} />)
+      }
+      case 'unreachable': return withStrip(<UnreachableView holdEndsAt={holdEndsAt} onRetry={retry} onLater={later} />)
+      case 'refund': return withStrip(<RefundView amount={amount} orderNumber={orderNumber} onBrowse={toShop} onOrders={() => setExit({ name: 'Orders', params: {} })} />)
+      case 'holdEnded': return (
+        <HoldEndedView orderNumber={orderNumber || undefined} onBrowse={toShop}
+          onListing={listingId ? () => setExit({ name: 'Listing', params: { id: listingId } }) : undefined} />
+      )
+      case 'trouble': return withStrip(<TroubleView message={outcome.message} onRetry={retry} onLater={later} />)
+    }
   }
 
-  if (confirming || !session || returned) {
-    return <BankWait title="Confirming your payment" body="We are checking with the bank. Please do not pay again." />
-  }
+  if (confirming || returned) return withStrip(<ConfirmingView amount={amount} />)
+  if (!session) return <BankWait title="Preparing your payment" amount={amount || undefined} orderNumber={orderNumber || undefined} />
 
   // The gateway's checkout needs a native WebView; the web build of the app has
   // none (the stub gateway above needs no window and works everywhere).
   if (Platform.OS === 'web') {
     return (
-      <Centered>
+      <View style={{ flex: 1, backgroundColor: t.colors.bg, padding: t.space.x5, gap: t.space.x3, justifyContent: 'center' }}>
         <Muted>Payment opens in the TrueGlaz app on your phone, or on the website.</Muted>
-        <Button label="Back to the order" variant="ghost" onPress={() => navigation.replace('OrderDetail', { id: orderId, awaitingPayment: true })} />
-      </Centered>
+        <Button label="Back to the order" variant="ghost" onPress={later} />
+      </View>
     )
   }
 
@@ -179,10 +260,10 @@ export function PayScreen({ route, navigation }: { route: any; navigation: any }
 
   if (session.url) {
     // The bank's own page. It posts the result to our API, which redirects the browser to our
-    // result page: that address is taken here, not loaded, and the app shows its own screens.
+    // result page with the outcome in `r`: that address is taken here, not loaded.
     return (
       <View style={{ flex: 1, backgroundColor: t.colors.bg }}>
-        <SecureStrip amount={money(session.amountMinor, session.currency)} orderNumber={session.orderNumber} />
+        {strip}
         <View style={{ height: 2, backgroundColor: t.colors.border }}>
           {progress > 0 && progress < 1 && <View style={{ height: 2, width: `${Math.round(progress * 100)}%`, backgroundColor: t.colors.accent }} />}
         </View>
@@ -198,16 +279,19 @@ export function PayScreen({ route, navigation }: { route: any; navigation: any }
             onLoadStart={() => { setBankReady(false); liftLater(15_000) }}
             onLoadEnd={() => liftLater(6_000)}
             onLoadProgress={(e) => setProgress(e.nativeEvent.progress)}
-            onError={() => setNote("The bank's page could not be loaded. Nothing was charged. You can try again.")}
+            onError={() => setOutcome({ kind: 'unreachable' })}
             onShouldStartLoadWithRequest={(req) => {
-              if (req.url.includes('/pay/return')) { setReturned(true); return false }
-              return true
+              if (!req.url.includes('/pay/return')) return true
+              const r = /[?&]r=([a-z_]+)/.exec(req.url)?.[1]
+              if (r === 'captured' || r === 'duplicate') finish()
+              else if (r === 'refund_due') { done.current = true; setOutcome({ kind: 'refund' }) }
+              else { setReturned(true); check() } // failed, pending, unverified: the API's word decides
+              return false
             }}
           />
           {!bankReady && (
             <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: t.colors.bg }}>
-              <BankWait title={bankSeen ? 'Loading the next step' : 'Opening ICICI Bank'}
-                amount={money(session.amountMinor, session.currency)} orderNumber={session.orderNumber} />
+              <BankWait title={bankSeen ? 'Loading the next step' : 'Opening ICICI Bank'} amount={amount} orderNumber={orderNumber} />
             </View>
           )}
         </View>
@@ -215,12 +299,7 @@ export function PayScreen({ route, navigation }: { route: any; navigation: any }
     )
   }
 
-  return (
-    <Centered>
-      <ErrorNote error={new Error('This payment method is not available in the app yet.')} />
-      <Button label="Back to the order" variant="ghost" onPress={() => navigation.replace('OrderDetail', { id: orderId, awaitingPayment: true })} />
-    </Centered>
-  )
+  return withStrip(<TroubleView message="This payment method is not available in the app yet." onRetry={retry} onLater={later} />)
 }
 
 /** Posted by the bank's page once it shows text; polled because ICICI's page paints after it has loaded. */
@@ -235,61 +314,6 @@ const BANK_READY_JS = `(function () {
   check()
 })(); true;`
 
-/** What the bank's page sits under: who is taking the money, for what, and how much. */
-function SecureStrip({ amount, orderNumber }: { amount: string; orderNumber: string }) {
-  const t = useTheme()
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.x3, paddingHorizontal: t.space.x4, paddingVertical: t.space.x3, backgroundColor: t.colors.bgRaised }}>
-      <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.colors.goodSoft, alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name="lock-closed" size={17} color={t.colors.good} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Txt numberOfLines={1} style={{ color: t.colors.text, fontSize: t.size.sm, fontWeight: t.weight.bold as never }}>Secure payment · ICICI Bank</Txt>
-        <Muted size={t.size.xs}>Order {orderNumber}</Muted>
-      </View>
-      <Txt accessibilityLabel={`Amount ${amount}`} style={{ color: t.colors.text, fontSize: t.size.md, fontWeight: t.weight.bold as never }}>{amount}</Txt>
-    </View>
-  )
-}
-
-/** While we, or the bank, are getting the next page ready: never a blank white screen. */
-function BankWait({ title, body, amount, orderNumber }: { title: string; body?: string; amount?: string; orderNumber?: string }) {
-  const t = useTheme()
-  return (
-    <View style={{ flex: 1, backgroundColor: t.colors.bg, padding: t.space.x5, justifyContent: 'center' }}>
-      <View style={{ backgroundColor: t.colors.bgRaised, borderColor: t.colors.border, borderWidth: 1, borderRadius: t.radius.lg, padding: t.space.x5, gap: t.space.x3, alignItems: 'center' }}>
-        <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: t.colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="shield-checkmark" size={30} color={t.colors.accent} />
-        </View>
-        <Txt accessibilityRole="header" style={{ color: t.colors.text, fontSize: t.size.lg, fontWeight: t.weight.bold as never, textAlign: 'center' }}>{title}</Txt>
-        {amount && orderNumber ? (
-          <Muted style={{ textAlign: 'center' }}>{amount} for order {orderNumber}</Muted>
-        ) : null}
-        {body ? <Muted style={{ textAlign: 'center' }}>{body}</Muted> : null}
-        <ActivityIndicator color={t.colors.accent} style={{ marginVertical: t.space.x2 }} />
-        <View style={{ flexDirection: 'row', gap: t.space.x2, alignItems: 'flex-start', borderTopWidth: 1, borderTopColor: t.colors.border, paddingTop: t.space.x3 }}>
-          <Ionicons name="lock-closed" size={14} color={t.colors.textMuted} style={{ marginTop: 2 }} />
-          <Muted size={t.size.xs} style={{ flex: 1 }}>Card, UPI and bank details go straight to ICICI Bank. TrueGlaz never sees them.</Muted>
-        </View>
-      </View>
-    </View>
-  )
-}
-
-function Centered({ children }: { children: React.ReactNode }) {
-  const t = useTheme()
-  return (
-    <View style={{ flex: 1, backgroundColor: t.colors.bg, padding: t.space.x5, gap: t.space.x3, justifyContent: 'center' }}>
-      {children}
-    </View>
-  )
-}
-
-/**
- * A page that opens Razorpay Standard Checkout straight away and reports back.
- * Only public values go in (key id, Razorpay order, prefill); the options are
- * JSON-encoded and `<` is escaped so nothing in them can close the script tag.
- */
 function razorpayPage(options: RazorpayCheckout): string {
   const { kind: _kind, ...rest } = options
   const json = JSON.stringify(rest).replace(/</g, '\\u003c')
