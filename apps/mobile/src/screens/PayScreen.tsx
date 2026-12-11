@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, Platform, View } from 'react-native'
+import { ActivityIndicator, Alert, Platform, View } from 'react-native'
 import { WebView, type WebViewMessageEvent } from 'react-native-webview'
+import { usePreventRemove } from '@react-navigation/native'
+import Ionicons from '@expo/vector-icons/Ionicons'
 import { api, money, type PaymentSessionView, type RazorpayCheckout } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
 import { Button } from '../components/form'
-import { ErrorNote, Loading, Muted } from '../components/ui'
+import { ErrorNote, Muted } from '../components/ui'
 
 /**
  * Paying for an order with the real gateway.
@@ -32,13 +34,19 @@ export function PayScreen({ route, navigation }: { route: any; navigation: any }
   // The bank's page has sent the buyer back to us: the API is checking with the bank.
   const [returned, setReturned] = useState(false)
   const done = useRef(false)
+  // Where to go once the screen is allowed to leave (see the guard below).
+  const [exit, setExit] = useState<{ name: string; params: object } | null>(null)
+  // Between pages of the bank's site: a thin line along the top instead of a white screen.
+  const [progress, setProgress] = useState(0)
 
   const finish = useCallback(() => {
     if (done.current) return
     done.current = true
     // A moment of "it worked" first; the order (and its invoice) is one tap from there.
-    navigation.replace('OrderPlaced', { orderId })
-  }, [navigation, orderId])
+    setExit({ name: 'OrderPlaced', params: { orderId } })
+  }, [orderId])
+
+  useEffect(() => { if (exit) navigation.replace(exit.name, exit.params) }, [exit, navigation])
 
   const open = useCallback(async () => {
     setError(null); setNote(null); setSession(null)
@@ -77,14 +85,17 @@ export function PayScreen({ route, navigation }: { route: any; navigation: any }
     return () => { clearInterval(id); if (give) clearTimeout(give) }
   }, [session, orderId, finish, returned])
 
-  const leave = () => Alert.alert(
+  // While the bank's page is open, the header's back arrow, Android's back button and the iOS swipe all ask
+  // first, then go to the order (not back to the listing): there is no separate Close button.
+  const onBankPage = !!session?.url && !session.checkout && !note && !error && !returned && !confirming && !exit
+  usePreventRemove(onBankPage, () => Alert.alert(
     'Leave payment?',
     'If you have not paid, nothing is charged. You can pay later from this order.',
     [
       { text: 'Stay', style: 'cancel' },
-      { text: 'Leave', style: 'destructive', onPress: () => navigation.replace('OrderDetail', { id: orderId, awaitingPayment: true }) },
+      { text: 'Leave', style: 'destructive', onPress: () => setExit({ name: 'OrderDetail', params: { id: orderId, awaitingPayment: true } }) },
     ],
-  )
+  ))
 
   const onMessage = async (e: WebViewMessageEvent) => {
     let msg: { type: string; fields?: Record<string, string>; reason?: string | null }
@@ -106,7 +117,7 @@ export function PayScreen({ route, navigation }: { route: any; navigation: any }
   }
 
   if (error || note || (!session && !confirming)) {
-    if (!error && !note) return <Centered><Loading /></Centered>
+    if (!error && !note) return <BankWait title="Preparing your payment" />
     return (
       <Centered>
         {error ? <ErrorNote error={new Error(error)} /> : <Txt style={{ color: t.colors.text, textAlign: 'center' }}>{note}</Txt>}
@@ -117,7 +128,7 @@ export function PayScreen({ route, navigation }: { route: any; navigation: any }
   }
 
   if (confirming || !session || returned) {
-    return <Centered><Loading /><Muted>Confirming your payment…</Muted><Muted size={t.size.xs}>We are checking with the bank. Please do not pay again.</Muted></Centered>
+    return <BankWait title="Confirming your payment" body="We are checking with the bank. Please do not pay again." />
   }
 
   // The gateway's checkout needs a native WebView; the web build of the app has
@@ -155,15 +166,23 @@ export function PayScreen({ route, navigation }: { route: any; navigation: any }
     // result page: that address is taken here, not loaded, and the app shows its own screens.
     return (
       <View style={{ flex: 1, backgroundColor: t.colors.bg }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: t.space.x3 }}>
-          <Muted size={t.size.xs}>Secure payment · {money(session.amountMinor, session.currency)} · order {session.orderNumber}</Muted>
-          <Button label="Close" variant="ghost" onPress={leave} />
+        <SecureStrip amount={money(session.amountMinor, session.currency)} orderNumber={session.orderNumber} />
+        <View style={{ height: 2, backgroundColor: t.colors.border }}>
+          {progress > 0 && progress < 1 && <View style={{ height: 2, width: `${Math.round(progress * 100)}%`, backgroundColor: t.colors.accent }} />}
         </View>
         <WebView
           source={{ uri: session.url }}
-          style={{ flex: 1 }}
+          style={{ flex: 1, backgroundColor: t.colors.bg }}
           javaScriptEnabled
           setSupportMultipleWindows={false}
+          startInLoadingState
+          renderLoading={() => (
+            <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: t.colors.bg }}>
+              <BankWait title="Opening ICICI Bank" amount={money(session.amountMinor, session.currency)} orderNumber={session.orderNumber} />
+            </View>
+          )}
+          onLoadProgress={(e) => setProgress(e.nativeEvent.progress)}
+          onError={() => setNote("The bank's page could not be loaded. Nothing was charged. You can try again.")}
           onShouldStartLoadWithRequest={(req) => {
             if (req.url.includes('/pay/return')) { setReturned(true); return false }
             return true
@@ -178,6 +197,47 @@ export function PayScreen({ route, navigation }: { route: any; navigation: any }
       <ErrorNote error={new Error('This payment method is not available in the app yet.')} />
       <Button label="Back to the order" variant="ghost" onPress={() => navigation.replace('OrderDetail', { id: orderId, awaitingPayment: true })} />
     </Centered>
+  )
+}
+
+/** What the bank's page sits under: who is taking the money, for what, and how much. */
+function SecureStrip({ amount, orderNumber }: { amount: string; orderNumber: string }) {
+  const t = useTheme()
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.x3, paddingHorizontal: t.space.x4, paddingVertical: t.space.x3, backgroundColor: t.colors.bgRaised }}>
+      <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.colors.goodSoft, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name="lock-closed" size={17} color={t.colors.good} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt numberOfLines={1} style={{ color: t.colors.text, fontSize: t.size.sm, fontWeight: t.weight.bold as never }}>Secure payment · ICICI Bank</Txt>
+        <Muted size={t.size.xs}>Order {orderNumber}</Muted>
+      </View>
+      <Txt accessibilityLabel={`Amount ${amount}`} style={{ color: t.colors.text, fontSize: t.size.md, fontWeight: t.weight.bold as never }}>{amount}</Txt>
+    </View>
+  )
+}
+
+/** While we, or the bank, are getting the next page ready: never a blank white screen. */
+function BankWait({ title, body, amount, orderNumber }: { title: string; body?: string; amount?: string; orderNumber?: string }) {
+  const t = useTheme()
+  return (
+    <View style={{ flex: 1, backgroundColor: t.colors.bg, padding: t.space.x5, justifyContent: 'center' }}>
+      <View style={{ backgroundColor: t.colors.bgRaised, borderColor: t.colors.border, borderWidth: 1, borderRadius: t.radius.lg, padding: t.space.x5, gap: t.space.x3, alignItems: 'center' }}>
+        <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: t.colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="shield-checkmark" size={30} color={t.colors.accent} />
+        </View>
+        <Txt accessibilityRole="header" style={{ color: t.colors.text, fontSize: t.size.lg, fontWeight: t.weight.bold as never, textAlign: 'center' }}>{title}</Txt>
+        {amount && orderNumber ? (
+          <Muted style={{ textAlign: 'center' }}>{amount} for order {orderNumber}</Muted>
+        ) : null}
+        {body ? <Muted style={{ textAlign: 'center' }}>{body}</Muted> : null}
+        <ActivityIndicator color={t.colors.accent} style={{ marginVertical: t.space.x2 }} />
+        <View style={{ flexDirection: 'row', gap: t.space.x2, alignItems: 'flex-start', borderTopWidth: 1, borderTopColor: t.colors.border, paddingTop: t.space.x3 }}>
+          <Ionicons name="lock-closed" size={14} color={t.colors.textMuted} style={{ marginTop: 2 }} />
+          <Muted size={t.size.xs} style={{ flex: 1 }}>Card, UPI and bank details go straight to ICICI Bank. TrueGlaz never sees them.</Muted>
+        </View>
+      </View>
+    </View>
   )
 }
 
