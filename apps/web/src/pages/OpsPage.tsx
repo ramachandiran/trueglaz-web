@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { rowOpen } from '../components/rowOpen'
 import {
   gradeStaffText, titleWithoutGrade,
@@ -47,7 +47,11 @@ const INTAKE_REASONS = ['insufficient_detail', 'prohibited_item', 'price_unreali
  * What stays different is the row, because a submission, an item and a buyer's
  * request have nothing in common but the frame around them.
  */
-export function OpsPage() {
+/**
+ * Seller intake (TG-323): gear coming in from sellers, from approval to on sale. With mode="requests" the same
+ * frame shows the one queue that is not that, the buyers' Wanted-board posts, as its own screen (Buyer requests).
+ */
+export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
   const { session } = useSession()
   // ?tab= lets the control room open the exact queue a piece of work sits in.
   const [tabParam, setTabParam] = useQueryState('tab', 'intake')
@@ -122,7 +126,7 @@ export function OpsPage() {
 
   // The session arrives after the first render, so the open queue is derived
   // rather than stored — a technician must never land on a tab that is not there.
-  const allowed: Queue[] = staff ? ['intake', 'inbound', 'inspect', 'price', 'listed', 'wanted'] : ['inspect']
+  const allowed: Queue[] = mode === 'requests' ? ['wanted'] : staff ? ['intake', 'inbound', 'inspect', 'price', 'listed'] : ['inspect']
   const active = allowed.includes(queue) ? queue : allowed[0]
 
   const tabs = [
@@ -130,9 +134,9 @@ export function OpsPage() {
     staff && { key: 'inbound', label: 'Inbound', count: inboundRows.length },
     { key: 'inspect', label: 'Inspection', count: inspectRows.length },
     staff && { key: 'price', label: 'Pricing', count: graded.data?.length ?? 0 },
-    staff && { key: 'listed', label: 'Listed', count: listed.data?.length ?? 0 },
+    staff && { key: 'listed', label: 'On sale', count: listed.data?.length ?? 0 },
     staff && { key: 'wanted', label: 'Requests', count: wanted.data?.length ?? 0 },
-  ].filter(Boolean) as Array<{ key: string; label: string; count: number }>
+  ].filter(Boolean).filter((t) => allowed.includes((t as { key: Queue }).key)) as Array<{ key: string; label: string; count: number }>
 
   const source = {
     intake: pending,
@@ -219,12 +223,15 @@ export function OpsPage() {
     wanted: 'Nothing waiting',
   }[active]
 
+  // An old link to the Requests tab lands on its own screen now.
+  if (mode === 'intake' && queue === 'wanted' && staff) return <Navigate to="/admin/requests" replace />
+
   return (
     <>
       <QueueScreen
-        title={STAGE[active].title}
-        subtitle={STAGE[active].line}
-        crumbs={[{ label: 'Operations', to: '/admin/operations' }, { label: STAGE[active].title }]}
+        title={mode === 'requests' ? 'Buyer requests' : 'Seller intake'}
+        subtitle={mode === 'requests' ? STAGE.wanted.line : `Gear coming in from sellers, from approval to on sale. ${STAGE[active].line}`}
+        crumbs={[{ label: 'Control room', to: '/admin' }, { label: mode === 'requests' ? 'Buyer requests' : 'Seller intake' }]}
         headActions={<ExportButton shown={filtered.length} total={rows.length}
           onExport={() => exportQueue(active, sorted, { names, sellers, clock, arrived })} />}
         actions={active === 'inspect' ? (
@@ -284,7 +291,7 @@ const STAGE: Record<Queue, { title: string; line: string }> = {
   inbound: { title: 'Inbound', line: 'Boxes on their way to the hub. The one most past its ship-by date leads.' },
   inspect: { title: 'Inspection', line: 'Units on the bench, oldest first. Assign, inspect, grade or log defects.' },
   price: { title: 'Pricing', line: 'Graded units waiting on a price before they go on sale.' },
-  listed: { title: 'Listed', line: 'Everything on sale now. Reprice without leaving Operations.' },
+  listed: { title: 'Listed', line: 'Everything on sale now. Reprice without leaving Seller intake.' },
   wanted: { title: 'Requests', line: 'What buyers have asked for. Publish to the Wanted board or turn down.' },
 }
 

@@ -257,3 +257,24 @@
   .staff-top__icon svg { width: 19px; height: 19px; }
   .staff-top__tools { gap: 8px; }
 }
+
+/* The one-line "what is this" under a menu item (TG-323). */
+.staff-side__label { display: flex; flex-direction: column; min-width: 0; }
+.staff-side__hint { font-size: 11.5px; font-weight: 400; color: var(--tg-text-muted); line-height: 1.25; white-space: normal; }
+.staff-shell--slim .staff-side__hint { display: none; }
+
+/* A screen's heading in the top bar (TG-324): greeting on the left, its controls beside the icons. */
+.staff-top__slot { flex: 1; min-width: 0; display: flex; align-items: center; gap: 16px; }
+.staff-top__slot:empty { display: none; }
+.staff-top__greet { min-width: 0; flex: 1; }
+.staff-top__title { margin: 0; font-size: 24px; line-height: 1.15; letter-spacing: -0.4px; font-family: var(--tg-font-heading); }
+.staff-top__sub { margin: 2px 0 0; color: var(--tg-text-muted); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.staff-top__controls { display: flex; align-items: center; gap: 10px; flex: none; }
+@media (max-width: 900px) {
+  .staff-top { flex-wrap: wrap; }
+  .staff-top__slot { order: 3; flex-basis: 100%; flex-wrap: wrap; }
+  .staff-top__title { font-size: 20px; }
+  .staff-top__greet { flex: 1 1 100%; }
+  .staff-top__controls { flex: 1 1 100%; }
+  .staff-top__sub { white-space: normal; }
+}

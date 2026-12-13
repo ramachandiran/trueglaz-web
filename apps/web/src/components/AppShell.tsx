@@ -73,10 +73,9 @@ function Header() {
                 without it Home would light up on all of them. */}
             {staff && <NavLink to="/admin" end className="shell__ops-link">Home</NavLink>}
             {staff && <NavLink to="/admin/inventory" className="shell__ops-link">Inventory</NavLink>}
-            <NavLink to="/admin/operations" className="shell__ops-link">Operations</NavLink>
+            <NavLink to="/admin/operations" className="shell__ops-link">Seller intake</NavLink>
             {staff && <NavLink to="/admin/people" className="shell__ops-link">People</NavLink>}
-            {staff && <NavLink to="/admin/fulfilment" className="shell__ops-link">Fulfilment</NavLink>}
-            <NavLink to="/admin/returns" className="shell__ops-link">Returns</NavLink>
+            <NavLink to="/admin/orders" className="shell__ops-link">Buyer orders</NavLink>
             {admin && <NavLink to="/admin/money" className="shell__ops-link">Money</NavLink>}
             {admin && <NavLink to="/admin/settings" className="shell__ops-link">Settings</NavLink>}
             {admin && <NavLink to="/admin/balance-sheet" className="shell__ops-link">Balance sheet</NavLink>}

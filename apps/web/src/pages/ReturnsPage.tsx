@@ -6,8 +6,6 @@ import {
 } from '@trueglaz/core'
 import { ModelPhoto } from '../components/ModelPhoto'
 import { QueueScreen } from '../components/QueueScreen'
-import { KpiCard, KpiRow } from '../components/KpiCard'
-import { Icon, ICONS } from '../components/StaffShell'
 import { useQueryState } from '../components/useQueryState'
 import { useSort, SortTh } from '../components/useSort'
 import { downloadCsv, ExportButton, rupees } from '../components/csv'
@@ -19,6 +17,7 @@ import { returnSteps } from '../components/orderRecord'
 import { ErrorNote, Loading } from '../components/ui'
 import { LineHistory } from '../components/LineHistory'
 import { COURIER_CHOICES, courierName } from '../components/couriers'
+import { useOrderTabs } from '../components/orderFlow'
 import './OpsPage.css'
 import './FulfilmentPage.css'
 
@@ -55,7 +54,7 @@ export function ReturnsPage() {
   // A technician's only part in a return is the bench check (TG-169), so that
   // is all they see; staff and admins keep every stage.
   const benchOnly = tech && !staff
-  const [tabParam, setTabParam] = useQueryState('tab', benchOnly ? 'received' : 'requested')
+  const [tabParam, setTabParam] = useQueryState('stage', benchOnly ? 'received' : 'requested')
   const tab = tabParam as Tab
   const setTab = (t: Tab) => setTabParam(t)
   const [search, setSearch] = useQueryState('q')
@@ -65,6 +64,8 @@ export function ReturnsPage() {
   const { lineId } = useParams()
   const nav = useNavigate()
   const setOpen = (id: string) => nav(`/admin/returns/${id}`)
+  // The tab row is Buyer orders' (TG-323); this page's own stages are the chips under it.
+  const orderTabs = useOrderTabs()
   const [video, setVideo] = useState<ReturnCaseView | null>(null)
   const [done, setDone] = useState(0)
   const [view, setView] = useQueryState('view', 'overview')
@@ -92,8 +93,6 @@ export function ReturnsPage() {
   const visible = benchOnly ? stages.filter((s) => s.key === 'received' || s.key === 'settled') : stages
   const stage = stages.find((s) => s.key === tab)!
   const inTab = inState(tab)
-  // One card per stage that needs a person (TG-199); Settled is history, so it stays a tab only.
-  const kpis = visible.filter((v) => v.key !== 'settled')
   const filtered = inTab.filter((r) => {
     const t = search.trim().toLowerCase()
     if (!t) return true
@@ -128,13 +127,13 @@ export function ReturnsPage() {
     const r = rows.find((x) => x.orderLineId === lineId)
     const crumbs = [
       { label: 'Control room', to: '/admin' },
-      { label: 'Returns', to: r ? `/admin/returns?tab=${SETTLED.includes(r.case.state) ? 'settled' : r.case.state}` : '/admin/returns' },
+      { label: 'Returns', to: r ? `/admin/orders?tab=returns&stage=${SETTLED.includes(r.case.state) ? 'settled' : r.case.state}` : '/admin/orders?tab=returns' },
       { label: r ? `Order ${r.orderNumber}` : 'Return' },
     ]
     if (all.loading && !all.data) return <><PageCrumbs crumbs={crumbs} named /><Loading label="Loading the return" /></>
     if (all.error && !all.data) return <><PageCrumbs crumbs={crumbs} named /><ErrorNote error={all.error} onRetry={all.reload} /></>
     if (!r) {
-      return <><PageCrumbs crumbs={crumbs} named /><p className="tg-muted">That return is not here any more. <Link to="/admin/returns">Back to Returns</Link></p></>
+      return <><PageCrumbs crumbs={crumbs} named /><p className="tg-muted">That return is not here any more. <Link to="/admin/orders?tab=returns">Back to Returns</Link></p></>
     }
     const settled = SETTLED.includes(r.case.state)
     const mine = stages.find((x) => x.key === (settled ? 'settled' : r.case.state))
@@ -226,11 +225,13 @@ export function ReturnsPage() {
   return (
     <>
       <QueueScreen
-        title="Returns"
-        subtitle="Every return from the buyer’s request to the refund, with the unboxing video and a full history."
-        tabs={visible.map((s) => ({ key: s.key, label: s.label, count: inState(s.key).length }))}
-        active={tab}
-        onTab={(k) => { setTab(k as Tab); setPage(1); setError(null) }}
+        title="Buyer orders"
+        subtitle="Every order from payment to a closed sale, including returns and cancellations. A return runs from the buyer’s request to the refund, with the unboxing video and a full history."
+        tabs={orderTabs}
+        active="returns"
+        onTab={(k) => nav(`/admin/orders?tab=${k}`)}
+        subTabs={{ label: 'Return stage', tabs: visible.map((s) => ({ key: s.key, label: s.label, count: inState(s.key).length })), active: tab,
+          onTab: (k) => { setTab(k as Tab); setPage(1); setError(null) } }}
         search={search}
         onSearch={(v) => { setSearch(v); setPage(1) }}
         searchPlaceholder="Search by order, SKU, item, buyer or note…"
@@ -245,28 +246,10 @@ export function ReturnsPage() {
         page={p}
         pages={pages}
         onPage={setPage}
-        crumbs={[{ label: 'Control room', to: '/admin' }, { label: 'Returns' }]}
+        crumbs={[{ label: 'Control room', to: '/admin' }, { label: 'Buyer orders' }]}
         headActions={<ExportButton shown={filtered.length} total={inTab.length} onExport={() => exportReturns(ordered, tab)} />}
         summary={(
           <>
-            {kpis.length > 0 && (
-              <KpiRow label="Returns by stage" cols={kpis.length === 3 ? 3 : kpis.length >= 5 ? 5 : undefined}>
-                {kpis.map((k, i) => {
-                  const n = inState(k.key).length
-                  const value = inState(k.key).reduce((m, r) => m + (r.amountMinor ?? 0), 0)
-                  const hot = k.key === 'escalated' || (k.key === 'requested' && n > 0)
-                  return (
-                    <KpiCard key={k.key} icon={RET_ICON[k.key] ?? ICONS.returns} lead={i === 0} title={k.label} value={n}
-                      pressed={tab === k.key} onClick={() => { setTab(k.key as Tab); setPage(1); setError(null) }}
-                      tone={k.key === 'escalated' && n > 0 ? 'bad' : undefined}
-                      chip={n > 0 && hot ? (k.key === 'escalated'
-                        ? <span className="c-chip2 c-chip2--bad"><Icon d={ICONS.alert} /> Needs an admin</span>
-                        : <span className="c-chip2 c-chip2--bad"><Icon d={ICONS.clock} /> Buyer's clock stopped</span>) : undefined}
-                      note={n > 0 ? `${money(value)} of sales` : 'nothing here'} />
-                  )
-                })}
-              </KpiRow>
-            )}
             {stage.blurb && <p className="tg-muted ops__fineprint ret__blurb">{stage.blurb}</p>}
             {error && <p className="ops__error" role="alert">{error}</p>}
           </>
@@ -456,11 +439,6 @@ function AdminClose({ row, busy, act }: { row: ReturnCaseView; busy: boolean; ac
       </button>
     </span>
   )
-}
-
-/** Each stage's icon on its card. */
-const RET_ICON: Record<string, string> = {
-  requested: ICONS.returns, approved: ICONS.fulfilment, received: ICONS.wrench, inspected: ICONS.check, escalated: ICONS.alert,
 }
 
 /** What each column sorts by. */

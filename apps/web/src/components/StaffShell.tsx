@@ -59,37 +59,52 @@ export const ICONS = {
   history: 'M3 12a9 9 0 1 0 9-9 9.8 9.8 0 0 0-6.7 2.7L3 8M3 3v5h5M12 7v5l4 2',
 } as const
 
-type NavItem = { to: string; end?: boolean; label: string; icon: string; count?: number; hot?: boolean }
+type NavItem = { to: string; end?: boolean; label: string; icon: string; count?: number; hot?: boolean; hint?: string }
 
-/** The sections, in sidebar order, each gated by what the signed-in user can reach. */
+/**
+ * The sections, in sidebar order, each gated by what the signed-in user can reach (TG-323).
+ * Grouped by what the work is, not by where it was first built: the two sides of the business
+ * (gear coming in from sellers, orders going out to buyers), the things people ask us for,
+ * stock with the money it turns into, and the system's own records.
+ */
 function sections(staff: boolean, admin: boolean, n: (key: string) => number, unread: number) {
   return [
     {
-      label: 'Operations',
+      label: 'Overview',
       items: [
         staff && { to: '/admin', end: true, label: 'Control room', icon: ICONS.home },
-        staff && { to: '/admin/inventory', label: 'Inventory', icon: ICONS.inventory },
+        { to: '/admin/notifications', label: 'Notifications', icon: ICONS.bell, count: unread },
+      ].filter(Boolean) as NavItem[],
+    },
+    {
+      label: 'Work',
+      items: [
         // Each count is the one the page opens on, so the badge and the first
         // tab you see always say the same number.
-        { to: '/admin/operations', label: 'Operations', icon: ICONS.operations, count: n('submissions') },
-        { to: '/admin/returns', label: 'Returns', icon: ICONS.returns, count: n('returns_new'), hot: true },
-        staff && { to: '/admin/fulfilment', label: 'Fulfilment', icon: ICONS.fulfilment, count: n('to_dispatch') },
-        { to: '/admin/notifications', label: 'Notifications', icon: ICONS.bell, count: unread },
-        staff && { to: '/admin/insurance', label: 'Insurance desk', icon: ICONS.insurance },
+        { to: '/admin/operations', label: 'Seller intake', hint: 'Gear coming in, until it is on sale', icon: ICONS.operations, count: n('submissions') },
+        { to: '/admin/orders', label: 'Buyer orders', hint: 'From payment to a closed sale', icon: ICONS.fulfilment, count: n('to_dispatch') + n('returns_new'), hot: n('returns_new') > 0 },
+        staff && { to: '/admin/people', label: 'People', icon: ICONS.people, count: n('selling') },
       ].filter(Boolean) as NavItem[],
     },
     {
-      label: 'People & money',
+      label: 'Requests',
       items: [
-        staff && { to: '/admin/people', label: 'People', icon: ICONS.people, count: n('selling') },
+        staff && { to: '/admin/requests', label: 'Buyer requests', hint: 'Wanted-board posts to approve', icon: ICONS.clock, count: n('wanted') },
+        staff && { to: '/admin/insurance', label: 'Insurance desk', hint: 'Cover requests', icon: ICONS.insurance },
+      ].filter(Boolean) as NavItem[],
+    },
+    {
+      label: 'Stock & money',
+      items: [
+        staff && { to: '/admin/inventory', label: 'Inventory', hint: 'Every unit, wherever it is', icon: ICONS.inventory },
         admin && { to: '/admin/money', label: 'Money', icon: ICONS.money },
         admin && { to: '/admin/balance-sheet', label: 'Balance sheet', icon: ICONS.balance },
-        admin && { to: '/admin/audit', label: 'Audit', icon: ICONS.audit },
       ].filter(Boolean) as NavItem[],
     },
     {
-      label: 'Admin',
+      label: 'System',
       items: [
+        admin && { to: '/admin/audit', label: 'Audit', icon: ICONS.audit },
         admin && { to: '/admin/settings', label: 'Settings', icon: ICONS.settings },
       ].filter(Boolean) as NavItem[],
     },
@@ -99,8 +114,8 @@ function sections(staff: boolean, admin: boolean, n: (key: string) => number, un
 /** The current section's name, for a screen that does not name itself. */
 function titleFor(pathname: string): string {
   const map: [string, string][] = [
-    ['/admin/inventory', 'Inventory'], ['/admin/operations', 'Operations'], ['/admin/returns', 'Returns'],
-    ['/admin/fulfilment', 'Fulfilment'], ['/admin/notifications', 'Notifications'], ['/admin/insurance', 'Insurance desk'], ['/admin/people', 'People'], ['/admin/money', 'Money'],
+    ['/admin/inventory', 'Inventory'], ['/admin/operations', 'Seller intake'], ['/admin/requests', 'Buyer requests'], ['/admin/returns', 'Buyer orders'],
+    ['/admin/orders', 'Buyer orders'], ['/admin/fulfilment', 'Buyer orders'], ['/admin/notifications', 'Notifications'], ['/admin/insurance', 'Insurance desk'], ['/admin/people', 'People'], ['/admin/money', 'Money'],
     ['/admin/balance-sheet', 'Balance sheet'], ['/admin/audit', 'Audit'], ['/admin/settings', 'Settings'],
   ]
   for (const [p, label] of map) if (pathname.startsWith(p)) return label
@@ -244,7 +259,7 @@ export function StaffShell() {
                       <NavLink key={it.to} to={it.to} end={it.end} title={collapsed ? it.label : undefined}
                         className={({ isActive }) => `staff-side__link${isActive ? ' staff-side__link--on' : ''}`}>
                         <span className="staff-side__ic"><Icon d={it.icon} /></span>
-                        <span className="staff-side__label">{it.label}</span>
+                        <span className="staff-side__label">{it.label}{it.hint && <small className="staff-side__hint">{it.hint}</small>}</span>
                         {!!it.count && <span className={`staff-side__count${it.hot ? ' staff-side__count--hot' : ''}`}>{it.count}</span>}
                       </NavLink>
                     ))}
@@ -276,6 +291,8 @@ export function StaffShell() {
             <button type="button" className="staff-top__burger" onClick={() => setDrawer(true)} aria-label="Open menu">
               <Icon d={ICONS.menu} />
             </button>
+            {/* A screen can put its own heading here (the Control room's greeting); most leave it empty. */}
+            <div className="staff-top__slot" id="staff-top-slot" />
             <div className="staff-top__tools">
               <HelpMenu />
               <NotificationMenu unread={unread} onChanged={refreshUnread} />

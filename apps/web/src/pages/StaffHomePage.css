@@ -31,12 +31,13 @@
 .c-tile--navy { background: var(--c-navy-soft); color: var(--tg-brand); }
 
 /* Six stages read better as one column than as wrapped pairs. */
-.home .c-legend { grid-template-columns: 1fr; gap: 2px; }
+.ctl .c-legend { grid-template-columns: 1fr; gap: 2px; }
 
 /* ---- TG-197: the template's Control room ---------------------------------- */
 .home__period { appearance: auto; padding-right: 10px; }
-.home__row2 { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; }
-@media (max-width: 1180px) { .home__row2 { grid-template-columns: minmax(0, 1fr); } }
+.home__row2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 1500px) { .home__row2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .home__row2 > :first-child { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .home__row2 { grid-template-columns: minmax(0, 1fr); } }
 
 .home__seg { display: flex; gap: 6px; flex: none; }
 .home__seg button {
@@ -91,3 +92,18 @@
 .home__sla-now { margin: 12px 0 0; font-size: 13px; color: var(--tg-text-muted); }
 .home__sla-now b { color: var(--tg-text); }
 .home__down svg { transform: rotate(180deg); }
+
+/* The Control room's own layout (TG-324). It used to share the storefront's `.home` class, and with it a
+   1180px centred column: on a wide screen a quarter of the width was margin. It now fills the console. */
+.ctl { gap: 20px; }
+.ctl .c-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 1500px) { .ctl .c-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .ctl .c-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .ctl .c-kpis { grid-template-columns: minmax(0, 1fr); } }
+.c-kpi2--bad { background: var(--tg-bad-soft); border-color: var(--tg-bad); }
+.c-kpi2--bad .c-kpi2__v { color: var(--tg-bad); }
+.c-kpi2--warn { background: var(--tg-warn-soft); border-color: var(--tg-warn); }
+.c-kpi2--warn .c-kpi2__v { color: var(--tg-warn); }
+.ctl__row3 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 20px; align-items: start; }
+.ctl__stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+@media (max-width: 1180px) { .ctl__row3 { grid-template-columns: minmax(0, 1fr); } }
