@@ -1,10 +1,11 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, money, relative, STATE_LABELS, useApi, useSession, type InspectionSla, type SalesPoint, type StaffHome } from '@trueglaz/core'
 import { ErrorNote, GradeBadge, Loading } from '../components/ui'
 import { ModelPhoto } from '../components/ModelPhoto'
 import { Icon, ICONS, staffHref } from '../components/StaffShell'
-import { PageHead } from '../components/PageHead'
+import { useConsoleTitle } from '../components/consoleTitle'
 import { useStaffHome } from '../components/consoleTitle'
 import './StaffHomePage.css'
 
@@ -27,11 +28,18 @@ export function StaffHomePage() {
   const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const months = insights.data?.months ?? []
 
-  const head = (
-    <PageHead
-      title={`${greeting()}${first ? `, ${first}` : ''}`}
-      subtitle={data ? `${today} · ${waiting === 0 ? 'Nothing is waiting on the team' : `${waiting} task${waiting === 1 ? '' : 's'} waiting across the team`}` : today}
-      actions={<>
+  // The greeting and the month/Export controls live in the top bar (TG-324), so the page starts with
+  // the figures instead of an empty strip and a second heading under it.
+  useConsoleTitle('Control room', undefined, true)
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  useEffect(() => { setSlot(document.getElementById('staff-top-slot')) }, [])
+  const head = slot ? createPortal(
+    <>
+      <div className="staff-top__greet">
+        <h1 className="staff-top__title">{`${greeting()}${first ? `, ${first}` : ''}`}</h1>
+        <p className="staff-top__sub">{data ? `${today} · ${waiting === 0 ? 'Nothing is waiting on the team' : `${waiting} task${waiting === 1 ? '' : 's'} waiting across the team`}` : today}</p>
+      </div>
+      <div className="staff-top__controls">
         <label className="tg-visually-hidden" htmlFor="home-period">Figures for</label>
         <select id="home-period" className="c-btn home__period" value={period} onChange={(e) => setPeriod(e.target.value as 'this' | 'last')}>
           <option value="this">This month</option>
@@ -40,9 +48,8 @@ export function StaffHomePage() {
         <button type="button" className="c-btn" disabled={months.length === 0} onClick={() => exportCsv(months, insights.data?.weeks ?? [])}>
           <Icon d={ICONS.export} /> Export
         </button>
-      </>}
-    />
-  )
+      </div>
+    </>, slot) : null
 
   if (loading && !data) return <>{head}<Loading label="Loading your day" /></>
   if (error && !data) return <>{head}<ErrorNote error={error} onRetry={reload} /></>
@@ -58,9 +65,15 @@ export function StaffHomePage() {
   // mislead (5 days of December against all of November); show the plain figure.
   const partial = period === 'this'
   const listedWeek = data.last7.reduce((n, d) => n + d.listed, 0)
+  // What waits on a person's decision (TG-324): returns to decide, refunds to send, payouts to approve.
+  const cnt = (k: string) => data.actions.find((a) => a.key === k)?.count ?? 0
+  const retN = cnt('returns_new') + cnt('returns_decide') + cnt('returns_admin')
+  const decisions = retN + cnt('refunds') + cnt('payouts')
+  const decideNote = [retN && `${retN} return${retN === 1 ? '' : 's'}`, cnt('refunds') && `${cnt('refunds')} refund${cnt('refunds') === 1 ? '' : 's'} due`, cnt('payouts') && `${cnt('payouts')} payout${cnt('payouts') === 1 ? '' : 's'}`].filter(Boolean).join(' · ')
+  const decideHref = retN ? '/admin/orders?tab=returns' : cnt('refunds') ? '/admin/money?tab=refunds' : '/admin/money?tab=payouts'
 
   return (
-    <div className="c-stack home">
+    <div className="c-stack ctl">
       {head}
       <section className="c-kpis" aria-label="Headline figures">
         <Kpi to={cur ? soldHref(cur.period, 'month') : '/admin/inventory'} icon={ICONS.rupee} on title={period === 'this' ? 'Sales this month' : `Sales in ${monthLabel(cur, 'long')}`}
@@ -69,10 +82,18 @@ export function StaffHomePage() {
           value={cur ? String(cur.units) : '—'} chip={partial ? undefined : <Delta cur={cur?.units} prev={prev?.units} />} note={prev ? (partial ? `${monthLabel(prev)} in full: ${prev.units}` : `vs ${monthLabel(prev)}`) : ''} />
         <Kpi to={inv('On sale now', ['LISTED', 'RESERVED'])} icon={ICONS.tag} title="On sale now"
           value={String(t.onSaleCount)} chip={<span className="c-chip2 c-chip2--good"><Icon d={ICONS.up} /> {listedWeek} this week</span>} note={`${money(t.onSaleValueMinor)} of stock`} />
-        <Kpi to="/admin/fulfilment?tab=open" icon={ICONS.fulfilment} title="Orders to dispatch"
+        <Kpi to="/admin/orders?tab=open" icon={ICONS.fulfilment} title="Orders to dispatch"
           value={String(dispatch?.count ?? 0)}
           chip={dispatch?.count ? <span className="c-chip2 c-chip2--warn"><Icon d={ICONS.clock} /> To pack</span> : <span className="c-chip2 c-chip2--good"><Icon d={ICONS.check} /> All sent</span>}
           note={dispatch?.count ? 'paid; hand to the courier' : 'nothing waiting to go out'} />
+        <Kpi to={decideHref} icon={ICONS.alert} tone={decisions > 0 ? 'bad' : undefined} title="Needs a decision"
+          value={String(decisions)}
+          chip={decisions > 0 ? <span className="c-chip2 c-chip2--bad"><Icon d={ICONS.alert} /> Decide first</span> : <span className="c-chip2 c-chip2--good"><Icon d={ICONS.check} /> Nothing to decide</span>}
+          note={decisions > 0 ? decideNote : 'no returns, refunds or payouts waiting'} />
+        <Kpi to="/admin/operations?tab=inspect" icon={ICONS.operations} tone={(insights.data?.inspection.pastWindow ?? 0) > 0 ? 'warn' : undefined} title="On the bench"
+          value={String(insights.data?.inspection.onBench ?? 0)}
+          chip={(insights.data?.inspection.pastWindow ?? 0) > 0 ? <span className="c-chip2 c-chip2--warn"><Icon d={ICONS.clock} /> Falling behind</span> : undefined}
+          note={(insights.data?.inspection.pastWindow ?? 0) > 0 ? `${insights.data?.inspection.pastWindow} past ${insights.data?.inspection.windowHours} h` : 'all within the window'} />
       </section>
 
       <section className="home__row2">
@@ -80,11 +101,10 @@ export function StaffHomePage() {
           ? <div className="c-card"><ErrorNote error={insights.error} onRetry={insights.reload} /></div>
           : <SalesInsights months={months} weeks={insights.data?.weeks ?? []} loading={insights.loading} />}
         <SlaGauge sla={insights.data?.inspection ?? null} />
+        <Pipeline data={data} />
       </section>
 
-      <RecentOrders orders={data.recentOrders ?? []} />
-
-      <section className="c-grid c-grid--3">
+      <section className="ctl__row3">
         <div className="c-card">
           <div className="c-card__head"><h2>Work queue</h2><span className="c-card__note">{data.actions.length} queue{data.actions.length === 1 ? '' : 's'} with work</span></div>
           {data.actions.length === 0
@@ -109,6 +129,9 @@ export function StaffHomePage() {
             </div>}
         </div>
 
+        <div className="ctl__stack">
+        <RecentOrders orders={data.recentOrders ?? []} />
+
         <div className="c-card">
           <div className="c-card__head"><h2>Just moved</h2><Link to="/admin/inventory" className="c-link">All inventory</Link></div>
           <div className="c-rows">
@@ -131,8 +154,7 @@ export function StaffHomePage() {
             ))}
           </div>
         </div>
-
-        <Pipeline data={data} />
+        </div>
       </section>
     </div>
   )
@@ -175,12 +197,12 @@ function Delta({ cur, prev }: { cur?: number; prev?: number }) {
   )
 }
 
-function Kpi({ to, icon, on, title, value, chip, note }: {
-  to: string; icon: string; on?: boolean; title: string; value: string; chip?: ReactNode; note: string
+function Kpi({ to, icon, on, tone, title, value, chip, note }: {
+  to: string; icon: string; on?: boolean; tone?: 'bad' | 'warn'; title: string; value: string; chip?: ReactNode; note: string
 }) {
   return (
     // Named by what it shows (TG-163): the words on screen are its name.
-    <Link to={to} className="c-card c-hit c-kpi2">
+    <Link to={to} className={`c-card c-hit c-kpi2${tone ? ` c-kpi2--${tone}` : ''}`}>
       <span className="c-kpi2__t">
         <span className={`c-kpi2__ico${on ? ' c-kpi2__ico--on' : ''}`}><Icon d={icon} /></span>
         {title}
@@ -455,11 +477,11 @@ type RecentOrder = NonNullable<StaffHome['recentOrders']>[number]
 function orderHref(o: RecentOrder): string | null {
   const q = `&q=${encodeURIComponent(o.orderNumber)}`
   const s = o.lineStates
-  if (s.includes('return_requested')) return `/admin/returns?tab=requested${q}`
-  if (s.some((x) => x === 'open' || x === 'packing')) return `/admin/fulfilment?tab=open${q}`
-  if (s.includes('dispatched')) return `/admin/fulfilment?tab=dispatched${q}`
-  if (s.includes('delivered')) return `/admin/fulfilment?tab=delivered${q}`
-  if (s.includes('accepted')) return `/admin/fulfilment?tab=closed${q}`
+  if (s.includes('return_requested')) return `/admin/orders?tab=returns&stage=requested${q}`
+  if (s.some((x) => x === 'open' || x === 'packing')) return `/admin/orders?tab=open${q}`
+  if (s.includes('dispatched')) return `/admin/orders?tab=dispatched${q}`
+  if (s.includes('delivered')) return `/admin/orders?tab=delivered${q}`
+  if (s.includes('accepted')) return `/admin/orders?tab=closed${q}`
   return null
 }
 
@@ -497,7 +519,7 @@ function RecentOrders({ orders }: { orders: RecentOrder[] }) {
           <option value="">All statuses</option>
           {statuses.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <Link to="/admin/fulfilment" className="c-btn">All orders <Icon d={ICONS.chevron} /></Link>
+        <Link to="/admin/orders" className="c-btn">All orders <Icon d={ICONS.chevron} /></Link>
       </div>
       {orders.length === 0 ? <p className="c-empty">No orders yet.</p> : shown.length === 0 ? <p className="c-empty">No recent order matches.</p> : (
         <div className="c-table-wrap">

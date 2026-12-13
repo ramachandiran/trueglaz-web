@@ -83,3 +83,12 @@
   .q__toolbar .c-tabs { flex-wrap: nowrap; overflow-x: auto; flex: 1 1 100%; padding-bottom: 2px; }
   .q__actions { margin-left: 0; }
 }
+
+/* A second row of choices inside a tab (Returns stages under Buyer orders). */
+.q__sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 24px 14px; }
+.q__sub-label { color: var(--tg-text-muted); font-size: 12.5px; margin-right: 4px; }
+.q__chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--tg-border); background: var(--tg-bg-raised); color: var(--tg-text); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.q__chip b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.q__chip:hover { background: var(--tg-bg-hover); }
+.q__chip--on { background: var(--c-navy, #233e50); border-color: var(--c-navy, #233e50); color: #fff; }
+@media (max-width: 760px) { .q__sub { padding: 4px 16px 12px; } }

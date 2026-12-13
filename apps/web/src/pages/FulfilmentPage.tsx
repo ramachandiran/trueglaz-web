@@ -4,8 +4,6 @@ import { rowOpen } from '../components/rowOpen'
 import { GradeBadge } from '../components/ui'
 import { api, ApiError, CANCEL_REASONS, dateOnly, dateTime, isAdmin, money, useApi, useSession, type StaffCancelRow, type StaffOrderLine } from '@trueglaz/core'
 import { QueueScreen } from '../components/QueueScreen'
-import { KpiCard, KpiRow } from '../components/KpiCard'
-import { Icon, ICONS } from '../components/StaffShell'
 import { useQueryState } from '../components/useQueryState'
 import { BulkBar, BulkResult, runBulk, useSelection, type BulkOutcome } from '../components/BulkBar'
 import { useSort, SortTh } from '../components/useSort'
@@ -22,6 +20,7 @@ import { COURIER_CHOICES, courierName } from '../components/couriers'
 import './OpsPage.css'
 import './FulfilmentPage.css'
 import { DateField } from '../components/DateField'
+import { useOrderTabs } from '../components/orderFlow'
 
 type Tab = 'cancel' | 'open' | 'dispatched' | 'delivered' | 'closed'
 
@@ -101,6 +100,8 @@ export function FulfilmentPage() {
   const [openParam] = useQueryState('open')
   const nav = useNavigate()
   const setOpen = (id: string) => nav(`/admin/fulfilment/${id}`)
+  // The tab row is Buyer orders' (TG-323): Returns sits beside the stages of the sale.
+  const orderTabs = useOrderTabs()
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [, setDone] = useState(0)
   const perPage = 25
@@ -141,9 +142,6 @@ export function FulfilmentPage() {
   const shown = filtered.slice((p - 1) * perPage, p * perPage)
   const shownCancels = cancelRows.slice((p - 1) * perPage, p * perPage)
 
-  // What the parcels on the road cost to send.
-  const courierSpend = rows.filter((l) => inTabRule('dispatched', l)).reduce((n, l) => n + (l.courierCostMinor ?? 0), 0)
-
   const finished = (message?: string) => {
     setDialog(null); setDone((n) => n + 1); all.reload(); cancels.reload(); setNotice(message ?? null)
   }
@@ -153,9 +151,9 @@ export function FulfilmentPage() {
   return (
     <>
       <QueueScreen
-        title="Fulfilment"
-        subtitle="Sold items on their way to buyers. Each step is recorded: who, when, which courier and what it cost."
-        tabs={TABS.map((t) => ({ key: t.key, label: t.label, count: count(t.key) }))}
+        title="Buyer orders"
+        subtitle="Every order from payment to a closed sale, including returns and cancellations. Each step is recorded: who, when, which courier and what it cost."
+        tabs={orderTabs.length ? orderTabs : TABS.map((t) => ({ key: t.key, label: t.label, count: count(t.key) }))}
         active={tab}
         onTab={(k) => { setTab(k as Tab); setPage(1); setNotice(null) }}
         headActions={<ExportButton shown={listLen} total={isCancel ? (cancels.data?.length ?? 0) : inTab.length}
@@ -169,24 +167,8 @@ export function FulfilmentPage() {
         loading={isCancel ? cancels.loading && !cancels.data : all.loading && !all.data}
         error={isCancel ? cancels.error : all.error}
         onRetry={isCancel ? cancels.reload : all.reload}
-        crumbs={[{ label: 'Control room', to: '/admin' }, { label: 'Fulfilment' }]}
-        summary={<>
-          <KpiRow label="Orders by stage">
-            <KpiCard icon={ICONS.bag} lead title="To dispatch" value={count('open')} pressed={tab === 'open'}
-              onClick={() => { setTab('open'); setPage(1) }}
-              chip={count('open') ? <span className="c-chip2 c-chip2--warn"><Icon d={ICONS.clock} /> Pack and ship</span> : <span className="c-chip2 c-chip2--good"><Icon d={ICONS.check} /> All sent</span>}
-              note="paid; pack and hand to the courier" />
-            <KpiCard icon={ICONS.fulfilment} title="In transit" value={count('dispatched')} pressed={tab === 'dispatched'}
-              onClick={() => { setTab('dispatched'); setPage(1) }} note={courierSpend ? `${money(courierSpend)} courier cost` : 'with the courier'} />
-            <KpiCard icon={ICONS.check} title="Delivered" value={count('delivered')} pressed={tab === 'delivered'}
-              onClick={() => { setTab('delivered'); setPage(1) }} note="buyer's acceptance window is open" />
-            <KpiCard icon={ICONS.returns} title="Cancellations" value={count('cancel')} pressed={tab === 'cancel'} tone={count('cancel') ? 'bad' : undefined}
-              onClick={() => { setTab('cancel'); setPage(1) }}
-              chip={count('cancel') ? <span className="c-chip2 c-chip2--bad"><Icon d={ICONS.alert} /> Decide first</span> : undefined}
-              note={count('cancel') ? 'dispatch is on hold' : 'nothing to decide'} />
-          </KpiRow>
-          {notice && <p className="ful__notice" role="status">{notice}</p>}
-        </>}
+        crumbs={[{ label: 'Control room', to: '/admin' }, { label: 'Buyer orders' }]}
+        summary={notice ? <p className="ful__notice" role="status">{notice}</p> : undefined}
         emptyTitle={isCancel ? 'No cancellations waiting' : tab === 'open' ? 'Nothing waiting to be dispatched' : tab === 'dispatched' ? 'Nothing in transit' : tab === 'delivered' ? 'Nothing waiting on a buyer' : 'No closed sales yet'}
         emptyHint="That is the queue being empty, not the page being broken."
         page={p}
@@ -651,9 +633,9 @@ export function FulfilmentRecordPage() {
   const l = (all.data ?? []).find((x) => x.id === lineId)
   const c = (cancels.data ?? []).find((x) => x.request.orderLineId === lineId)
   const stage = l ? TABS.find((x) => x.key !== 'cancel' && inTabRule(x.key, l)) : null
-  const back = `/admin/fulfilment${c ? '?tab=cancel' : stage ? `?tab=${stage.key}` : ''}`
+  const back = `/admin/orders${c ? '?tab=cancel' : stage ? `?tab=${stage.key}` : ''}`
   const order = l?.orderNumber ?? c?.orderNumber ?? ''
-  const crumbs = [{ label: 'Control room', to: '/admin' }, { label: 'Fulfilment', to: back }, { label: order ? `Order ${order}` : 'Order' }]
+  const crumbs = [{ label: 'Control room', to: '/admin' }, { label: 'Buyer orders', to: back }, { label: order ? `Order ${order}` : 'Order' }]
 
   if ((all.loading && !all.data) || (cancels.loading && !cancels.data)) return <><PageCrumbs crumbs={crumbs} named /><Loading label="Loading the order" /></>
   if (all.error && !all.data) return <><PageCrumbs crumbs={crumbs} named /><ErrorNote error={all.error} onRetry={all.reload} /></>
@@ -661,7 +643,7 @@ export function FulfilmentRecordPage() {
     return (
       <>
         <PageCrumbs crumbs={crumbs} named />
-        <p className="tg-muted">That order line is not here any more. <Link to="/admin/fulfilment">Back to Fulfilment</Link></p>
+        <p className="tg-muted">That order line is not here any more. <Link to="/admin/orders">Back to Buyer orders</Link></p>
       </>
     )
   }

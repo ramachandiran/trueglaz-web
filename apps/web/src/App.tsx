@@ -30,8 +30,9 @@ import { CatalogPage } from './pages/CatalogPage'
 import { HomePage } from './pages/HomePage'
 import { CheckoutPage } from './pages/CheckoutPage'
 import { PaymentReturnPage } from './pages/PaymentReturnPage'
-import { FulfilmentPage, FulfilmentRecordPage } from './pages/FulfilmentPage'
+import { FulfilmentRecordPage } from './pages/FulfilmentPage'
 import { ReturnsPage } from './pages/ReturnsPage'
+import { BuyerOrdersPage, FulfilmentRedirect, ReturnsRedirect } from './pages/BuyerOrdersPage'
 import { InsuranceDeskPage } from './pages/InsuranceDeskPage'
 import { StaffHomePage } from './pages/StaffHomePage'
 import { InspectPage } from './pages/InspectPage'
@@ -138,14 +139,19 @@ export function App() {
           <Route path="/admin/inventory" element={<Guard need="staff"><InventoryDashboard /></Guard>} />
           <Route path="/admin/units/:id" element={<Guard need="ops"><UnitPage /></Guard>} />
           <Route path="/admin/operations" element={<Guard need="ops"><OpsPage /></Guard>} />
+          {/* Buyer requests (TG-323): the Wanted-board posts, split out of Operations (now Seller intake). */}
+          <Route path="/admin/requests" element={<Guard need="staff"><OpsPage mode="requests" /></Guard>} />
           <Route path="/admin/notifications" element={<Guard need="ops"><NotificationsPage /></Guard>} />
           <Route path="/admin/operations/inspect/:itemId" element={<Guard need="ops"><InspectPage /></Guard>} />
           {/* One inventory (TG-203): the old Items view lands on Inventory with its stage, or a technician's bench. */}
           <Route path="/admin/operations/items" element={<Guard need="ops"><ItemsRedirect /></Guard>} />
           {/* Ops, not staff: the bench check on a returned unit is a technician's. */}
-          <Route path="/admin/returns" element={<Guard need="ops"><ReturnsPage /></Guard>} />
+          {/* Buyer orders (TG-323): Fulfilment, Cancellations and Returns are one screen. The old list paths redirect, so a
+              notification, a bookmark or a Control room link still lands on the right tab; each record keeps its own page. */}
+          <Route path="/admin/orders" element={<Guard need="ops"><BuyerOrdersPage /></Guard>} />
+          <Route path="/admin/returns" element={<Guard need="ops"><ReturnsRedirect /></Guard>} />
           <Route path="/admin/returns/:lineId" element={<Guard need="ops"><ReturnsPage /></Guard>} />
-          <Route path="/admin/fulfilment" element={<Guard need="staff"><FulfilmentPage /></Guard>} />
+          <Route path="/admin/fulfilment" element={<Guard need="staff"><FulfilmentRedirect /></Guard>} />
           <Route path="/admin/fulfilment/:lineId" element={<Guard need="staff"><FulfilmentRecordPage /></Guard>} />
           <Route path="/admin/insurance" element={<Guard need="staff"><InsuranceDeskPage /></Guard>} />
           <Route path="/admin/insurance/:id" element={<Guard need="staff"><InsuranceDeskPage /></Guard>} />
@@ -181,8 +187,8 @@ export function App() {
         <Route path="/today" element={<Navigate to="/admin" replace />} />
         <Route path="/ops" element={<Navigate to="/admin/operations" replace />} />
         <Route path="/inventory" element={<Navigate to="/admin/inventory" replace />} />
-        <Route path="/fulfilment" element={<Navigate to="/admin/fulfilment" replace />} />
-        <Route path="/returns" element={<Navigate to="/admin/returns" replace />} />
+        <Route path="/fulfilment" element={<Navigate to="/admin/orders" replace />} />
+        <Route path="/returns" element={<Navigate to="/admin/orders?tab=returns" replace />} />
         <Route path="/people" element={<Navigate to="/admin/people" replace />} />
       </Routes>
     </BrowserRouter>

@@ -61,7 +61,7 @@ export function QueueScreen({
   loading, error, onRetry, emptyTitle, emptyHint,
   page, pages, onPage,
   actions, summary, filter, perPage = 25,
-  crumbs, headActions,
+  crumbs, headActions, subTabs,
   children,
 }: {
   title: string
@@ -94,6 +94,8 @@ export function QueueScreen({
   crumbs?: { label: string; to?: string }[]
   /** Buttons at the right of the heading (TG-198): Export, Assign… */
   headActions?: ReactNode
+  /** A second, quieter row of choices inside the chosen tab: the stages of Returns under Buyer orders. */
+  subTabs?: { label: string; tabs: QueueTab[]; active: string; onTab: (key: string) => void }
   children: ReactNode
 }) {
   const from = shown === 0 ? 0 : (page - 1) * perPage + 1
@@ -136,6 +138,18 @@ export function QueueScreen({
           <SavedViews />
           {actions && <div className="q__actions">{actions}</div>}
         </div>
+
+        {subTabs && (
+          <div className="q__sub" role="group" aria-label={subTabs.label}>
+            <span className="q__sub-label">{subTabs.label}</span>
+            {subTabs.tabs.map((t) => (
+              <button key={t.key} type="button" className={`q__chip${subTabs.active === t.key ? ' q__chip--on' : ''}`}
+                aria-pressed={subTabs.active === t.key} onClick={() => subTabs.onTab(t.key)}>
+                {t.label}<b>{t.count}</b>
+              </button>
+            ))}
+          </div>
+        )}
 
         {filter && (
           <div className="c-filter q__active" role="status">
