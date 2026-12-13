@@ -28,8 +28,13 @@ function pick(label: string, key: string, e: OrderLineEvent | undefined, fallbac
 /**
  * Marks where it is (TG-280): the last step reached is the current one, and what follows is ahead.
  * It used to mark the next step as current, which read as though it had already got there.
+ * Once the last step is reached the journey has ended, so every step is done (TG-322): an
+ * accepted, closed order no longer ends on an orange dot as if something were still to come.
  */
 function mark(parts: Array<Omit<TimelineStep, 'status'> & { done: boolean }>): TimelineStep[] {
+  if (parts.length > 0 && parts[parts.length - 1].done) {
+    return parts.map(({ done: _d, ...p }) => ({ ...p, status: 'done' as const }))
+  }
   const at = Math.max(0, parts.map((p) => p.done).lastIndexOf(true))
   return parts.map(({ done, ...p }, i) => ({
     ...p, status: i === at ? ('current' as const) : done ? ('done' as const) : ('upcoming' as const),

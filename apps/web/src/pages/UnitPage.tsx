@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   api, buildTimeline, dateOnly, dateTime, HAPPY_PATH, isStaff, money, STATE_BLURBS, STATE_LABELS, useApi, useSession,
@@ -57,7 +57,6 @@ export function UnitPage() {
   const { session } = useSession()
   const staff = isStaff(session)
   const [tab, setTab] = useQueryState('tab', 'overview')
-  const [allStages, setAllStages] = useState(false)
 
   const detail = useApi(() => api.item(id), [id])
   const models = useApi(() => api.models(), [])
@@ -165,12 +164,10 @@ export function UnitPage() {
               Last move: {last.fromState ? `${STATE_LABELS[last.fromState] ?? last.fromState} → ` : ''}
               <b>{STATE_LABELS[last.toState] ?? last.toState}</b> · {last.actorRole ?? 'System'} · {dateTime(last.occurredAt)}
             </span>
-            <button type="button" className="unit__linkbtn" aria-expanded={allStages} onClick={() => setAllStages((v) => !v)}>
-              {allStages ? 'Hide the stages' : `See all ${steps.length} stages`}
-            </button>
           </p>
         )}
-        {allStages && <div className="unit__stages"><Timeline steps={steps} orientation="horizontal" reasons={reasonLabel} /></div>}
+        {/* TG-321: every stage is always shown; there is nothing to open. */}
+        <div className="unit__stages"><Timeline steps={steps} orientation="horizontal" reasons={reasonLabel} /></div>
 
         <div className="unit__actions">
           {BENCH_STATES.includes(item.currentState) && (
