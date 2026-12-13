@@ -119,7 +119,8 @@ function GearCard({ item, focused, onInsure, onChanged }: {
       <div className="gear__main">
         <div className="gear__name">{item.modelLabel}</div>
         <div className="gear__meta">
-          {cost != null && <>Bought {money(cost)}{item.purchaseDate ? ` · ${dateOnly(item.purchaseDate)}` : ''}</>}
+          {cost != null && <>Bought {item.acquired ? `${item.acquired} ` : ''}{money(cost)}{item.purchaseDate ? ` · ${dateOnly(item.purchaseDate)}` : ''}</>}
+          {item.bill && <>{cost != null ? ' · ' : ''}bill on file</>}
           {serial && <span className="gear__serial">{cost != null ? ' · ' : ''}ser ••{serial.slice(-4)}</span>}
         </div>
         <div className={`gear__warr gear__warr--${item.warrantyStatus}`}>
@@ -151,6 +152,10 @@ function AddGearModal({ onClose, onAdded }: { onClose: () => void; onAdded: () =
   const [cost, setCost] = useState('')
   const [date, setDate] = useState('')
   const [warranty, setWarranty] = useState('')
+  const [acquired, setAcquired] = useState<'' | 'new' | 'used'>('')
+  const [from, setFrom] = useState<'' | 'authorised_dealer' | 'trueglaz' | 'other'>('')
+  const [shop, setShop] = useState('')
+  const [shutter, setShutter] = useState('')
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -171,6 +176,10 @@ function AddGearModal({ onClose, onAdded }: { onClose: () => void; onAdded: () =
         modelFreeText: model ? null : q.trim() || null,
         purchaseDate: date || null,
         warrantyExpiry: warranty || null,
+        acquired: acquired || null,
+        boughtFrom: from || null,
+        boughtFromName: from && from !== 'trueglaz' ? shop.trim() || null : null,
+        shutterCount: shutter ? Number(shutter) : null,
         serial: serial.trim() || null,
         costMinor,
         notes: notes.trim() || null,
@@ -208,6 +217,24 @@ function AddGearModal({ onClose, onAdded }: { onClose: () => void; onAdded: () =
           <DateField aria-label="Purchase date" value={date} onChange={setDate} /></label>
         <label className="vault__field"><span>Warranty ends</span>
           <DateField aria-label="Warranty ends" value={warranty} onChange={setWarranty} /></label>
+      </div>
+      {/* How it was bought (TG-309). In India a maker's warranty usually needs an authorised dealer's bill. */}
+      <div className="vault__grid2">
+        <label className="vault__field"><span>Bought</span>
+          <select className="tg-input" value={acquired} onChange={(e) => setAcquired(e.target.value as typeof acquired)}>
+            <option value="">Not saying</option><option value="new">New</option><option value="used">Used</option>
+          </select></label>
+        <label className="vault__field"><span>Bought from</span>
+          <select className="tg-input" value={from} onChange={(e) => setFrom(e.target.value as typeof from)}>
+            <option value="">Not saying</option><option value="authorised_dealer">Authorised dealer</option>
+            <option value="trueglaz">TrueGlaz</option><option value="other">Somewhere else</option>
+          </select></label>
+      </div>
+      <div className="vault__grid2">
+        {from && from !== 'trueglaz' && <label className="vault__field"><span>Shop or seller</span>
+          <input className="tg-input" value={shop} onChange={(e) => setShop(e.target.value)} placeholder="Optional" /></label>}
+        <label className="vault__field"><span>Shutter count (camera bodies)</span>
+          <input className="tg-input" inputMode="numeric" value={shutter} onChange={(e) => setShutter(e.target.value.replace(/[^0-9]/g, ''))} placeholder="Optional" /></label>
       </div>
       <label className="vault__field"><span>Notes</span>
         <input className="tg-input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" /></label>

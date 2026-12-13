@@ -16,7 +16,8 @@ import { DateField } from '../components/DateField'
 import { todayIso } from '../components/dateField.shared'
 import { Muted } from '../components/ui'
 import { LoadError, SkeletonList } from '../components/States'
-import { ClaimSheet, CoverRow, PolicySheet, QuoteSheet, Sheet } from '../components/VaultCover'
+import { ClaimSheet, CoverRow, FilePick, PolicySheet, QuoteSheet, Sheet } from '../components/VaultCover'
+import { Chip } from '../components/kit'
 import { ModelThumb, useModelImages } from '../components/ModelImage'
 import { FadeIn, Pop, statusKey, useFill, useStatusChange } from '../components/motion'
 
@@ -116,9 +117,9 @@ export function VaultScreen() {
                   <ModelThumb image={pictures.byId(item.productModelId)} size={72} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Txt numberOfLines={1} style={{ color: t.colors.text, fontSize: t.size.md, fontWeight: t.weight.bold as never, letterSpacing: -0.2 }}>{item.modelLabel}</Txt>
-                    {cost != null || serial ? (
+                    {cost != null || serial || item.bill ? (
                       <Muted size={t.size.xs} style={{ marginTop: 2 }}>
-                        {[cost != null ? `Bought ${money(cost)}` : null, item.purchaseDate ? dateOnly(item.purchaseDate) : null, serial ? `ser ••${serial.slice(-4)}` : null].filter(Boolean).join(' · ')}
+                        {[cost != null ? `Bought ${item.acquired ? `${item.acquired} ` : ''}${money(cost)}` : null, item.purchaseDate ? dateOnly(item.purchaseDate) : null, serial ? `ser ••${serial.slice(-4)}` : null, item.bill ? 'bill on file' : null].filter(Boolean).join(' · ')}
                       </Muted>
                     ) : null}
                     {/* The owner's own warranty date wins over our estimate; tap to add or correct it (TG-308). */}
@@ -139,7 +140,8 @@ export function VaultScreen() {
                   onQuote={() => setInsuring({ item, what: 'quote' })}
                   onAddPolicy={() => setInsuring({ item, what: 'policy' })}
                   onClaimHelp={() => setInsuring({ item, what: 'claim' })} />
-                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: t.space.x3 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: t.space.x2, marginTop: t.space.x3 }}>
+                  <RoundIcon icon="create-outline" label={`Edit details of ${item.modelLabel}`} onPress={() => setWarrantyFor(item)} size={34} />
                   <RoundIcon icon="trash-outline" label={`Remove ${item.modelLabel}`} onPress={() => remove(item)} size={34} />
                 </View>
               </Surface>
@@ -158,7 +160,7 @@ export function VaultScreen() {
       {insuring?.what === 'quote' && <QuoteSheet item={insuring.item} onClose={() => setInsuring(null)} onDone={() => { setInsuring(null); reload() }} />}
       {insuring?.what === 'policy' && <PolicySheet item={insuring.item} onClose={() => setInsuring(null)} onDone={() => { setInsuring(null); reload() }} />}
       {insuring?.what === 'claim' && <ClaimSheet onClose={() => setInsuring(null)} />}
-      {warrantyFor && <WarrantySheet item={warrantyFor} onClose={() => setWarrantyFor(null)} onSaved={() => { setWarrantyFor(null); reload() }} />}
+      {warrantyFor && <DetailsSheet item={warrantyFor} onClose={() => setWarrantyFor(null)} onSaved={() => { setWarrantyFor(null); reload() }} />}
     </View>
   )
 }
@@ -208,31 +210,93 @@ function VaultEmpty({ onAdd }: { onAdd: () => void }) {
   )
 }
 
-// -- warranty --------------------------------------------------------------------
+// -- how it was bought -------------------------------------------------------------
 
-/** Add or correct the warranty end date of an item already in the vault (TG-308). */
-function WarrantySheet({ item, onClose, onSaved }: { item: VaultItem; onClose: () => void; onSaved: () => void }) {
+type Acquired = 'new' | 'used'
+type From = 'authorised_dealer' | 'trueglaz' | 'other'
+const FROM_LABEL: Record<From, string> = { authorised_dealer: 'Authorised dealer', trueglaz: 'TrueGlaz', other: 'Somewhere else' }
+
+/**
+ * How it was bought (TG-309): new or used, where from and the shop, the shutter count of a body and
+ * notes. Shared by Add gear and Edit details. In India a maker's warranty usually needs an
+ * authorised dealer's bill, which is why "where from" sits next to the warranty date.
+ */
+function PurchaseFields({ acquired, setAcquired, from, setFrom, shop, setShop, shutter, setShutter, notes, setNotes, body }: {
+  acquired: Acquired | null; setAcquired: (v: Acquired | null) => void
+  from: From | null; setFrom: (v: From | null) => void
+  shop: string; setShop: (v: string) => void
+  shutter: string; setShutter: (v: string) => void
+  notes: string; setNotes: (v: string) => void
+  /** False when the model is known to be a lens: no shutter count to ask for. */
+  body: boolean
+}) {
   const t = useTheme()
-  const [date, setDate] = useState(item.warrantySource === 'manual' ? item.warrantyExpiry ?? '' : '')
+  const label = (s: string) => <Txt style={{ color: t.colors.textMuted, fontSize: t.size.xs, fontWeight: t.weight.medium as never }}>{s}</Txt>
+  return (
+    <>
+      <View style={{ gap: t.space.x1 }}>
+        {label('Bought')}
+        <View style={{ flexDirection: 'row', gap: t.space.x2, flexWrap: 'wrap' }}>
+          {(['new', 'used'] as const).map((v) => <Chip key={v} label={v === 'new' ? 'New' : 'Used'} on={acquired === v} onPress={() => setAcquired(acquired === v ? null : v)} />)}
+        </View>
+      </View>
+      <View style={{ gap: t.space.x1 }}>
+        {label('Bought from')}
+        <View style={{ flexDirection: 'row', gap: t.space.x2, flexWrap: 'wrap' }}>
+          {(Object.keys(FROM_LABEL) as From[]).map((v) => <Chip key={v} label={FROM_LABEL[v]} on={from === v} onPress={() => setFrom(from === v ? null : v)} />)}
+        </View>
+      </View>
+      {from && from !== 'trueglaz' && <Field label="Shop or seller (optional)" value={shop} onChangeText={setShop} />}
+      {body && <Field label="Shutter count (camera bodies, optional)" keyboardType="number-pad" value={shutter}
+        onChangeText={(v) => setShutter(v.replace(/[^0-9]/g, ''))} hint="In the camera's menu or from a shutter-count app. It helps us value a body." />}
+      <Field label="Notes (optional)" value={notes} onChangeText={setNotes} oneParagraph hint="Kept private & sealed, like the serial." />
+    </>
+  )
+}
+
+/** Edit an item already in the vault: warranty date, how it was bought, the bill (TG-308, TG-309). */
+function DetailsSheet({ item, onClose, onSaved }: { item: VaultItem; onClose: () => void; onSaved: () => void }) {
+  const t = useTheme()
+  const [warranty, setWarranty] = useState(item.warrantySource === 'manual' ? item.warrantyExpiry ?? '' : '')
+  const [acquired, setAcquired] = useState<Acquired | null>(item.acquired ?? null)
+  const [from, setFrom] = useState<From | null>(item.boughtFrom ?? null)
+  const [shop, setShop] = useState(item.boughtFromName ?? '')
+  const [shutter, setShutter] = useState(item.shutterCount != null ? String(item.shutterCount) : '')
+  const [notes, setNotes] = useState(item.notes ?? '')
+  const [bill, setBill] = useState(item.bill ?? null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   async function save() {
     setBusy(true); setErr(null)
-    try { await api.updateGear(item.id, { warrantyExpiry: date }); onSaved() }
-    catch (e) { setErr(e instanceof ApiError ? e.message : 'Could not save that') }
-    finally { setBusy(false) }
+    try {
+      await api.updateGear(item.id, {
+        ...(warranty ? { warrantyExpiry: warranty } : {}),
+        ...(acquired ? { acquired } : {}),
+        ...(from ? { boughtFrom: from, boughtFromName: from === 'trueglaz' ? '' : shop } : {}),
+        ...(shutter ? { shutterCount: Number(shutter) } : {}),
+        notes,
+      })
+      onSaved()
+    } catch (e) { setErr(e instanceof ApiError ? e.message : 'Could not save that') } finally { setBusy(false) }
   }
   return (
-    <Sheet title="Warranty" onClose={onClose}>
+    <Sheet title="Edit details" onClose={onClose}>
       <Muted>{item.modelLabel}</Muted>
-      {item.warrantySource === 'derived' && item.warrantyExpiry && (
-        <Muted size={t.size.xs}>We estimated {dateOnly(item.warrantyExpiry)} from the purchase date. Add the date on your bill or warranty card to replace it.</Muted>
-      )}
-      <DateField label="Warranty ends" value={date} onChange={setDate} minimumDate={item.purchaseDate ?? undefined} />
+      <DateField label="Warranty ends" value={warranty} onChange={setWarranty} minimumDate={item.purchaseDate ?? undefined}
+        hint={item.warrantySource === 'derived' && item.warrantyExpiry
+          ? `We estimated ${dateOnly(item.warrantyExpiry)} from the purchase date. Add the date on your bill or warranty card to replace it.`
+          : 'From your bill or warranty card.'} />
+      <PurchaseFields acquired={acquired} setAcquired={setAcquired} from={from} setFrom={setFrom} shop={shop} setShop={setShop}
+        shutter={shutter} setShutter={setShutter} notes={notes} setNotes={setNotes} body />
+      <View style={{ gap: t.space.x1 }}>
+        <Txt style={{ color: t.colors.textMuted, fontSize: t.size.xs, fontWeight: t.weight.medium as never }}>Bill</Txt>
+        <FilePick itemId={item.id} kind="invoice" doc={bill} onDoc={setBill} />
+        <Muted size={t.size.xs}>Private to you. Proof of purchase for a warranty claim, and used for an insurance quote.</Muted>
+      </View>
       {err && <Txt style={{ color: t.colors.bad, fontSize: t.size.sm }}>{err}</Txt>}
       <View style={{ flexDirection: 'row', gap: t.space.x2, marginTop: t.space.x2 }}>
-        <Button label="Cancel" variant="ghost" onPress={onClose} style={{ flex: 1 }} />
-        <Button label="Save" onPress={save} disabled={!date || busy} loading={busy} style={{ flex: 1 }} />
+        <Button label="Cancel" variant="ghost" onPress={bill?.id !== item.bill?.id ? onSaved : onClose} style={{ flex: 1 }} />
+        <Button label="Save" onPress={save} disabled={busy} loading={busy} style={{ flex: 1 }} />
       </View>
     </Sheet>
   )
@@ -249,6 +313,14 @@ function AddModal({ onClose, onAdded }: { onClose: () => void; onAdded: () => vo
   const [cost, setCost] = useState('')
   const [date, setDate] = useState('')
   const [warranty, setWarranty] = useState('')
+  const [acquired, setAcquired] = useState<Acquired | null>(null)
+  const [from, setFrom] = useState<From | null>(null)
+  const [shop, setShop] = useState('')
+  const [shutter, setShutter] = useState('')
+  const [notes, setNotes] = useState('')
+  // After saving: the bill, which needs the item to exist first.
+  const [added, setAdded] = useState<VaultItem | null>(null)
+  const [bill, setBill] = useState<VaultItem['bill']>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
@@ -263,7 +335,7 @@ function AddModal({ onClose, onAdded }: { onClose: () => void; onAdded: () => vo
   async function submit() {
     setBusy(true); setErr(null)
     try {
-      await api.addGear({
+      const it = await api.addGear({
         productModelId: model?.id ?? null,
         modelFreeText: model ? null : q.trim() || null,
         purchaseDate: date.trim() || null,
@@ -271,12 +343,30 @@ function AddModal({ onClose, onAdded }: { onClose: () => void; onAdded: () => vo
         warrantyExpiry: warranty.trim() || null,
         serial: serial.trim() || null,
         costMinor,
+        acquired,
+        boughtFrom: from,
+        boughtFromName: from && from !== 'trueglaz' ? shop.trim() || null : null,
+        shutterCount: shutter ? Number(shutter) : null,
+        notes: notes.trim() || null,
       })
-      onAdded()
+      setAdded(it)
     } catch (e) { setErr(e instanceof ApiError ? e.message : 'Could not add that') } finally { setBusy(false) }
   }
 
   const canSave = (model != null || q.trim().length > 1) && !busy
+
+  // A lens has no shutter count; anything else (a body, or a model we do not know) may.
+  const body = !model || (model.lensTypeCode == null && model.focalLengthMinMm == null)
+
+  if (added) return (
+    <Sheet title="Added to your vault" onClose={onAdded}>
+      <Muted>{added.modelLabel}</Muted>
+      <Txt style={{ color: t.colors.text, fontWeight: t.weight.bold as never }}>Add the bill?</Txt>
+      <Muted size={t.size.xs}>Private to you. Proof of purchase for a warranty claim, and used for an insurance quote. You can add it later from Edit details.</Muted>
+      <FilePick itemId={added.id} kind="invoice" doc={bill ?? null} onDoc={setBill} />
+      <Button label={bill ? 'Done' : 'Skip for now'} variant={bill ? 'cta' : 'ghost'} onPress={onAdded} style={{ marginTop: t.space.x2 }} />
+    </Sheet>
+  )
 
   return (
     <Sheet title="Add gear" onClose={onClose}>
@@ -297,6 +387,8 @@ function AddModal({ onClose, onAdded }: { onClose: () => void; onAdded: () => vo
       <DateField label="Purchase date" value={date} onChange={setDate} maximumDate={todayIso()} optional />
       <DateField label="Warranty ends" value={warranty} onChange={setWarranty} minimumDate={date || undefined} optional
         hint="From your bill or warranty card. Leave it empty and we’ll estimate it from the purchase date." />
+      <PurchaseFields acquired={acquired} setAcquired={setAcquired} from={from} setFrom={setFrom} shop={shop} setShop={setShop}
+        shutter={shutter} setShutter={setShutter} notes={notes} setNotes={setNotes} body={body} />
       <Muted size={t.size.xs}>We’ll estimate its value from our market.</Muted>
       {err && <Txt style={{ color: t.colors.bad, fontSize: t.size.sm }}>{err}</Txt>}
       <View style={{ flexDirection: 'row', gap: t.space.x2, marginTop: t.space.x2 }}>
