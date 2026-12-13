@@ -147,7 +147,8 @@ function Browse({ b }: { b: HomeBrowse }) {
           <ul className="browse__brands">
             {b.brands.map((t) => (
               <li key={t.key}>
-                <Link to={shopLink(t)} className="bbrand" aria-label={`${t.label}, ${stock(t.count)}`}>
+                {/* TG-316: no aria-label — the visible "Canon 7 in stock" is the name, so voice control matches. */}
+                <Link to={shopLink(t)} className="bbrand">
                   <span className="bbrand__name">{t.label}</span>
                   <small className="tg-muted">{stock(t.count)}</small>
                 </Link>
@@ -161,8 +162,8 @@ function Browse({ b }: { b: HomeBrowse }) {
           <h2 id="by-grade" className="home__kicker">Shop by condition</h2>
           <ul className="browse__chips">
             {b.grades.map((t) => (
-              <li key={t.key}><Link to={shopLink(t)} className="bchip" aria-label={`${t.label}, ${stock(t.count)}`}>
-                <GradeBadge code={t.params.grade} /><small>{t.count}</small></Link></li>
+              <li key={t.key}><Link to={shopLink(t)} className="bchip">
+                <GradeBadge code={t.params.grade} /><small>{t.count}<span className="tg-visually-hidden"> in stock</span></small></Link></li>
             ))}
           </ul>
         </section>

@@ -189,7 +189,7 @@ function openSitePage(path: string) {
 
 function Tile({ t, icon, title, sub, onPress, full }: { t: Theme; icon: IconName; title: string; sub: string; onPress: () => void; full?: boolean }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}, ${sub}`}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title} ${sub}`} /* TG-316: same words, same order as the visible text */
       style={[{ flex: 1, flexBasis: full ? '100%' : 0, backgroundColor: t.colors.bgRaised, borderRadius: 16, padding: 14, gap: 10, minHeight: 104 }, lift(t)]}>
       <Ionicons name={icon} size={22} color={t.colors.accent} />
       <View>

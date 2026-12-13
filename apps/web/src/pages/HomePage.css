@@ -555,7 +555,10 @@
 }
 
 /* ------------------------------------------------ TG-228: search-led home -- */
-.hero { background: linear-gradient(160deg, #233e50, #2e5168); color: #fffef3; border-radius: 20px; padding: 52px 48px 36px; }
+.hero { background: linear-gradient(160deg, #233e50, #2e5168); color: #fffef3; border-radius: 20px; padding: 52px 48px 36px;
+  /* TG-318: a grid item's min-width is its content by default, and the search input's intrinsic
+     width made the page 450px wide on phones (sideways scroll, Search button cut off). */
+  min-width: 0; }
 .hero__title { font-family: var(--tg-font-heading); font-size: clamp(30px, 4.4vw, 52px); line-height: 1.06; letter-spacing: -0.02em; margin: 0; max-width: 28ch; }
 .hero__lede { margin: 12px 0 24px; font-size: 18px; opacity: 0.85; }
 .hero__trust { list-style: none; margin: 24px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 13.5px; opacity: 0.9; }

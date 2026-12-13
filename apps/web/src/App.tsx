@@ -53,6 +53,7 @@ import { RouteTitle } from './state/usePageTitle'
 import { UnitPage } from './pages/UnitPage'
 import { PayoutPage } from './pages/PayoutPage'
 import { RefundPage } from './pages/RefundPage'
+import { NotFoundPage } from './pages/NotFoundPage'
 
 /**
  * Smart home page that redirects based on user role.
@@ -123,7 +124,8 @@ export function App() {
           <Route path="/sell/:id" element={<Guard need="signed-in"><SubmissionLinkPage /></Guard>} />
           <Route path="/items/:id" element={<Guard need="signed-in"><ItemRoute /></Guard>} />
 
-          <Route path="*" element={<Navigate to="/" replace />} />
+          {/* TG-314: say the page does not exist instead of quietly showing home. */}
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
 
         {/* The admin / staff console, all under /admin, in its own sidebar shell.
