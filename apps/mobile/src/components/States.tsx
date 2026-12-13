@@ -319,15 +319,19 @@ export function InlineError({ what, onRetry }: { what: string; onRetry?: () => v
   }
   return (
     <FadeIn>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: t.colors.bad, backgroundColor: t.colors.badSoft, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 }}>
-        <Ionicons name="cloud-outline" size={18} color={t.colors.bad} />
-        <Txt style={{ flex: 1, color: t.colors.text, fontSize: t.size.sm }}>
-          <Txt style={{ color: t.colors.bad, fontWeight: t.weight.bold as never }}>Couldn't load {what}. </Txt>
-          The rest is up to date.
-        </Txt>
+      {/* Message on top, Retry on its own line under it: side by side, the Retry ran into the text
+          on a narrow phone or with large text (TG-310). */}
+      <View style={{ gap: 8, borderWidth: 1, borderStyle: 'dashed', borderColor: t.colors.bad, backgroundColor: t.colors.badSoft, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+          <Ionicons name="cloud-outline" size={18} color={t.colors.bad} style={{ marginTop: 1 }} />
+          <Txt style={{ flex: 1, minWidth: 0, color: t.colors.text, fontSize: t.size.sm }}>
+            <Txt style={{ color: t.colors.bad, fontWeight: t.weight.bold as never }}>Couldn't load {what}. </Txt>
+            The rest is up to date.
+          </Txt>
+        </View>
         {onRetry && (
           <Pressable onPress={retry} accessibilityRole="button" accessibilityLabel={`Retry loading ${what}`} accessibilityState={{ busy: trying }} hitSlop={10}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            style={{ alignSelf: 'flex-start', marginLeft: 28, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 }}>
             <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
               <Ionicons name="refresh" size={15} color={t.colors.text} />
             </Animated.View>
