@@ -2265,6 +2265,14 @@ export interface VaultItem {
   insuranceRequest?: InsuranceRequest | null
   /** Bought on TrueGlaz: our invoice is attached, no upload needed. */
   fromTrueglaz?: boolean
+  /** How it was bought (TG-309). */
+  acquired?: 'new' | 'used' | null
+  boughtFrom?: 'authorised_dealer' | 'trueglaz' | 'other' | null
+  boughtFromName?: string | null
+  /** Camera bodies: shots taken. */
+  shutterCount?: number | null
+  /** The purchase bill on file (the item's invoice document), if any. */
+  bill?: InsuranceDocument | null
 }
 
 export interface AddGearInput {
@@ -2276,6 +2284,11 @@ export interface AddGearInput {
   notes?: string | null
   purchaseDate?: string | null
   warrantyExpiry?: string | null
+  acquired?: 'new' | 'used' | null
+  boughtFrom?: 'authorised_dealer' | 'trueglaz' | 'other' | null
+  /** The shop's name; '' clears it. */
+  boughtFromName?: string | null
+  shutterCount?: number | null
 }
 
 /** One choice in a filter group: the value to send back, its label, and how many it would show. */

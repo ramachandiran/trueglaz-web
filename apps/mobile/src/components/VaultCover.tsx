@@ -162,7 +162,8 @@ export function QuoteSheet({ item, onClose, onDone }: { item: VaultItem; onClose
   const [step, setStep] = useState<1 | 2>(1)
   const [accepted, setAccepted] = useState(false)
   const [consent, setConsent] = useState(false)
-  const [invoice, setInvoice] = useState<InsuranceDocument | null>(null)
+  // A bill already in the vault (TG-309) is the invoice; the owner can still change it.
+  const [invoice, setInvoice] = useState<InsuranceDocument | null>(item.bill ?? null)
   const [cover, setCover] = useState<string | null>(null)
   const [callTime, setCallTime] = useState<CallTime | null>(null)
   const [busy, setBusy] = useState(false)
@@ -450,7 +451,7 @@ function FileBox({ ok, title, sub, action, onAction }: { ok?: boolean; title: st
 }
 
 /** A PDF from Files, or a photo taken now (sent as a JPEG). Uploaded straight away. */
-function FilePick({ itemId, kind, doc, onDoc }: {
+export function FilePick({ itemId, kind, doc, onDoc }: {
   itemId: string; kind: 'invoice' | 'policy'; doc: InsuranceDocument | null; onDoc: (d: InsuranceDocument) => void
 }) {
   const t = useTheme()
