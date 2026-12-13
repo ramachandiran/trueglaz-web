@@ -126,6 +126,7 @@ function GearCard({ item, focused, onInsure, onChanged }: {
           <span className="gear__dot" aria-hidden="true" />
           {WARRANTY_LABEL[item.warrantyStatus]}
           {item.warrantyExpiry && item.warrantyStatus !== 'expired' && ` · until ${dateOnly(item.warrantyExpiry)}`}
+          {item.warrantySource === 'derived' && ' · estimated'}
         </div>
       </div>
       <div className="gear__right">
@@ -149,6 +150,7 @@ function AddGearModal({ onClose, onAdded }: { onClose: () => void; onAdded: () =
   const [serial, setSerial] = useState('')
   const [cost, setCost] = useState('')
   const [date, setDate] = useState('')
+  const [warranty, setWarranty] = useState('')
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -168,6 +170,7 @@ function AddGearModal({ onClose, onAdded }: { onClose: () => void; onAdded: () =
         productModelId: model?.id ?? null,
         modelFreeText: model ? null : q.trim() || null,
         purchaseDate: date || null,
+        warrantyExpiry: warranty || null,
         serial: serial.trim() || null,
         costMinor,
         notes: notes.trim() || null,
@@ -203,10 +206,12 @@ function AddGearModal({ onClose, onAdded }: { onClose: () => void; onAdded: () =
       <div className="vault__grid2">
         <label className="vault__field"><span>Purchase date</span>
           <DateField aria-label="Purchase date" value={date} onChange={setDate} /></label>
-        <label className="vault__field"><span>Notes</span>
-          <input className="tg-input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" /></label>
+        <label className="vault__field"><span>Warranty ends</span>
+          <DateField aria-label="Warranty ends" value={warranty} onChange={setWarranty} /></label>
       </div>
-      <p className="vault__hint">We’ll estimate its value from our market and work out the warranty from the purchase date.</p>
+      <label className="vault__field"><span>Notes</span>
+        <input className="tg-input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" /></label>
+      <p className="vault__hint">Warranty end date: from your bill or warranty card. Left empty, we estimate it from the purchase date. We estimate the value from our market.</p>
       {err && <p className="ops__error" role="alert">{err}</p>}
       <div className="vault__modal-actions">
         <button className="tg-button" onClick={onClose}>Cancel</button>

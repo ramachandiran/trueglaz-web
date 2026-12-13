@@ -32,6 +32,7 @@ export function VaultScreen() {
   const [adding, setAdding] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [insuring, setInsuring] = useState<{ item: VaultItem; what: 'quote' | 'policy' | 'claim' } | null>(null)
+  const [warrantyFor, setWarrantyFor] = useState<VaultItem | null>(null)
   // Opened with a quote to start (a link from elsewhere): straight into that item's quote.
   const route = useRoute<any>()
   const nav = useNavigation<any>()
@@ -120,12 +121,18 @@ export function VaultScreen() {
                         {[cost != null ? `Bought ${money(cost)}` : null, item.purchaseDate ? dateOnly(item.purchaseDate) : null, serial ? `ser ••${serial.slice(-4)}` : null].filter(Boolean).join(' · ')}
                       </Muted>
                     ) : null}
-                    <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 7, backgroundColor: wt.bg, borderRadius: t.radius.pill, paddingVertical: 3, paddingHorizontal: 9 }}>
+                    {/* The owner's own warranty date wins over our estimate; tap to add or correct it (TG-308). */}
+                    <Pressable onPress={() => setWarrantyFor(item)} accessibilityRole="button" hitSlop={6}
+                      accessibilityLabel={`${WARRANTY_LABEL[item.warrantyStatus]}${item.warrantyExpiry ? `, to ${dateOnly(item.warrantyExpiry)}` : ''}${item.warrantySource === 'derived' ? ', estimated' : ''}. Change the warranty date`}
+                      style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 7, backgroundColor: wt.bg, borderRadius: t.radius.pill, paddingVertical: 3, paddingHorizontal: 9 }}>
                       <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: wt.fg }} />
                       <Txt style={{ color: wt.fg, fontSize: t.size.xs, fontWeight: t.weight.bold as never }}>
-                        {WARRANTY_LABEL[item.warrantyStatus]}{item.warrantyExpiry && item.warrantyStatus !== 'expired' ? ` · to ${dateOnly(item.warrantyExpiry)}` : ''}
+                        {item.warrantySource === 'none' ? 'Add warranty date' : WARRANTY_LABEL[item.warrantyStatus]}
+                        {item.warrantyExpiry && item.warrantyStatus !== 'expired' ? ` · to ${dateOnly(item.warrantyExpiry)}` : ''}
+                        {item.warrantySource === 'derived' ? ' · estimated' : ''}
                       </Txt>
-                    </View>
+                      <Ionicons name="pencil" size={11} color={wt.fg} />
+                    </Pressable>
                   </View>
                 </View>
                 <CoverRow item={item} onChanged={reload}
@@ -151,6 +158,7 @@ export function VaultScreen() {
       {insuring?.what === 'quote' && <QuoteSheet item={insuring.item} onClose={() => setInsuring(null)} onDone={() => { setInsuring(null); reload() }} />}
       {insuring?.what === 'policy' && <PolicySheet item={insuring.item} onClose={() => setInsuring(null)} onDone={() => { setInsuring(null); reload() }} />}
       {insuring?.what === 'claim' && <ClaimSheet onClose={() => setInsuring(null)} />}
+      {warrantyFor && <WarrantySheet item={warrantyFor} onClose={() => setWarrantyFor(null)} onSaved={() => { setWarrantyFor(null); reload() }} />}
     </View>
   )
 }
@@ -200,6 +208,36 @@ function VaultEmpty({ onAdd }: { onAdd: () => void }) {
   )
 }
 
+// -- warranty --------------------------------------------------------------------
+
+/** Add or correct the warranty end date of an item already in the vault (TG-308). */
+function WarrantySheet({ item, onClose, onSaved }: { item: VaultItem; onClose: () => void; onSaved: () => void }) {
+  const t = useTheme()
+  const [date, setDate] = useState(item.warrantySource === 'manual' ? item.warrantyExpiry ?? '' : '')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  async function save() {
+    setBusy(true); setErr(null)
+    try { await api.updateGear(item.id, { warrantyExpiry: date }); onSaved() }
+    catch (e) { setErr(e instanceof ApiError ? e.message : 'Could not save that') }
+    finally { setBusy(false) }
+  }
+  return (
+    <Sheet title="Warranty" onClose={onClose}>
+      <Muted>{item.modelLabel}</Muted>
+      {item.warrantySource === 'derived' && item.warrantyExpiry && (
+        <Muted size={t.size.xs}>We estimated {dateOnly(item.warrantyExpiry)} from the purchase date. Add the date on your bill or warranty card to replace it.</Muted>
+      )}
+      <DateField label="Warranty ends" value={date} onChange={setDate} minimumDate={item.purchaseDate ?? undefined} />
+      {err && <Txt style={{ color: t.colors.bad, fontSize: t.size.sm }}>{err}</Txt>}
+      <View style={{ flexDirection: 'row', gap: t.space.x2, marginTop: t.space.x2 }}>
+        <Button label="Cancel" variant="ghost" onPress={onClose} style={{ flex: 1 }} />
+        <Button label="Save" onPress={save} disabled={!date || busy} loading={busy} style={{ flex: 1 }} />
+      </View>
+    </Sheet>
+  )
+}
+
 // -- add gear ------------------------------------------------------------------
 
 function AddModal({ onClose, onAdded }: { onClose: () => void; onAdded: () => void }) {
@@ -210,6 +248,7 @@ function AddModal({ onClose, onAdded }: { onClose: () => void; onAdded: () => vo
   const [serial, setSerial] = useState('')
   const [cost, setCost] = useState('')
   const [date, setDate] = useState('')
+  const [warranty, setWarranty] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
@@ -228,6 +267,8 @@ function AddModal({ onClose, onAdded }: { onClose: () => void; onAdded: () => vo
         productModelId: model?.id ?? null,
         modelFreeText: model ? null : q.trim() || null,
         purchaseDate: date.trim() || null,
+        // The owner's date, from the bill or warranty card; left empty, we estimate it from the purchase date.
+        warrantyExpiry: warranty.trim() || null,
         serial: serial.trim() || null,
         costMinor,
       })
@@ -254,7 +295,9 @@ function AddModal({ onClose, onAdded }: { onClose: () => void; onAdded: () => vo
       <Field label="Serial number" placeholder="Kept private & sealed" value={serial} onChangeText={setSerial} />
       <Field label="What you paid (₹)" placeholder="e.g. 130000" keyboardType="numeric" value={cost} onChangeText={setCost} />
       <DateField label="Purchase date" value={date} onChange={setDate} maximumDate={todayIso()} optional />
-      <Muted size={t.size.xs}>We’ll estimate its value from our market and work out the warranty from the purchase date.</Muted>
+      <DateField label="Warranty ends" value={warranty} onChange={setWarranty} minimumDate={date || undefined} optional
+        hint="From your bill or warranty card. Leave it empty and we’ll estimate it from the purchase date." />
+      <Muted size={t.size.xs}>We’ll estimate its value from our market.</Muted>
       {err && <Txt style={{ color: t.colors.bad, fontSize: t.size.sm }}>{err}</Txt>}
       <View style={{ flexDirection: 'row', gap: t.space.x2, marginTop: t.space.x2 }}>
         <Button label="Cancel" variant="ghost" onPress={onClose} style={{ flex: 1 }} />

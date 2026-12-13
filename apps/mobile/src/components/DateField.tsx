@@ -1,10 +1,11 @@
-import { useState } from 'react'
-import { Platform, Pressable, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { Keyboard, Platform, Pressable, View } from 'react-native'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker'
 import { Txt } from './Txt'
 import { useTheme } from '../theme/ThemeContext'
 import { fromIsoDay, prettyDay, toIsoDay, type DateFieldProps } from './dateField.shared'
+import { useRevealOnFocus } from './FormScroll'
 
 /**
  * A date, picked from a calendar rather than typed as YYYY-MM-DD (TG-175).
@@ -23,8 +24,14 @@ export function DateField({ label, value, onChange, minimumDate, maximumDate, pl
   const max = fromIsoDay(maximumDate)
   // Opening on an empty field starts at today, kept inside the allowed range.
   const start = current ?? clamp(new Date(), min, max)
+  // The calendar opens under the field; in a form or sheet it is scrolled into view like a focused field.
+  const reveal = useRevealOnFocus()
+  const calendar = useRef<React.ElementRef<typeof View>>(null)
+  useEffect(() => { if (open) reveal?.(calendar.current as never) }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const press = () => {
+    // A field being typed in keeps its keyboard up otherwise, over the calendar (TG-308).
+    Keyboard.dismiss()
     if (Platform.OS === 'android') {
       DateTimePickerAndroid.open({
         value: start, mode: 'date', minimumDate: min ?? undefined, maximumDate: max ?? undefined,
@@ -58,7 +65,7 @@ export function DateField({ label, value, onChange, minimumDate, maximumDate, pl
         )}
       </View>
       {open && Platform.OS === 'ios' && (
-        <View style={{ borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, backgroundColor: t.colors.bgRaised, overflow: 'hidden' }}>
+        <View ref={calendar} style={{ borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, backgroundColor: t.colors.bgRaised, overflow: 'hidden' }}>
           <DateTimePicker value={current ?? start} mode="date" display="inline"
             minimumDate={min ?? undefined} maximumDate={max ?? undefined}
             themeVariant={t.name === 'light' ? 'light' : 'dark'} accentColor={t.colors.accent}
