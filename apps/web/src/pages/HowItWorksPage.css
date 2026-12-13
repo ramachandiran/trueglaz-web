@@ -21,7 +21,8 @@
 .how__col--hub h2 { color: var(--tg-on-brand); }
 .how__col--hub ul { color: color-mix(in srgb, var(--tg-on-brand) 82%, transparent); }
 .how__arrow { margin: 0 0 6px; font-weight: 700; color: var(--tg-accent-text); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
-.how__col--hub .how__arrow { color: var(--tg-brand-accent); }
+/* TG-315: brand orange on the navy hub failed contrast; the label uses the on-brand colour like the heading. */
+.how__col--hub .how__arrow { color: var(--tg-on-brand); }
 .how__badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 
 /* Two lanes of steps */
