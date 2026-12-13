@@ -5,7 +5,8 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { api, dateTime, relative, useApi, type Notification, type Theme } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
-import { Empty, ErrorNote, Loading, Muted } from '../components/ui'
+import { Muted } from '../components/ui'
+import { EmptyState, LoadError, SkeletonList } from '../components/States'
 import { BottomSheet } from '../components/BottomSheet'
 import { Button } from '../components/form'
 import { openLink, routeForLink } from '../linking'
@@ -54,8 +55,8 @@ export function NotificationsScreen({ navigation }: { navigation: any }) {
         )}
       </View>
 
-      {loading && !data && <Loading />}
-      {error && <View style={{ padding: t.space.x4 }}><ErrorNote error={error} onRetry={reload} /></View>}
+      {error && !data && <LoadError error={error} what="your notifications" onRetry={reload} />}
+      {loading && !data && !error && <SkeletonList rows count={6} />}
 
       {data && (
         <FlatList
@@ -63,7 +64,9 @@ export function NotificationsScreen({ navigation }: { navigation: any }) {
           keyExtractor={(n) => n.id}
           contentContainerStyle={{ padding: t.space.x4, paddingTop: t.space.x2, gap: t.space.x3 }}
           refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={t.colors.accent} />}
-          ListEmptyComponent={<Empty title="No notifications" hint="Updates on your orders, items, prices and payouts show up here." />}
+          ListEmptyComponent={<EmptyState icon="notifications-outline" tone="good" gesture="none" badge title="You're all caught up"
+            body="Order updates, price drops on gear you want, and news about what you sell appear here."
+            secondary={{ label: 'Choose what you hear about', onPress: () => navigation.navigate('NotificationSettings') }} style={{ paddingTop: t.space.x7 }} />}
           renderItem={({ item: n }) => {
             const unread = !n.readAt
             const cs = categoryStyle(n.category, t)

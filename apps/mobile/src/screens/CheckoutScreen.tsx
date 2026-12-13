@@ -6,7 +6,8 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
 import { Button, Field } from '../components/form'
-import { Card, ErrorNote, Loading, Muted, SectionTitle } from '../components/ui'
+import { Card, Muted, SectionTitle } from '../components/ui'
+import { EmptyState, SkeletonList } from '../components/States'
 import { ModelThumb, useModelImages } from '../components/ModelImage'
 
 const PINCODE = /^[1-9][0-9]{5}$/
@@ -109,17 +110,23 @@ export function CheckoutScreen({ route, navigation }: { route: any; navigation: 
 
   if (reserveError) {
     return (
-      <View style={{ flex: 1, backgroundColor: t.colors.bg, padding: t.space.x4, gap: t.space.x3 }}>
-        <ErrorNote error={new Error(reserveError)} />
-        {/checking this item out|already been sold/i.test(reserveError) && (
-          <Muted>Someone may be buying this right now, or it has sold. Try another listing.</Muted>
-        )}
-        <Button label="Back to shop" variant="ghost" onPress={() => navigation.goBack()} />
+      // The item could not be held for them: most often someone else got there first.
+      <View style={{ flex: 1, backgroundColor: t.colors.bg, padding: t.space.x4, justifyContent: 'center' }}>
+        {/already been sold/i.test(reserveError)
+          ? <EmptyState icon="pricetag-outline" title="This one has just sold" body="Prices like this move fast. We can tell you when another one lands."
+              action={{ label: 'Get told when one lands', onPress: () => navigation.navigate('Wishlist', { add: true }) }}
+              secondary={{ label: 'Back to the shop', onPress: () => navigation.navigate('Tabs', { screen: 'Shop' }) }} />
+          : /checking this item out/i.test(reserveError)
+            ? <EmptyState icon="hourglass-outline" tone="warn" title="Someone else is checking this out" body={/comes back/i.test(reserveError) ? reserveError.replace(/^Someone else is checking this item out\.\s*/i, '') : "If they don't pay, it comes back on sale soon."}
+                action={{ label: 'Back to the shop', onPress: () => navigation.navigate('Tabs', { screen: 'Shop' }) }}
+                secondary={{ label: 'Back to the item', onPress: () => navigation.goBack() }} />
+            : <EmptyState icon="alert-circle-outline" tone="bad" title="We couldn't start checkout" body={reserveError}
+                action={{ label: 'Back to the item', onPress: () => navigation.goBack() }} />}
       </View>
     )
   }
   if (!reservation || meta.loading || addresses.loading) {
-    return <View style={{ flex: 1, backgroundColor: t.colors.bg }}><Loading /></View>
+    return <View style={{ flex: 1, backgroundColor: t.colors.bg }}><SkeletonList count={2} /></View>
   }
 
   return (

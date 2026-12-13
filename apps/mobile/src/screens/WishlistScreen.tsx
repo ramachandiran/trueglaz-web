@@ -2,14 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { FormScroll } from '../components/FormScroll'
 import { confirm, notify } from '../components/Confirm'
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native'
-import { useNavigation } from '@react-navigation/native'
+import { useNavigation, useRoute } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { api, ApiError, dateOnly, gradeOf, money, useGrades, useApi, type BuyerAsk, type MyRequest, type ProductModel, type Theme } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
 import { Field } from '../components/form'
-import { ErrorNote, Loading } from '../components/ui'
+import { LoadError, SkeletonList } from '../components/States'
+import { FadeIn } from '../components/motion'
 import { Chip, GearArt, PageTitle, Pill, ProductCard, lift } from '../components/kit'
 import { BottomSheet } from '../components/BottomSheet'
 import { ModelThumb, sizedUri, useModelImages } from '../components/ModelImage'
@@ -30,6 +31,10 @@ export function WishlistScreen() {
   const home = useApi(() => api.buyerHome(), [])
   const images = useApi(() => api.modelImages(), [])
   const [adding, setAdding] = useState(false)
+  // Opened from a search with no results: go straight to the wish form, with what they searched for.
+  const route = useRoute<any>()
+  const prefill: string | undefined = route.params?.wanted
+  useEffect(() => { if (route.params?.add) setAdding(true) }, [route.params?.add])
   const [busy, setBusy] = useState<string | null>(null)
 
   const asks = useMemo(() => new Map<string, BuyerAsk>((home.data?.asks ?? []).map((a) => [a.id, a])), [home.data])
@@ -55,8 +60,8 @@ export function WishlistScreen() {
           back={navigation.canGoBack() ? () => navigation.goBack() : undefined} />
 
         <View style={{ paddingHorizontal: t.space.x4, gap: 14 }}>
-          {mine.error && <ErrorNote error={mine.error} onRetry={mine.reload} />}
-          {mine.loading && !data && <Loading />}
+          {mine.error && <LoadError error={mine.error} what="your wishlist" onRetry={mine.reload} style={{ padding: 0, paddingTop: t.space.x5 }} />}
+          {mine.loading && !data && !mine.error && <SkeletonList count={2} style={{ padding: 0 }} />}
 
           {data && live.length === 0 && <EmptyHero t={t} onAdd={() => setAdding(true)} />}
 
@@ -84,7 +89,7 @@ export function WishlistScreen() {
       </FormScroll>
 
       {adding && data && (
-        <AddSheet t={t} days={data.expiryDays} onClose={() => setAdding(false)} onDone={() => { setAdding(false); reload() }} />
+        <AddSheet t={t} days={data.expiryDays} initial={prefill} onClose={() => setAdding(false)} onDone={() => { setAdding(false); reload() }} />
       )}
     </View>
   )
@@ -249,6 +254,7 @@ function EmptyHero({ t, onAdd }: { t: Theme; onAdd: () => void }) {
   ]
   return (
     <View style={{ gap: t.space.x4 }}>
+      <FadeIn>
       <View style={[{ backgroundColor: t.colors.brand, borderRadius: 22, padding: 22, overflow: 'hidden', gap: 10 }, lift(t)]}>
         <View style={{ position: 'absolute', right: -30, top: -30, width: 150, height: 150, borderRadius: 75, backgroundColor: t.colors.brandAlt, opacity: 0.6 }} />
         <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: t.colors.cta, alignItems: 'center', justifyContent: 'center' }}>
@@ -258,25 +264,28 @@ function EmptyHero({ t, onAdd }: { t: Theme; onAdd: () => void }) {
         <Txt style={{ color: t.colors.onBrandMuted, fontSize: t.size.sm }}>Wish for it. You'll hear first when one comes in at your price.</Txt>
         <View style={{ marginTop: 6 }}><Pill label="Add your first wish" icon="add" onPress={onAdd} /></View>
       </View>
+      </FadeIn>
       <View style={{ gap: 12 }}>
         {steps.map(([icon, text], i) => (
-          <View key={text} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <FadeIn key={text} index={i} delay={240}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.colors.bgRaised, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name={icon} size={18} color={t.colors.cta} />
             </View>
             <Txt style={{ color: t.colors.text, flex: 1 }}><Txt style={{ color: t.colors.textMuted }}>{i + 1}. </Txt>{text}</Txt>
           </View>
+          </FadeIn>
         ))}
       </View>
     </View>
   )
 }
 
-function AddSheet({ t, days, onDone, onClose }: { t: Theme; days: number; onDone: () => void; onClose: () => void }) {
+function AddSheet({ t, days, initial, onDone, onClose }: { t: Theme; days: number; initial?: string; onDone: () => void; onClose: () => void }) {
   const grades = useGrades()
   const brands = useApi(() => api.brands(), [])
   const pictures = useModelImages()
-  const [wanted, setWanted] = useState('')
+  const [wanted, setWanted] = useState(initial ?? '')
   const [model, setModel] = useState<ProductModel | null>(null)
   const [results, setResults] = useState<ProductModel[]>([])
   const [searching, setSearching] = useState(false)

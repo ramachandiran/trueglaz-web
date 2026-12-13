@@ -16,7 +16,8 @@ import { Chip, Pill } from './kit'
 import { Button, Field } from './form'
 import { DateField } from './DateField'
 import { fromIsoDay, toIsoDay } from './dateField.shared'
-import { ErrorNote, Loading, Muted } from './ui'
+import { Muted } from './ui'
+import { Bone, InlineError, Shimmer } from './States'
 import { useTheme } from '../theme/ThemeContext'
 import { PushPrompt } from './PushPrompt'
 import { FadeIn, Pop, PulseRing, useFill } from './motion'
@@ -240,8 +241,8 @@ export function QuoteSheet({ item, onClose, onDone }: { item: VaultItem; onClose
         <View style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: t.colors.cta }} />
         <StepBar on={step === 2} />
       </View>
-      {start.loading && <Loading />}
-      {start.error && <ErrorNote error={start.error} />}
+      {start.loading && <Shimmer style={{ gap: 12 }}><Bone w="60%" h={14} /><Bone h={46} r={12} /><Bone h={46} r={12} /></Shimmer>}
+      {start.error && <InlineError what="this step" onRetry={start.reload} />}
       {s && step === 1 && (
         <>
           <Txt style={{ color: t.colors.text, fontWeight: t.weight.bold as never }}>{item.modelLabel}</Txt>
@@ -379,7 +380,8 @@ export function ClaimSheet({ onClose }: { onClose: () => void }) {
   const terms = useApi(() => api.insuranceTerms(), [])
   return (
     <Sheet title="How to claim" onClose={onClose} footer={<Pill label="Got it" block onPress={onClose} />}>
-      {terms.loading && <Loading />}
+      {terms.loading && <Shimmer slow={false} style={{ gap: 12 }}>{[70, 56, 64].map((w, i) => <Bone key={i} w={`${w}%`} h={13} />)}</Shimmer>}
+      {terms.error && <InlineError what="the claim steps" onRetry={terms.reload} />}
       {terms.data?.claimSteps.map((c, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
           <Txt style={{ color: t.colors.accentText, fontWeight: t.weight.bold as never, width: 18 }}>{i + 1}.</Txt>

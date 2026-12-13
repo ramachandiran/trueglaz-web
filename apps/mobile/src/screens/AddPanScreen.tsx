@@ -4,7 +4,8 @@ import { api, dateOnly, panStatusLabel, useApi } from '@trueglaz/core'
 import { FormScroll } from '../components/FormScroll'
 import { PanCard } from '../components/PanCard'
 import { Txt } from '../components/Txt'
-import { Badge, Card, Loading, Muted } from '../components/ui'
+import { Badge, Card, Muted } from '../components/ui'
+import { LoadError, SkeletonForm } from '../components/States'
 import { Button } from '../components/form'
 import { useTheme } from '../theme/ThemeContext'
 
@@ -23,9 +24,9 @@ export function AddPanScreen({ navigation }: { navigation: any }) {
   const p = pan.data
   const form = p && (p.status === 'none' || editing)
 
-  if (!p) {
-    return <FormScroll style={{ flex: 1, backgroundColor: t.colors.bg }} contentContainerStyle={{ padding: t.space.x4 }}><Loading /></FormScroll>
-  }
+  // Before: a failed load spun for ever. Now it says so, with Try again.
+  if (pan.error && !p) return <View style={{ flex: 1, backgroundColor: t.colors.bg }}><LoadError error={pan.error} what="your PAN details" onRetry={pan.reload} /></View>
+  if (!p) return <View style={{ flex: 1, backgroundColor: t.colors.bg }}><SkeletonForm fields={3} /></View>
   const label = panStatusLabel(p.status)
   const payouts = p.status === 'verified' ? 'Released as normal'
     : p.status === 'submitted' ? 'Waiting for our check, usually within a working day'

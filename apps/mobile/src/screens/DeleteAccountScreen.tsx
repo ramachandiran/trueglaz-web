@@ -7,7 +7,8 @@ import { Txt } from '../components/Txt'
 import { OtpBoxes } from '../components/OtpBoxes'
 import { CodeTimer } from '../components/CodeTimer'
 import { Button } from '../components/form'
-import { Card, ErrorNote, Loading, Muted, SectionTitle } from '../components/ui'
+import { Card, Muted, SectionTitle } from '../components/ui'
+import { LoadError, SkeletonForm } from '../components/States'
 import { FadeIn } from '../components/motion'
 import { useTheme } from '../theme/ThemeContext'
 import { disablePush } from '../push'
@@ -94,8 +95,8 @@ export function DeleteAccountScreen() {
     } catch (e) { setError((e as Error).message); setBusy(false) }
   }
 
-  if (status.loading && !status.data) return <Loading />
-  if (status.error) return <ErrorNote error={status.error} onRetry={status.reload} />
+  if (status.error) return <View style={{ flex: 1, backgroundColor: t.colors.bg }}><LoadError error={status.error} what="your account details" onRetry={status.reload} /></View>
+  if (status.loading && !status.data) return <View style={{ flex: 1, backgroundColor: t.colors.bg }}><SkeletonForm fields={3} /></View>
   const s = status.data!
   const blocked = s.blockers.length > 0
 

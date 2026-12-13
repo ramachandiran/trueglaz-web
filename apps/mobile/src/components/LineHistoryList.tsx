@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { api, dateTime, orderEventTitle, orderEventTone, useApi, type OrderLineEvent, type ReturnForBuyer } from '@trueglaz/core'
 import { Txt } from './Txt'
+import { Bone, InlineError, Shimmer } from './States'
 import { Muted } from './ui'
 import { useTheme } from '../theme/ThemeContext'
 
@@ -75,7 +76,7 @@ const SHOWN = 4
  * The latest entry is marked as the current one; long histories show the
  * newest few with Show all.
  */
-export function OrderHistory({ entries, loading }: { entries: HistoryEntry[]; loading?: boolean }) {
+export function OrderHistory({ entries, loading, error, onRetry }: { entries: HistoryEntry[]; loading?: boolean; error?: Error | null; onRetry?: () => void }) {
   const t = useTheme()
   const [all, setAll] = useState(false)
   const tone = { good: t.colors.good, bad: t.colors.bad, warn: t.colors.cta, plain: t.colors.textMuted }
@@ -86,7 +87,12 @@ export function OrderHistory({ entries, loading }: { entries: HistoryEntry[]; lo
         <Txt accessibilityRole="header" style={{ color: t.colors.textMuted, fontSize: t.size.xs, fontWeight: t.weight.bold as never, letterSpacing: 0.6 }}>HISTORY</Txt>
         {entries.length > 0 && <Muted size={t.size.xs}>{entries.length} {entries.length === 1 ? 'update' : 'updates'}</Muted>}
       </View>
-      {loading && entries.length <= 1 ? <Muted size={t.size.xs}>Loading…</Muted> : (
+      {/* Only the history failed: say so here, with Retry, and leave the rest of the order alone. */}
+      {error ? <InlineError what="the history" onRetry={onRetry} /> : loading && entries.length <= 1 ? (
+        <Shimmer slow={false} style={{ gap: 14 }}>
+          {[58, 44, 66].map((w, i) => <View key={i} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Bone w={32} h={32} r={16} /><Bone w={`${w}%`} h={12} /></View>)}
+        </Shimmer>
+      ) : (
         <View>
           {shown.map((e, i) => {
             const latest = i === 0

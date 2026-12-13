@@ -7,7 +7,8 @@ import { File, Paths } from 'expo-file-system'
 import { api, useApi } from '@trueglaz/core'
 import { useTheme } from '../theme/ThemeContext'
 import { Button } from '../components/form'
-import { ErrorNote, Loading, Muted } from '../components/ui'
+import { Muted } from '../components/ui'
+import { LoadError, Shimmer, Bone } from '../components/States'
 import { notify } from '../components/Confirm'
 
 /**
@@ -51,8 +52,19 @@ export function InvoiceScreen({ route }: { route: any }) {
     try { await Print.printAsync({ html: doc.data }) } catch { /* closed without printing */ } finally { setBusy(null) }
   }
 
-  if (doc.error) return <View style={{ flex: 1, backgroundColor: t.colors.bg, padding: t.space.x4 }}><ErrorNote error={doc.error} onRetry={doc.reload} /></View>
-  if (!doc.data) return <View style={{ flex: 1, backgroundColor: t.colors.bg }}><Loading /></View>
+  if (doc.error) return <View style={{ flex: 1, backgroundColor: t.colors.bg }}><LoadError error={doc.error} what="this invoice" onRetry={doc.reload} /></View>
+  if (!doc.data) return (
+    // The shape of an invoice: who it is from, to, the lines and the total.
+    <View style={{ flex: 1, backgroundColor: t.colors.bg }}>
+      <Shimmer style={{ margin: t.space.x4, padding: t.space.x4, gap: 12, backgroundColor: t.colors.bgRaised, borderRadius: 14, borderWidth: 1, borderColor: t.colors.border }}>
+        <Bone w="40%" h={18} /><Bone w="60%" h={11} /><Bone w="52%" h={11} />
+        <Bone h={1} style={{ marginVertical: 8 }} />
+        {[0, 1, 2].map((i) => <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Bone w="55%" h={12} /><Bone w="20%" h={12} /></View>)}
+        <Bone h={1} style={{ marginVertical: 8 }} />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Bone w="30%" h={16} /><Bone w="28%" h={16} /></View>
+      </Shimmer>
+    </View>
+  )
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.bg }}>

@@ -10,7 +10,8 @@ import { LineCancel } from '../components/LineCancel'
 import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
 import { Button, Field } from '../components/form'
-import { Card, ErrorNote, Loading, Muted } from '../components/ui'
+import { Card, Muted } from '../components/ui'
+import { LoadError, SkeletonDetail } from '../components/States'
 import { sizedUri, useModelImages } from '../components/ModelImage'
 import { DetailHeader, RefCard, SummaryCard } from '../components/DetailParts'
 import { type TrackStep } from '../components/StatusTracker'
@@ -175,8 +176,8 @@ export function OrderDetailScreen({ route, navigation }: { route: any; navigatio
     } catch (e) { setActionError((e as Error).message) } finally { setBusyLine(null) }
   }
 
-  if (loading && !data) return <View style={{ flex: 1, backgroundColor: t.colors.bg }}><Loading /></View>
-  if (error) return <View style={{ flex: 1, backgroundColor: t.colors.bg, padding: t.space.x4 }}><ErrorNote error={error} onRetry={reload} /></View>
+  if (error) return <LoadError error={error} what="this order" onRetry={reload} onBack={() => navigation.goBack()} backTitle="Order" />
+  if (loading && !data) return <SkeletonDetail title="Order" onBack={() => navigation.goBack()} />
   if (!data) return null
 
   const { order, lines } = data
@@ -288,7 +289,7 @@ export function OrderDetailScreen({ route, navigation }: { route: any; navigatio
           total={{ label: unpaid ? 'To pay' : 'Total paid', value: money(order.totalMinor) }}
         />
 
-        <OrderHistory entries={history} loading={histories.loading} />
+        <OrderHistory entries={history} loading={histories.loading} error={histories.error} onRetry={histories.reload} />
 
         {actionError && <Txt style={{ color: t.colors.bad, fontSize: t.size.sm }}>{actionError}</Txt>}
       </FormScroll>
