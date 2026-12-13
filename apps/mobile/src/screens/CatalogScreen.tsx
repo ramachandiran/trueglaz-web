@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { FlatList, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import {
@@ -12,7 +12,9 @@ import { Button } from '../components/form'
 import { BottomSheet } from '../components/BottomSheet'
 import { mobileFontFamily } from '../theme/fonts'
 import { useTheme } from '../theme/ThemeContext'
-import { Empty, ErrorNote, Loading } from '../components/ui'
+import { EmptyState, LoadError, SkeletonGrid } from '../components/States'
+import { FadeIn } from '../components/motion'
+import { Muted } from '../components/ui'
 import { sizedUri } from '../components/ModelImage'
 import { Chip as KitChip, ChipRow, PageTitle, ProductCard, lift } from '../components/kit'
 
@@ -157,7 +159,8 @@ export function CatalogScreen({ navigation, route }: { navigation: any; route?: 
       {/* Wraps onto two lines when the phone's text is large (TG-148). */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: t.space.x3, rowGap: t.space.x2, paddingHorizontal: t.space.x4, paddingVertical: t.space.x3 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.x3 }}>
-          <Txt style={{ color: t.colors.textMuted, fontSize: t.size.xs }}>{total} {total === 1 ? 'piece' : 'pieces'}</Txt>
+          {/* No count until there is one: "0 pieces" while loading reads as an empty shop. */}
+          <Txt style={{ color: t.colors.textMuted, fontSize: t.size.xs }}>{search.data ? `${total} ${total === 1 ? 'piece' : 'pieces'}` : ' '}</Txt>
           {active > 0 && (
             <Pressable onPress={() => { setFilters({ ...EMPTY_FILTERS, sort: filters.sort }); setTyped('') }} accessibilityRole="button" hitSlop={12}>
               <Txt style={{ color: t.colors.accentText, fontSize: t.size.xs, fontWeight: t.weight.bold as never, textDecorationLine: 'underline' }}>Clear filters</Txt>
@@ -172,8 +175,8 @@ export function CatalogScreen({ navigation, route }: { navigation: any; route?: 
         </Pressable>
       </View>
 
-      {search.loading && !search.data && <Loading />}
-      {search.error && <View style={{ padding: t.space.x4 }}><ErrorNote error={search.error} onRetry={search.reload} /></View>}
+      {search.error && <LoadError error={search.error} what="the shop" onRetry={search.reload} />}
+      {search.loading && !search.data && !search.error && <SkeletonGrid />}
 
       {search.data && !search.error && (
         <FlatList
@@ -182,10 +185,11 @@ export function CatalogScreen({ navigation, route }: { navigation: any; route?: 
           keyExtractor={(r) => r.listing.id}
           onEndReached={loadMore}
           onEndReachedThreshold={0.6}
-          ListFooterComponent={loadingMore ? <Loading /> : undefined}
+          ListFooterComponent={loadingMore ? <View style={{ paddingVertical: t.space.x5 }}><ActivityIndicator color={t.colors.accent} /></View> : undefined}
           columnWrapperStyle={{ gap: 14 }}
           contentContainerStyle={{ paddingHorizontal: t.space.x4, paddingTop: t.space.x1, paddingBottom: t.space.x6, gap: 22 }}
-          ListEmptyComponent={<Empty title="Nothing matches those filters" hint="Try clearing one or widening the search." />}
+          ListEmptyComponent={<NoResults filters={filters} onFilters={(f) => { setFilters(f); setTyped(f.q) }}
+            onWish={(wanted) => navigation.navigate('Wishlist', { add: true, wanted })} />}
           renderItem={({ item: { listing, modelSlug, brandId, categoryId, mine } }) => {
             const title = listing.title.split('·')[0].trim()
             const category = categoryId ? categoryName.get(categoryId) : undefined
@@ -323,3 +327,39 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   sheetHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
 })
+
+/**
+ * A search that found nothing (TG-304): repeat what they asked for, offer one-tap ways to widen it,
+ * and turn the miss into a wish, so sellers see the demand and the buyer hears first when one lands.
+ */
+function NoResults({ filters, onFilters, onWish }: { filters: Filters; onFilters: (f: Filters) => void; onWish: (wanted: string) => void }) {
+  const t = useTheme()
+  const q = filters.q.trim()
+  const others = activeFilterCount(filters) - (q ? 1 : 0)
+  const words = q.split(/\s+/).filter(Boolean)
+  const fixes: [string, Filters][] = []
+  if (others > 0) fixes.push(['Clear filters', { ...EMPTY_FILTERS, sort: filters.sort, q: filters.q }])
+  if (words.length > 1) fixes.push([`Search “${words[0]}”`, { ...filters, q: words[0] }])
+  if (q && others === 0 && words.length <= 1) fixes.push(['Browse all gear', { ...EMPTY_FILTERS, sort: filters.sort }])
+  return (
+    <View style={{ gap: t.space.x4 }}>
+      <EmptyState icon="search-outline" tone="neutral" style={{ paddingBottom: 0 }}
+        title={q ? `No “${q}” right now` : 'Nothing matches those filters'}
+        body={others > 0 ? `Nothing matches with your ${others} ${others === 1 ? 'filter' : 'filters'}.` : 'Nobody is selling one right now.'} />
+      {fixes.length > 0 && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: t.space.x2 }}>
+          {fixes.map(([label, next], i) => (
+            <FadeIn key={label} index={i} delay={260}><KitChip label={label} onPress={() => onFilters(next)} /></FadeIn>
+          ))}
+        </View>
+      )}
+      <FadeIn delay={460}>
+        <View style={{ backgroundColor: t.colors.accentSoft, borderRadius: 16, padding: t.space.x4, gap: t.space.x2 }}>
+          <Txt style={{ color: t.colors.text, fontSize: t.size.md, fontWeight: t.weight.bold as never }}>Want it? Ask for it.</Txt>
+          <Muted>Post a wish with your price. Sellers see it, and we tell you first when one lands.</Muted>
+          <Button label="Add to my wishlist" variant="cta" onPress={() => onWish(q)} style={{ marginTop: t.space.x1 }} />
+        </View>
+      </FadeIn>
+    </View>
+  )
+}

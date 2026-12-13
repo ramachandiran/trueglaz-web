@@ -6,7 +6,8 @@ import { api, useApi, type Address } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
 import { Button, Field } from '../components/form'
-import { Badge, Card, Empty, ErrorNote, Loading, Muted, SectionTitle } from '../components/ui'
+import { Badge, Card, Muted, SectionTitle } from '../components/ui'
+import { EmptyState, LoadError, SkeletonList } from '../components/States'
 
 export function AddressesScreen() {
   const t = useTheme()
@@ -31,10 +32,12 @@ export function AddressesScreen() {
 
   return (
     <FormScroll style={{ flex: 1, backgroundColor: t.colors.bg }} contentContainerStyle={{ padding: t.space.x4, gap: t.space.x4, paddingBottom: t.space.x7 }}>
-      {addrs.error && <ErrorNote error={addrs.error} onRetry={addrs.reload} />}
-      {addrs.loading && !addrs.data && <Loading />}
+      {addrs.error && !addrs.data && <LoadError error={addrs.error} what="your addresses" onRetry={addrs.reload} style={{ padding: 0, paddingTop: t.space.x6 }} />}
+      {addrs.loading && !addrs.data && !addrs.error && <SkeletonList rows count={3} style={{ padding: 0 }} />}
       {addrs.data && addrs.data.length === 0 && !adding && (
-        <Empty title="No addresses yet" hint="Add one so we can ship your orders and return gear." />
+        <EmptyState icon="location-outline" tone="good" gesture="drop" title="Where should we deliver?" style={{ paddingTop: t.space.x7 }}
+          body="Add an address once and checkout is two taps. We use it for pickups too when you sell."
+          action={{ label: 'Add an address', onPress: () => setAdding(true) }} />
       )}
 
       {(addrs.data ?? []).map((a) => (
@@ -60,7 +63,7 @@ export function AddressesScreen() {
 
       {adding
         ? <AddressForm firstOne={(addrs.data ?? []).length === 0} onDone={() => { setAdding(false); addrs.reload() }} onCancel={() => setAdding(false)} />
-        : <Button label="Add an address" onPress={() => setAdding(true)} />}
+        : (addrs.data?.length ?? 0) > 0 && <Button label="Add an address" onPress={() => setAdding(true)} />}
     </FormScroll>
   )
 }

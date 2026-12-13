@@ -7,7 +7,8 @@ import { OtpBoxes } from '../components/OtpBoxes'
 import { CodeTimer } from '../components/CodeTimer'
 import { useTheme } from '../theme/ThemeContext'
 import { Button, Field } from '../components/form'
-import { Badge, Card, ErrorNote, Loading, Muted, SectionTitle } from '../components/ui'
+import { Badge, Card, Muted, SectionTitle } from '../components/ui'
+import { LoadError, SkeletonForm } from '../components/States'
 import { confirm, notify } from '../components/Confirm'
 
 type Method = 'upi' | 'bank'
@@ -36,8 +37,8 @@ export function PayoutAccountScreen() {
 
   return (
     <FormScroll style={{ flex: 1, backgroundColor: t.colors.bg }} contentContainerStyle={{ padding: t.space.x4, gap: t.space.x4, paddingBottom: t.space.x7 }}>
-      {acct.error && <ErrorNote error={acct.error} onRetry={acct.reload} />}
-      {acct.loading && !acct.data && <Loading />}
+      {acct.error && !acct.data && <LoadError error={acct.error} what="your payout account" onRetry={acct.reload} style={{ padding: 0, paddingTop: t.space.x6 }} />}
+      {acct.loading && !acct.data && !acct.error && <SkeletonForm fields={3} />}
 
       {acct.data && !editing && (
         <Card style={{ gap: t.space.x2 }}>

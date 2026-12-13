@@ -16,7 +16,8 @@ import { ProgressSection } from '../components/StatusViews'
 import { Button, Field } from '../components/form'
 import { DateField } from '../components/DateField'
 import { todayIso } from '../components/dateField.shared'
-import { Badge, Card, ErrorNote, Loading, Muted, SectionTitle } from '../components/ui'
+import { Badge, Card, Muted, SectionTitle } from '../components/ui'
+import { LoadError, SkeletonDetail } from '../components/States'
 import { sizedUri, useModelImages } from '../components/ModelImage'
 import { DetailHeader, RefCard, StickyFooter, SummaryCard } from '../components/DetailParts'
 import { OrderHistory, type HistoryEntry } from '../components/LineHistoryList'
@@ -60,8 +61,8 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
     [approvals.data, id],
   )
 
-  if (item.loading && !item.data) return <View style={{ flex: 1, backgroundColor: t.colors.bg }}><Loading /></View>
-  if (item.error) return <View style={{ flex: 1, backgroundColor: t.colors.bg, padding: t.space.x4 }}><ErrorNote error={item.error} onRetry={item.reload} /></View>
+  if (item.error) return <LoadError error={item.error} what="this item" onRetry={item.reload} onBack={() => navigation.goBack()} backTitle="My item" />
+  if (item.loading && !item.data) return <SkeletonDetail title="My item" onBack={() => navigation.goBack()} />
   if (!item.data) return null
 
   const { item: it, defects, inspections, listings } = item.data

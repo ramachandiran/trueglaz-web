@@ -1,10 +1,11 @@
 import { Image, Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { api, money, relative, useApi, type ListingPriceChange, type RenderedReport } from '@trueglaz/core'
+import { api, ApiError, money, relative, useApi, type ListingPriceChange, type RenderedReport } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
-import { ErrorNote, Loading, Muted } from '../components/ui'
+import { Muted } from '../components/ui'
+import { GoneView, LoadError, SkeletonListing } from '../components/States'
 import { sizedUri } from '../components/ModelImage'
 import { Chip, GradeBadge, GradeSummary, Pill, RoundIcon, lift } from '../components/kit'
 
@@ -19,8 +20,14 @@ export function ListingDetailScreen({ route, navigation }: { route: any; navigat
   // The admin model pictures, shared with the web app, as the fallback photo.
   const images = useApi(() => api.modelImages(), [])
 
-  if (loading) return <View style={{ flex: 1, backgroundColor: t.colors.bg }}><Loading /></View>
-  if (error) return <View style={{ flex: 1, backgroundColor: t.colors.bg, padding: t.space.x4 }}><ErrorNote error={error} onRetry={reload} /></View>
+  const back = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Tabs', { screen: 'Shop' }))
+  // A listing that no longer exists is not an error to the buyer: it has gone, and here is gear like it.
+  if (error instanceof ApiError && error.status === 404) {
+    return <GoneView onBack={back} exclude={id} onShop={() => navigation.navigate('Tabs', { screen: 'Shop' })}
+      onWish={() => navigation.navigate('Wishlist', { add: true })} onOpen={(next) => navigation.push('Listing', { id: next })} />
+  }
+  if (error) return <LoadError error={error} what="this listing" onRetry={reload} onBack={back} />
+  if (loading) return <SkeletonListing onBack={back} />
   if (!data) return null
 
   const d = data

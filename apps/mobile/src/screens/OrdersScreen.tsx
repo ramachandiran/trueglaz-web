@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { api, dateOnly, gradeText, money, useApi, type OrderSummary, type Theme } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
-import { Empty, ErrorNote, Loading } from '../components/ui'
+import { EmptyState, GearRail, LoadError, SkeletonList } from '../components/States'
 import { sizedUri } from '../components/ModelImage'
 import { Chip, ChipRow, GearArt, PageTitle, Pill, Surface } from '../components/kit'
 import { FadeIn, LiveDot, statusKey, useStatusChange } from '../components/motion'
@@ -20,6 +20,13 @@ const TABS = [
   { key: 'closed', label: 'Cancelled & returns', states: ['cancelled', 'refunded', 'returned'] },
 ] as const
 type TabKey = (typeof TABS)[number]['key']
+
+/** A tab with nothing in it, while other tabs have orders: one quiet line, not a big empty card. */
+const TAB_EMPTY: Record<TabKey, { icon: 'car-outline' | 'checkmark-done-outline' | 'checkmark-outline'; title: string; body: string }> = {
+  live: { icon: 'car-outline', title: 'Nothing on the way', body: 'When you buy something, you\'ll follow it here, from packing to your door.' },
+  done: { icon: 'checkmark-done-outline', title: 'Nothing completed yet', body: 'Orders move here once you have checked and kept your gear.' },
+  closed: { icon: 'checkmark-outline', title: 'Nothing cancelled or returned', body: 'If you ever need one, it shows up here with its refund.' },
+}
 
 /** What an order's state means to the buyer, and its colour. */
 function statusOf(t: Theme, state: string): [string, string] {
@@ -78,8 +85,8 @@ export function OrdersScreen({ navigation }: { navigation: any }) {
         </ChipRow>
       </View>
 
-      {loading && !data && <Loading />}
-      {error && <View style={{ padding: t.space.x4 }}><ErrorNote error={error} onRetry={reload} /></View>}
+      {error && !data && <LoadError error={error} what="your orders" onRetry={reload} />}
+      {loading && !data && !error && <SkeletonList />}
 
       {data && (
         <FlatList
@@ -87,7 +94,14 @@ export function OrdersScreen({ navigation }: { navigation: any }) {
           keyExtractor={(o) => o.id}
           contentContainerStyle={{ padding: t.space.x4, gap: 14, paddingBottom: t.space.x6 }}
           refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={t.colors.accent} />}
-          ListEmptyComponent={<Empty title={tab === 'live' ? 'Nothing on the way' : 'Nothing here yet'} hint="Anything you buy shows up here." />}
+          ListEmptyComponent={data.length === 0
+            ? <EmptyState key="none" icon="bag-handle-outline" title="No orders yet" body="When you buy something, you'll follow it here, from packing to your door."
+                action={{ label: 'Start shopping', onPress: () => navigation.navigate('Tabs', { screen: 'Shop' }) }}>
+                <View style={{ marginHorizontal: -t.space.x4 }}>
+                  <GearRail title="Fresh off the bench" onOpen={(id) => navigation.navigate('Listing', { id })} />
+                </View>
+              </EmptyState>
+            : <EmptyState key={tab} compact tone="neutral" {...TAB_EMPTY[tab]} />}
           renderItem={({ item: o, index }) => (
             <FadeIn index={index} key={`${tab}-${o.id}`}>
               <OrderCard t={t} o={o}

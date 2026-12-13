@@ -6,7 +6,8 @@ import { api, ApiError, dateOnly, useApi, type NotificationSettings, type WhatsA
 import { WhatsAppSheet } from '../components/WhatsAppSheet'
 import { Txt } from '../components/Txt'
 import { Pill, Surface } from '../components/kit'
-import { ErrorNote, Loading, Muted } from '../components/ui'
+import { Muted } from '../components/ui'
+import { LoadError, SkeletonList } from '../components/States'
 import { useTheme } from '../theme/ThemeContext'
 import { disablePush, enablePush, openSystemSettings, usePushState } from '../push'
 
@@ -94,8 +95,8 @@ export function NotificationSettingsScreen() {
         </Surface>
       )}
 
-      {settings.loading && !s && <Loading />}
-      {settings.error && <ErrorNote error={settings.error} onRetry={settings.reload} />}
+      {settings.error && !s && <LoadError error={settings.error} what="your notification settings" onRetry={settings.reload} style={{ padding: 0, paddingTop: t.space.x5 }} />}
+      {settings.loading && !s && !settings.error && <SkeletonList rows count={4} style={{ padding: 0 }} />}
       {s && s.channels.length === 0 && (
         <Muted size={t.size.sm}>You get every update in the app's Notifications. Email, WhatsApp and push aren't switched on yet.</Muted>
       )}

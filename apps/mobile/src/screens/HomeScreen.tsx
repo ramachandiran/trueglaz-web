@@ -7,6 +7,7 @@ import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
 import { mediaUri, sizedUri } from '../components/ModelImage'
 import { OrderTracker } from '../components/OrderTracker'
+import { Bone, InlineError, Shimmer } from '../components/States'
 import { GearArt, Pill, PhotoBadge, ProductCard, RoundIcon, SectionHead, lift } from '../components/kit'
 
 function greeting(): string {
@@ -99,6 +100,14 @@ export function HomeScreen({ navigation }: { navigation: any }) {
 
       {/* The hero already says "just in"; the first rail is the savings instead (TG-114). */}
       {rail('Biggest savings', 'Against the new price', d?.bestSavings ?? [])}
+      {/* Before the shop's rails arrive, their shape; if they cannot load, say so here, not a blank gap. */}
+      {home.loading && !d && (
+        <Shimmer style={{ paddingHorizontal: t.space.x4, gap: t.space.x3 }}>
+          <Bone w="46%" h={18} />
+          <View style={{ flexDirection: 'row', gap: 14 }}>{[0, 1].map((i) => <View key={i} style={{ width: 152, gap: 8 }}><Bone h={176} r={16} /><Bone w="80%" h={12} /><Bone w="50%" h={14} /></View>)}</View>
+        </Shimmer>
+      )}
+      {home.error && !d && <View style={{ paddingHorizontal: t.space.x4 }}><InlineError what="the shop's latest gear" onRetry={home.reload} /></View>}
 
       {session && <ForYou t={t} vault={vault.data ?? null} seller={isSeller(session)} navigation={navigation} />}
 

@@ -12,7 +12,8 @@ import { api, useApi, type ProductModel } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
 import { Button, Field } from '../components/form'
-import { Card, Loading, Muted, SectionTitle } from '../components/ui'
+import { Card, Muted, SectionTitle } from '../components/ui'
+import { SkeletonForm } from '../components/States'
 import { GradePicker } from '../components/kit'
 
 /** How many photos one item can carry. */
@@ -178,7 +179,7 @@ export function NewItemScreen({ route, navigation }: { route: any; navigation: a
   }
 
   if (categories.loading || brands.loading || (editItemId && !editing.data)) {
-    return <View style={{ flex: 1, backgroundColor: t.colors.bg }}><Loading /></View>
+    return <View style={{ flex: 1, backgroundColor: t.colors.bg }}><SkeletonForm fields={5} /></View>
   }
 
   return (

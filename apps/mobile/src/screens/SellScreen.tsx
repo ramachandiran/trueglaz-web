@@ -8,7 +8,8 @@ import { PageTitle } from '../components/kit'
 import { Txt, useLargeText } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
 import { Button } from '../components/form'
-import { Empty, ErrorNote, Loading, Muted } from '../components/ui'
+import { Muted } from '../components/ui'
+import { Bone, EmptyState, InlineError, Shimmer, SkeletonCard, SkeletonList } from '../components/States'
 import { ModelThumb, useModelImages } from '../components/ModelImage'
 import { StatusHero } from '../components/StatusViews'
 
@@ -87,7 +88,7 @@ function SellerGate({ navigation, insets }: { navigation: any; insets: { top: nu
         </>
       )}
 
-      {kyc.loading && !kyc.data && <Loading />}
+      {kyc.loading && !kyc.data && <SkeletonList rows count={2} style={{ padding: 0 }} />}
     </ScrollView>
     </View>
   )
@@ -178,7 +179,16 @@ function SellerDashboard({ navigation, insets }: { navigation: any; insets: { to
     )
   }
 
-  if (home.loading && !home.data) return <View style={{ flex: 1, backgroundColor: t.colors.bg }}><Loading /></View>
+  if (home.loading && !home.data) return (
+    <View style={{ flex: 1, backgroundColor: t.colors.bg, paddingTop: insets.top }}>
+      <PageTitle title="Selling" />
+      <Shimmer style={{ padding: t.space.x4, paddingTop: t.space.x2, gap: t.space.x4 }}>
+        <View style={{ flexDirection: 'row', gap: t.space.x3 }}>{[0, 1, 2].map((i) => <Bone key={i} w="auto" h={76} r={16} style={{ flex: 1 }} />)}</View>
+        <Bone h={150} r={18} />
+        <SkeletonCard /><SkeletonCard />
+      </Shimmer>
+    </View>
+  )
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.bg, paddingTop: insets.top }}>
@@ -186,7 +196,7 @@ function SellerDashboard({ navigation, insets }: { navigation: any; insets: { to
     <ScrollView style={{ flex: 1 }} onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 4)} scrollEventThrottle={32}
       contentContainerStyle={{ padding: t.space.x4, paddingTop: t.space.x2, gap: t.space.x5, paddingBottom: t.space.x7 }}>
 
-      {home.error && <ErrorNote error={home.error} onRetry={home.reload} />}
+      {home.error && !home.data && <InlineError what="your earnings" onRetry={home.reload} />}
 
       {panMissing && (
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('AddPan')}
@@ -232,8 +242,12 @@ function SellerDashboard({ navigation, insets }: { navigation: any; insets: { to
         </Pressable>
       </View>
 
-      {items.loading && !items.data && <Loading />}
-      {items.data && items.data.length === 0 && <Empty title="No items yet" hint="Tap “List an item” to consign your first piece of gear." />}
+      {items.error && !items.data && <InlineError what="your items" onRetry={items.reload} />}
+      {items.loading && !items.data && !items.error && <Shimmer slow={false} style={{ gap: t.space.x3 }}><SkeletonCard /><SkeletonCard /></Shimmer>}
+      {items.data && items.data.length === 0 && (
+        <EmptyState compact icon="cube-outline" tone="neutral" title="No items yet" style={{ paddingVertical: t.space.x3 }}
+          body="Tap List an item to consign your first piece of gear. We grade it, photograph it and sell it for you." />
+      )}
       {groups.progress.length > 0 && <ItemGroup t={t} title="In progress" count={groups.progress.length}>{groups.progress.map(card)}</ItemGroup>}
       {groups.listed.length > 0 && <ItemGroup t={t} title="Listed" count={groups.listed.length} tone="good">{groups.listed.map(card)}</ItemGroup>}
       {groups.sold.length > 0 && <ItemGroup t={t} title="Sold" count={groups.sold.length} tone="good">{groups.sold.map(card)}</ItemGroup>}

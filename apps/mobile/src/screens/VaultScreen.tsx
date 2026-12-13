@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { confirm, notify } from '../components/Confirm'
-import { VaultIntro } from './VaultIntro'
 import { Animated, FlatList, Pressable, RefreshControl, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation, useRoute } from '@react-navigation/native'
@@ -15,7 +14,8 @@ import { useTheme } from '../theme/ThemeContext'
 import { Button, Field } from '../components/form'
 import { DateField } from '../components/DateField'
 import { todayIso } from '../components/dateField.shared'
-import { Empty, ErrorNote, Loading, Muted } from '../components/ui'
+import { Muted } from '../components/ui'
+import { LoadError, SkeletonList } from '../components/States'
 import { ClaimSheet, CoverRow, PolicySheet, QuoteSheet, Sheet } from '../components/VaultCover'
 import { ModelThumb, useModelImages } from '../components/ModelImage'
 import { FadeIn, Pop, statusKey, useFill, useStatusChange } from '../components/motion'
@@ -69,8 +69,8 @@ export function VaultScreen() {
       <View style={{ height: t.space.x3 }} />
 
 
-      {loading && !data && <Loading />}
-      {error && <View style={{ padding: t.space.x4 }}><ErrorNote error={error} onRetry={reload} /></View>}
+      {error && !data && <LoadError error={error} what="your vault" onRetry={reload} />}
+      {loading && !data && !error && <SkeletonList count={2} />}
 
       {data && (
         <FlatList
@@ -102,12 +102,7 @@ export function VaultScreen() {
             </FadeIn>
             </View>
           ) : undefined}
-          ListEmptyComponent={
-            <View style={{ gap: t.space.x3 }}>
-              <Empty title="Your vault is empty" hint="Add gear you own to track its warranty and insurance." />
-              <Button label="+ Add your first item" variant="cta" onPress={() => setAdding(true)} />
-            </View>
-          }
+          ListEmptyComponent={<VaultEmpty onAdd={() => setAdding(true)} />}
           renderItem={({ item, index }) => {
             const cost = item.costMinor
             const serial = item.serial
@@ -156,8 +151,51 @@ export function VaultScreen() {
       {insuring?.what === 'quote' && <QuoteSheet item={insuring.item} onClose={() => setInsuring(null)} onDone={() => { setInsuring(null); reload() }} />}
       {insuring?.what === 'policy' && <PolicySheet item={insuring.item} onClose={() => setInsuring(null)} onDone={() => { setInsuring(null); reload() }} />}
       {insuring?.what === 'claim' && <ClaimSheet onClose={() => setInsuring(null)} />}
-      {/* The Vault's own invitation lives here, not over Home or Shop (UX-02). */}
-      <VaultIntro onClosed={reload} />
+    </View>
+  )
+}
+
+/**
+ * The empty Vault explains itself and is where gear gets added (TG-304). It replaces the one-time
+ * "See what your gear is worth" sheet, which opened over whatever screen the buyer was on.
+ */
+function VaultEmpty({ onAdd }: { onAdd: () => void }) {
+  const t = useTheme()
+  const perks: [React.ComponentProps<typeof Ionicons>['name'], string, string][] = [
+    ['trending-up-outline', 'See what it is worth', 'From real TrueGlaz sales, updated as prices move.'],
+    ['document-lock-outline', 'Never lose a serial or receipt', 'Kept private, only for you.'],
+    ['umbrella-outline', 'Insure it in a few taps', 'An agent calls you with a quote.'],
+  ]
+  return (
+    <View style={{ gap: t.space.x4 }}>
+      <FadeIn>
+        <View style={{ backgroundColor: t.colors.brand, borderRadius: 18, padding: t.space.x5, gap: t.space.x3, overflow: 'hidden' }}>
+          <View style={{ position: 'absolute', right: -30, top: -40, width: 160, height: 160, borderRadius: 80, backgroundColor: '#ffffff10' }} />
+          <Pop delay={180}>
+            <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="shield-checkmark-outline" size={27} color={t.colors.cta} />
+            </View>
+          </Pop>
+          <Txt accessibilityRole="header" style={{ color: t.colors.onBrand, fontSize: t.size.xl, fontWeight: t.weight.bold as never }}>Your gear, in one safe place</Txt>
+          <Txt style={{ color: t.colors.onBrandMuted, fontSize: t.size.sm, lineHeight: t.size.sm * 1.5 }}>
+            Serials, receipts and warranty dates together, with what each piece is worth today.
+          </Txt>
+          <Button label="Add your first item" variant="cta" onPress={onAdd} />
+        </View>
+      </FadeIn>
+      {perks.map(([icon, title, body], i) => (
+        <FadeIn key={title} index={i} delay={300}>
+          <View style={{ flexDirection: 'row', gap: t.space.x3, alignItems: 'flex-start' }}>
+            <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.colors.goodSoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name={icon} size={18} color={t.colors.good} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Txt style={{ color: t.colors.text, fontWeight: t.weight.bold as never }}>{title}</Txt>
+              <Muted>{body}</Muted>
+            </View>
+          </View>
+        </FadeIn>
+      ))}
     </View>
   )
 }

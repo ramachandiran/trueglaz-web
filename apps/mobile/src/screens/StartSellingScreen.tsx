@@ -179,7 +179,6 @@ export function StartSellingScreen({ navigation }: { navigation: any }) {
         </Card>
       )}
 
-      <Muted size={t.size.xs}>Tip: on the demo server, seller@trueglaz.demo is already an approved seller if you want to try consigning right away.</Muted>
     </FormScroll>
   )
 }
