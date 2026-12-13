@@ -553,6 +553,7 @@ const SELLER_TERMINALS: Record<string, { at: number; title: string; desc: string
   RETURNED: { at: 4, title: 'Returned', desc: 'Back in your hands.' },
   UNSOLD_REVIEW: { at: 5, title: 'Unsold — under review', desc: "Didn't sell; we're reviewing next steps." },
   ARCHIVED: { at: 1, title: 'Archived', desc: 'This item was archived.' },
+  EXPIRED: { at: 1, title: 'Label expired', desc: "It wasn't posted in time, so we cancelled the label. You can send it again." },
 }
 
 const dayMonth = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
