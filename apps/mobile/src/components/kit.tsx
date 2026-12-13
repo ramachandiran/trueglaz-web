@@ -262,6 +262,24 @@ const isLens = (g: { title: string; categorySlug?: string | null }) =>
   /lens/i.test(g.categorySlug ?? '') || /\d+mm\b|f\/\d/i.test(g.title)
 
 /**
+ * What a screen reader or voice control says for a product card (TG-316): the words that are
+ * on the card, in the order they are on the card, so "Canon EOS R5" or "Inspected" both match.
+ */
+function cardLabel(g: CardGear, name: string): string {
+  const parts = [
+    gradeText(g.gradeCode),
+    g.savedPct != null && g.savedPct > 0 ? `-${g.savedPct}%` : null,
+    'Inspected · 25 checks',
+    g.brandName ?? null,
+    name,
+    g.msrpMinor != null && g.msrpMinor > g.priceMinor ? money(g.msrpMinor) : null,
+    money(g.priceMinor),
+  ]
+  return parts.filter(Boolean).join(', ')
+}
+
+
+/**
  * A product card in the module view: the picture with the grade and saving on
  * it and a round orange action on its corner, then inspected, brand, name and
  * price (the new price struck through when there is a saving).
@@ -278,7 +296,7 @@ export function ProductCard({ g, img, width, height = 176, onPress, onAction, ac
     // inside it: a button inside a button is one element to VoiceOver and TalkBack, and
     // Buy could not be reached on its own.
     <View style={[{ width }, style]}>
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${name}, grade ${gradeText(g.gradeCode)}, ${money(g.priceMinor)}`}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={cardLabel(g, name)}>
       <View>
         <GearArt uri={img} lens={isLens(g)} brand={g.brandName} width={width} height={height} />
         <GradeBadge code={g.gradeCode} size="sm" style={{ position: 'absolute', top: 8, left: 8 }} />

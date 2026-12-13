@@ -85,7 +85,7 @@ function TrackCard({ t, o, p, width, imageBySlug, onOpen }: {
   const moved = useStatusChange(o.id, statusKey(o.state, o.lines[0]?.state), 'peek')
   return (
     <Pressable onPress={() => onOpen(o.id)} accessibilityRole="button"
-      accessibilityLabel={`Order ${o.orderNumber}: ${name}, ${p.title}${moved.changed ? ', updated' : ''}`}
+      accessibilityLabel={`${name}, Order ${o.orderNumber} · ${money(o.totalMinor)}, ${p.title}${p.note ? `, ${p.note}` : ''}${moved.changed ? ', updated' : ''}`}  // TG-316: card words in card order
       style={[{ width, backgroundColor: t.colors.bgRaised, borderRadius: 16, padding: 14, gap: 12 }, lift(t)]}>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
         <GearArt uri={img} width={56} height={56} radius={12} icon={24} lens={/\d+mm\b|f\/\d/i.test(name)} />

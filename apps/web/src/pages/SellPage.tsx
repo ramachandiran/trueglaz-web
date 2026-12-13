@@ -6,6 +6,7 @@ import {
   type SellerApprovalView, type KycStatus, type PanView, payoutHoldText,
 } from '@trueglaz/core'
 import { photoKindFor } from '../components/GearPhoto'
+import { SaleBadge } from '../components/SaleCard'
 import { Empty, ErrorNote, GradeBadge, GradeText, Loading, StateBadge } from '../components/ui'
 import { KycPanel } from '../components/KycPanel'
 import { PanStep } from '../components/PanStep'
@@ -438,7 +439,7 @@ function MyItems() {
                 <div className="sell__widget-header">
                   <strong className="sell__widget-title">{title}</strong>
                   <div className="sell__widget-badges">
-                    <StateBadge state={item.currentState} />
+                    {item.sale ? <SaleBadge state={item.currentState} sale={item.sale} /> : null}{!item.sale || !['SOLD', 'DISPATCHED', 'DELIVERED', 'ACCEPTED'].includes(item.currentState) ? <StateBadge state={item.currentState} /> : null}
                     {item.assignedGradeCode && <GradeBadge code={item.assignedGradeCode} />}
                   </div>
                 </div>

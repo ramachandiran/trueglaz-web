@@ -1,0 +1,27 @@
+.salecard__steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.salecard__step { position: relative; display: flex; gap: var(--tg-space-3); padding-bottom: var(--tg-space-4); }
+.salecard__step:not(.is-last)::before {
+  content: ''; position: absolute; left: 14px; top: 32px; bottom: 2px; width: 2px; background: var(--tg-border);
+}
+.salecard__step--done:not(.is-last)::before { background: var(--tg-good); }
+.salecard__dot {
+  flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  font-weight: var(--tg-weight-bold); font-size: var(--tg-text-sm);
+  border: 2px solid var(--tg-border); color: var(--tg-text-muted); background: var(--tg-bg-raised);
+}
+.salecard__step--done .salecard__dot { background: var(--tg-good); border-color: var(--tg-good); color: #fff; }
+.salecard__step--current .salecard__dot { background: var(--tg-accent); border-color: var(--tg-accent); color: var(--tg-on-accent, #fff); }
+.salecard__step--hold .salecard__dot { background: var(--tg-bad); border-color: var(--tg-bad); color: #fff; }
+.salecard__body { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.salecard__title { margin: 0; font-size: var(--tg-text-md, 1rem); }
+.salecard__step--upcoming .salecard__title { color: var(--tg-text-muted); font-weight: var(--tg-weight-medium); }
+.salecard__desc { margin: 0; font-size: var(--tg-text-sm); color: var(--tg-text-muted); overflow-wrap: anywhere; }
+.salecard__chip {
+  margin-top: 6px; padding: 2px var(--tg-space-3); border-radius: 999px; font-size: var(--tg-text-xs);
+  font-weight: var(--tg-weight-medium); background: var(--tg-bg-sunken); color: var(--tg-text-muted);
+}
+.salecard__chip--done { background: var(--tg-good-soft); color: var(--tg-good); }
+.salecard__chip--current { background: var(--tg-accent-soft); color: var(--tg-accent-text, var(--tg-text)); }
+.salecard__chip--hold { background: var(--tg-bad-soft); color: var(--tg-bad); }
+.salecard__go { margin-top: var(--tg-space-2); }
+.salecard__ref { margin: 0; font-size: var(--tg-text-sm); }

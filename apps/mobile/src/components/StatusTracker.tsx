@@ -1,4 +1,4 @@
-import { Animated, View } from 'react-native'
+import { Animated, Pressable, View } from 'react-native'
 import { Txt } from './Txt'
 import { useTheme } from '../theme/ThemeContext'
 import { Pop, PulseRing, useFill } from './motion'
@@ -11,6 +11,10 @@ export interface TrackStep {
   /** Optional status chip under the step (e.g. "In progress", "Delivered"). */
   meta?: string
   tone?: 'ok' | 'now' | 'next' | 'bad'
+  /** Stuck on something the person can see and act on: a red "!" node instead of the number. */
+  hold?: boolean
+  /** A button under the step, for what the person can do about it. */
+  action?: { label: string; onPress: () => void }
 }
 
 /**
@@ -51,8 +55,11 @@ function Row({ index, step, last, still, delay }: { index: number; step: TrackSt
   const done = state === 'done'
   const current = state === 'current'
   const cancelled = state === 'cancelled'
+  const held = !!step.hold && current
 
-  const node = done
+  const node = held
+    ? { bg: t.colors.bad, border: t.colors.bad, fg: '#ffffff' }
+    : done
     ? { bg: t.colors.good, border: t.colors.good, fg: '#ffffff' }
     : current
       ? { bg: t.colors.accent, border: t.colors.accent, fg: t.colors.onAccent }
@@ -69,7 +76,7 @@ function Row({ index, step, last, still, delay }: { index: number; step: TrackSt
         ? { bg: t.colors.badSoft, fg: t.colors.bad }
         : { bg: t.colors.bgSunken, fg: t.colors.textMuted }
 
-  const glyph = done ? '✓' : cancelled ? '✕' : String(index)
+  const glyph = done ? '✓' : cancelled ? '✕' : held ? '!' : String(index)
   const nodeView = (
     <View style={[
       { width: 30, height: 30, borderRadius: 15, borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: node.bg, borderColor: node.border },
@@ -83,7 +90,7 @@ function Row({ index, step, last, still, delay }: { index: number; step: TrackSt
     <View style={{ flexDirection: 'row', gap: t.space.x3 }}>
       <View style={{ alignItems: 'center', width: 32 }}>
         <View style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center' }}>
-          {current && <PulseRing size={30} color={t.colors.accent} delay={still ? 0 : delay + 350} />}
+          {current && !held && <PulseRing size={30} color={t.colors.accent} delay={still ? 0 : delay + 350} />}
           {still ? nodeView : <Pop delay={delay}>{nodeView}</Pop>}
         </View>
         {!last && (
@@ -106,6 +113,12 @@ function Row({ index, step, last, still, delay }: { index: number; step: TrackSt
           <View style={{ alignSelf: 'flex-start', marginTop: 6, backgroundColor: meta.bg, borderRadius: t.radius.pill, paddingHorizontal: t.space.x3, paddingVertical: 3 }}>
             <Txt style={{ color: meta.fg, fontSize: t.size.xs, fontWeight: t.weight.medium as never }}>{step.meta}</Txt>
           </View>
+        ) : null}
+        {step.action ? (
+          <Pressable onPress={step.action.onPress} accessibilityRole="button" accessibilityLabel={step.action.label} hitSlop={6}
+            style={{ alignSelf: 'flex-start', marginTop: 8, minHeight: 36, justifyContent: 'center', backgroundColor: t.colors.accent, borderRadius: t.radius.pill, paddingHorizontal: t.space.x4 }}>
+            <Txt style={{ color: t.colors.onAccent, fontSize: t.size.sm, fontWeight: t.weight.bold as never }}>{step.action.label}</Txt>
+          </Pressable>
         ) : null}
       </View>
     </View>

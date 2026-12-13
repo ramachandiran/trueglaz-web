@@ -6,8 +6,8 @@ import type * as ImagePicker from 'expo-image-picker'
 import { pickPhotos, type PhotoSource } from '../media/pickPhotos'
 import { PhotoTile, type UploadStatus } from '../components/PhotoUpload'
 import {
-  api, dateOnly, dateTime, gradeText, HAPPY_PATH, money, OFF_PATH_TERMINALS, STATE_LABELS, useApi,
-  type ItemStateTransition, type SellerApprovalView,
+  api, dateOnly, dateTime, gradeText, HAPPY_PATH, money, OFF_PATH_TERMINALS, saleChip, saleSteps, STATE_LABELS, useApi,
+  type ItemSale, type ItemStateTransition, type SaleAction, type SellerApprovalView,
 } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
@@ -48,8 +48,11 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
   useEffect(() => navigation.addListener('focus', () => { item.reload(); photos.reload() }), [navigation]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const track = useMemo(
-    () => (item.data ? sellerTrack(item.data.history, item.data.item.currentState) : []),
-    [item.data],
+    () => (item.data ? sellerTrack(item.data.history, item.data.item.currentState, item.data.sale, (kind) => {
+      // Where a held payout gets fixed: the same screens the Sell tab sends people to.
+      navigation.navigate(kind === 'add-pan' ? 'AddPan' : kind === 'payout-account' ? 'PayoutAccount' : 'StartSelling')
+    }) : []),
+    [item.data, navigation],
   )
   const model = useMemo(
     () => (item.data?.item.productModelId ? models.data?.content.find((m) => m.id === item.data!.item.productModelId) ?? null : null),
@@ -74,12 +77,13 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
   const categoryName = categories.data?.find((c) => c.id === it.categoryId)?.name
   const pic = pictures.byId(it.productModelId)
   const live = listings.find((l) => l.state === 'published')
+  const sale = item.data.sale
   const included = [it.hasBill && 'Bill', it.hasBox && 'Box', it.hasAccessories && 'Accessories'].filter(Boolean).join(' · ') || 'None'
   const canWithdraw = WITHDRAW_BOX.includes(state) || WITHDRAW_LISTED.includes(state)
   // TG-191: a withdrawal is stored as "rejected before intake" (or "returning"),
   // so the reason on the last move decides how it reads to the seller.
   const withdrawn = isWithdrawal(item.data.history[item.data.history.length - 1])
-  const statusLabel = withdrawn ? 'Withdrawn by you' : STATE_LABELS[state] ?? state
+  const statusLabel = withdrawn ? 'Withdrawn by you' : state === 'ACCEPTED' || sale?.lineState === 'accepted' ? saleChip(state, sale).label : STATE_LABELS[state] ?? state
 
   async function run(key: string, fn: () => Promise<unknown>, after?: () => void) {
     setBusy(key); setError(null)
@@ -122,6 +126,8 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
         { label: 'Lowest you’d take', value: it.floorAmountMinor != null ? money(it.floorAmountMinor) : '—' },
         ...(live ? [{ label: 'Listed at', value: money(live.priceMinor), tone: 'good' as const }] : []),
         ...(pending ? [{ label: 'You’d receive', value: money(pending.expectedNetMinor), tone: 'good' as const }] : []),
+        ...(sale?.payout ? [{ label: sale.payout.state === 'paid' ? 'Paid to you' : 'Your payout', value: money(sale.payout.netMinor), tone: 'good' as const }] : []),
+        ...(sale?.payout?.state === 'paid' && sale.payout.transferRef ? [{ label: 'Transfer reference', value: sale.payout.transferRef }] : []),
         { label: 'Serial number', value: it.serialNumber ? `••${it.serialNumber.slice(-4)}` : '—' },
         { label: 'Under warranty', value: it.underWarranty ? 'Yes' : 'No' },
         { label: 'Included', value: included },
@@ -535,8 +541,13 @@ const SELLER_MILESTONES: { title: string; desc: string; states: string[] }[] = [
   { title: 'Inspection & grading', desc: 'Queued for a technician, then checked and graded.', states: ['AWAITING_INSPECTION', 'IN_INSPECTION', 'GRADED'] },
   { title: 'Price proposed', desc: 'We propose a price; you approve it.', states: ['PRICE_PROPOSED', 'AWAITING_SELLER_APPROVAL'] },
   { title: 'Listed', desc: 'Live in the catalogue and buyable.', states: ['LISTED', 'RESERVED'] },
-  { title: 'Sold & paid', desc: 'You get paid once the sale completes.', states: ['SOLD', 'DISPATCHED', 'DELIVERED', 'ACCEPTED'] },
+  // Sold and paid are two moments (TG-319): the buyer's side, then the seller's money. Their words
+  // once the item has sold come from saleSteps(); these are what the steps say before then.
+  { title: 'Sold', desc: 'A buyer buys it and we send it to them.', states: ['SOLD', 'DISPATCHED', 'DELIVERED', 'ACCEPTED'] },
+  { title: 'Paid', desc: 'We pay you after the buyer accepts it.', states: [] },
 ]
+const SOLD_AT = 6
+const PAID_AT = 7
 
 // A terminal that ends the journey early marks the milestone it stalled at as
 // cancelled (a red ✕), with a seller-facing explanation. `at` is an index into
@@ -558,7 +569,10 @@ const SELLER_TERMINALS: Record<string, { at: number; title: string; desc: string
 
 const dayMonth = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
-function sellerTrack(history: ItemStateTransition[], currentState: string): TrackStep[] {
+function sellerTrack(
+  history: ItemStateTransition[], currentState: string, sale: ItemSale | null | undefined,
+  onAction: (kind: SaleAction) => void,
+): TrackStep[] {
   // When each state was last entered, for the date chips.
   const when = new Map<string, string>()
   for (const h of history) when.set(h.toState, h.occurredAt)
@@ -585,11 +599,25 @@ function sellerTrack(history: ItemStateTransition[], currentState: string): Trac
       return { title: terminal.title, desc: terminal.desc, state: 'cancelled', meta: date ? dayMonth(date) : undefined, tone: 'bad' }
     }
 
+    // Once it has sold, the last two steps say where the sale and the money stand.
+    if ((mi === SOLD_AT || mi === PAID_AT) && !terminal && reached >= idxOf('SOLD')) {
+      const { sold, paid } = saleSteps(currentState, sale)
+      const x = mi === SOLD_AT ? sold : paid
+      const at = x.at ?? (mi === SOLD_AT && x.state === 'done' ? when.get('ACCEPTED') : undefined)
+      return {
+        title: m.title, desc: x.desc, state: x.state as TrackState, hold: x.hold,
+        meta: x.state === 'done' ? (at ? dayMonth(at) : 'Done') : x.state === 'current' ? (x.hold ? 'On hold' : 'In progress') : undefined,
+        tone: x.hold ? 'bad' : x.state === 'done' ? 'ok' : 'now',
+        action: x.action ? { label: x.action.label, onPress: () => onAction(x.action!.kind) } : undefined,
+      }
+    }
+
     // The happy-path span this milestone covers, derived from its states so a
     // newly inserted state cannot push the hardcoded numbers out of step.
     const idxs = m.states.map(idxOf).filter((i) => i >= 0)
-    const from = Math.min(...idxs)
-    const through = Math.max(...idxs)
+    // Paid has no state of its own: it is anything beyond the happy path's end, so never reached by an item that has not sold.
+    const from = idxs.length ? Math.min(...idxs) : Infinity
+    const through = idxs.length ? Math.max(...idxs) : Infinity
     const done = reached > through
     const current = !terminal && reached >= from && reached <= through
     const state: TrackState = done ? 'done' : current ? 'current' : 'upcoming'
