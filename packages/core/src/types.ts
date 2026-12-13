@@ -94,6 +94,28 @@ export interface ConsignmentItem {
   updatedAt: string
   /** Only in the seller's own list (/items/mine): their last move was withdrawing it (TG-191). */
   withdrawnBySeller?: boolean
+  /** Only in the seller's own list: the sale and its payout, once it has sold (TG-319). */
+  sale?: ItemSale | null
+}
+
+/** The buyer's side of a sale, and the seller's money for it. Absent until the item sells. */
+export interface ItemSale {
+  /** open, packing, dispatched, delivered, accepted, return_requested, returned, cancelled */
+  lineState: string
+  /** Until when the buyer can still return it. */
+  windowEndsAt: string | null
+  acceptedAt: string | null
+  payout: ItemPayout | null
+}
+
+export interface ItemPayout {
+  /** pending, approved, processing, paid, failed, on_hold, adjusted */
+  state: string
+  netMinor: number
+  /** pan_missing, pan_unverified, payout_account_unverified, payout_account_update, kyc_redo … */
+  holdReasonCode: string | null
+  paidAt: string | null
+  transferRef: string | null
 }
 
 /** A name on the bench roster, for the picker. Not a directory entry. */
@@ -149,6 +171,8 @@ export interface ItemDetail {
   inspections: InspectionReport[]
   defects: Defect[]
   listings: Listing[]
+  /** The sale and its payout, for the seller and staff (TG-319). */
+  sale?: ItemSale | null
 }
 
 export interface Grade {

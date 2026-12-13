@@ -11,6 +11,7 @@ import { AssignTechnician } from '../components/AssignTechnician'
 import { WithdrawListing } from '../components/WithdrawListing'
 import { PriceCutDialog } from '../components/PriceCutDialog'
 import { Timeline } from '../components/Timeline'
+import { SaleBadge, SaleCard } from '../components/SaleCard'
 import { ErrorNote, GradeBadge, GradeText, Loading, SeverityBadge, StateBadge } from '../components/ui'
 import { buildTimeline, progressOf, STATE_BLURBS, STATE_LABELS } from '@trueglaz/core'
 import { dateTime, money } from '@trueglaz/core'
@@ -61,6 +62,7 @@ export function ItemDetailPage() {
 
   const { item, history, nextLegalStates, defects, inspections, listings, currentBinCode } = data
   const progress = progressOf(steps)
+  const mine = session?.userId === item.sellerUserId
 
   // A price waiting on this seller, for this item. Only the owner can answer it.
   const pendingApproval = session?.userId === item.sellerUserId
@@ -93,7 +95,9 @@ export function ItemDetailPage() {
             {modelName ?? item.modelFreeText ?? 'Consigned item'}
           </h1>
           <div className="detail__badges">
-            <StateBadge state={item.currentState} />
+            {mine && data.sale && ['SOLD', 'DISPATCHED', 'DELIVERED', 'ACCEPTED'].includes(item.currentState)
+              ? <SaleBadge state={item.currentState} sale={data.sale} />
+              : <StateBadge state={item.currentState} />}
             {item.assignedGradeCode && <GradeBadge code={item.assignedGradeCode} />}
             {currentBinCode && <span className="tg-badge">Bin {currentBinCode}</span>}
           </div>
@@ -112,6 +116,11 @@ export function ItemDetailPage() {
           waiting to be sent. Only its owner sees it. */}
       {session?.userId === item.sellerUserId && item.currentState === 'PRE_APPROVED' && (
         <ShipToUs submissionId={item.submissionId} itemId={item.id} onDone={reload} />
+      )}
+
+      {/* TG-319: once it has sold, the seller sees Sold and Paid as two steps. */}
+      {mine && ['SOLD', 'DISPATCHED', 'DELIVERED', 'ACCEPTED'].includes(item.currentState) && (
+        <SaleCard currentState={item.currentState} sale={data.sale} />
       )}
 
       {/* The requirement: completed and upcoming states on one line. */}

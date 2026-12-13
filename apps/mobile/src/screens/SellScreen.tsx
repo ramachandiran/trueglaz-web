@@ -3,7 +3,7 @@ import { notify } from '../components/Confirm'
 import { Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { api, gradeText, isSeller, money, STATE_LABELS, useApi, useSession, type ConsignmentItem, type Theme } from '@trueglaz/core'
+import { api, gradeText, isSeller, money, saleChip, STATE_LABELS, useApi, useSession, type ConsignmentItem, type Theme } from '@trueglaz/core'
 import { PageTitle } from '../components/kit'
 import { Txt, useLargeText } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
@@ -302,7 +302,11 @@ function statusLook(t: Theme, i: ConsignmentItem, priceWaiting: boolean): { labe
   if (i.currentState === 'DRAFT') return { label: 'Draft', icon: 'create-outline', ...warn }
   if (i.currentState === 'PRE_APPROVED') return { label: 'Pre-approved', icon: 'checkmark-circle-outline', ...warn }
   if (LISTED.has(i.currentState)) return { label: STATE_LABELS[i.currentState] ?? i.currentState, icon: 'storefront-outline', ...good }
-  if (SOLD.has(i.currentState)) return { label: STATE_LABELS[i.currentState] ?? i.currentState, icon: 'cash-outline', ...good }
+  if (SOLD.has(i.currentState)) {
+    // Sold and paid are different moments (TG-319): say which one this is.
+    const chip = saleChip(i.currentState, i.sale)
+    return { label: chip.label, icon: 'cash-outline', ...(chip.tone === 'warn' ? warn : good) }
+  }
   if (['REJECTED_PRE_INTAKE', 'INSPECTION_FAILED', 'QUARANTINED'].includes(i.currentState)) {
     return { label: i.currentState === 'REJECTED_PRE_INTAKE' ? 'Not approved' : STATE_LABELS[i.currentState] ?? i.currentState, icon: 'close-circle-outline', ...bad }
   }
