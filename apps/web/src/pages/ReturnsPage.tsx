@@ -250,7 +250,6 @@ export function ReturnsPage() {
         headActions={<ExportButton shown={filtered.length} total={inTab.length} onExport={() => exportReturns(ordered, tab)} />}
         summary={(
           <>
-            {stage.blurb && <p className="tg-muted ops__fineprint ret__blurb">{stage.blurb}</p>}
             {error && <p className="ops__error" role="alert">{error}</p>}
           </>
         )}

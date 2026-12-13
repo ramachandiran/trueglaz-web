@@ -1025,6 +1025,11 @@ export interface MyRequests {
 
 export interface ReviewRequest {
   id: string
+  /** Who asked (TG-326); absent from an older API. */
+  buyerUserId?: string | null
+  buyerName?: string | null
+  publishedAt?: string | null
+  expiresAt?: string | null
   wanted: string
   state: string
   fromCatalogue: boolean
