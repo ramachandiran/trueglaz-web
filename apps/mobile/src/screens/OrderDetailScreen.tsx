@@ -247,13 +247,13 @@ export function OrderDetailScreen({ route, navigation }: { route: any; navigatio
           if (moved.changed && moved.from) {
             const [prevOrder, prevLine] = moved.from.split('/')
             const before = orderSteps(prevOrder, prevLine ? ({ ...first, state: prevLine } as OrderLine) : undefined)
-            const at = before.findIndex((x) => x.state === 'current')
-            from = Math.max(0, at === -1 ? before.length - 1 : at)
-            if (before.length !== steps.length || before[from]?.title !== steps[from]?.title) from = 0
+            // Replay from the first step that looks different now; the ones before it stay still.
+            const diff = steps.findIndex((x, i) => before[i]?.state !== x.state || before[i]?.title !== x.title)
+            from = before.length !== steps.length ? 0 : Math.max(0, diff === -1 ? steps.length : diff)
           }
           const label = unpaid ? 'Awaiting payment' : LINE_STATUS[first?.state ?? ''] ?? 'Updated'
           return (
-            <ProgressSection steps={steps} label="ORDER STATUS" animateFrom={from} stepMs={moved.changed ? 280 : 90}
+            <ProgressSection steps={steps} label="ORDER STATUS" animateFrom={from} stepMs={moved.changed ? 160 : 60}
               aside={moved.changed ? (
                 <Pop delay={250}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: t.colors.accentSoft, borderRadius: t.radius.pill, paddingVertical: 4, paddingHorizontal: 10 }}>

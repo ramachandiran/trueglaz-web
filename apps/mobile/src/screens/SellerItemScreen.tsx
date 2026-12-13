@@ -553,6 +553,7 @@ const SELLER_TERMINALS: Record<string, { at: number; title: string; desc: string
   RETURNED: { at: 4, title: 'Returned', desc: 'Back in your hands.' },
   UNSOLD_REVIEW: { at: 5, title: 'Unsold — under review', desc: "Didn't sell; we're reviewing next steps." },
   ARCHIVED: { at: 1, title: 'Archived', desc: 'This item was archived.' },
+  EXPIRED: { at: 1, title: 'Label expired', desc: "It wasn't posted in time, so we cancelled the label. You can send it again." },
 }
 
 const dayMonth = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
@@ -597,11 +598,11 @@ function sellerTrack(history: ItemStateTransition[], currentState: string): Trac
     return { ...base(m), state }
   })
 
-  // Flag the next step to come, unless the journey has stalled at a terminal.
-  if (!terminal) {
-    const next = steps.findIndex((s) => s.state === 'upcoming')
-    if (next >= 0) { steps[next].meta = 'Next'; steps[next].tone = 'next' }
-  }
+  // Flag the next step to come. At an end (withdrawn, declined, returned) nothing is ahead, so the
+  // steps after it are not shown as if they might still happen (TG-307).
+  if (terminal) return steps.slice(0, terminal.at + 1)
+  const next = steps.findIndex((s) => s.state === 'upcoming')
+  if (next >= 0) { steps[next].meta = 'Next'; steps[next].tone = 'next' }
   return steps
 }
 

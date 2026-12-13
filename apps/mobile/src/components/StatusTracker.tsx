@@ -1,7 +1,7 @@
 import { Animated, View } from 'react-native'
 import { Txt } from './Txt'
 import { useTheme } from '../theme/ThemeContext'
-import { FadeIn, Pop, PulseRing, useFill } from './motion'
+import { Pop, PulseRing, useFill } from './motion'
 
 export type TrackState = 'done' | 'current' | 'upcoming' | 'cancelled'
 export interface TrackStep {
@@ -30,11 +30,16 @@ export function StatusTracker({ steps, animateFrom = 0, stepMs = 90 }: {
   /** Gap between rows arriving: brisk on a first look, slower when replaying a change. */
   stepMs?: number
 }) {
+  // Only the steps that moved arrive in turn (TG-305): those before `animateFrom` and the
+  // ones still to come are drawn at once. Revealing the future steps one by one left the
+  // page looking half-loaded for about two seconds after a payment.
+  const cur = steps.findIndex((x) => x.state === 'current' || x.state === 'cancelled')
+  const lastMoving = cur === -1 ? steps.length - 1 : cur
   return (
     <View>
       {steps.map((s, i) => (
         <Row key={s.title} index={i + 1} step={s} last={i === steps.length - 1}
-          still={i < animateFrom} delay={Math.max(0, i - animateFrom) * stepMs} />
+          still={i < animateFrom || i > lastMoving} delay={Math.max(0, i - animateFrom) * stepMs} />
       ))}
     </View>
   )
@@ -73,7 +78,6 @@ function Row({ index, step, last, still, delay }: { index: number; step: TrackSt
       <Txt style={{ color: node.fg, fontSize: t.size.sm, fontWeight: t.weight.bold as never }}>{glyph}</Txt>
     </View>
   )
-  const Body = still ? View : FadeIn
 
   return (
     <View style={{ flexDirection: 'row', gap: t.space.x3 }}>
@@ -91,7 +95,9 @@ function Row({ index, step, last, still, delay }: { index: number; step: TrackSt
         )}
       </View>
 
-      <Body {...(still ? {} : { delay, from: 6 })} style={{ flex: 1, paddingBottom: last ? 4 : t.space.x4 }}>
+      {/* The words are there from the first frame; only the dot and the rail move, so a page that
+          has loaded never looks as if it is still loading. */}
+      <View style={{ flex: 1, paddingBottom: last ? 4 : t.space.x4 }}>
         <Txt style={{ color: state === 'upcoming' ? t.colors.textMuted : t.colors.text, fontWeight: (state === 'upcoming' ? t.weight.medium : t.weight.bold) as never, fontSize: t.size.md }}>
           {step.title}
         </Txt>
@@ -101,7 +107,7 @@ function Row({ index, step, last, still, delay }: { index: number; step: TrackSt
             <Txt style={{ color: meta.fg, fontSize: t.size.xs, fontWeight: t.weight.medium as never }}>{step.meta}</Txt>
           </View>
         ) : null}
-      </Body>
+      </View>
     </View>
   )
 }

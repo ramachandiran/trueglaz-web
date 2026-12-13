@@ -38,6 +38,8 @@ export const OFF_PATH_TERMINALS = new Set([
   'RETURNED',
   'UNSOLD_REVIEW',
   'ARCHIVED',
+  // Label voided: not posted in time, or withdrawn by the seller (TG-307). Nothing is ahead of it.
+  'EXPIRED',
 ])
 
 export const STATE_LABELS: Record<string, string> = {
