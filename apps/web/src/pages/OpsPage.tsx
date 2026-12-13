@@ -23,6 +23,13 @@ const STATE_NAMES: Record<string, string> = {
   IN_INSPECTION: 'On the bench',
 }
 
+/** Where a buyer's request can end up (TG-326), and the order the tabs show them in. */
+const REQUEST_STATES: Array<{ key: string; label: string }> = [
+  { key: 'submitted', label: 'To review' }, { key: 'published', label: 'On the board' }, { key: 'fulfilled', label: 'Fulfilled' },
+  { key: 'rejected', label: 'Turned down' }, { key: 'withdrawn', label: 'Withdrawn' }, { key: 'expired', label: 'Expired' }, { key: 'all', label: 'All' },
+]
+const REQUEST_STATE_LABEL: Record<string, string> = Object.fromEntries(REQUEST_STATES.map((x) => [x.key, x.label]))
+
 const REJECT_REASONS = [
   { code: 'too_vague', label: 'Too vague to act on' },
   { code: 'not_our_category', label: "Not something TrueGlaz deals in" },
@@ -65,6 +72,8 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
   const [overdueParam] = useQueryState('overdue')
   // My bench (TG-203): a technician starts on their own units; staff on everyone's.
   const [benchParam, setBenchParam] = useQueryState('bench')
+  // Buyer requests: which outcome is on screen (TG-326). New requests first, because they are the ones waiting on a person.
+  const [statusParam, setStatusParam] = useQueryState('status', 'submitted')
   // The outcome of a bulk action, kept here because the table reloads under it.
   const [notice, setNotice] = useState<{ text: string; bad: boolean } | null>(null)
   const clearParams = useClearParams()
@@ -79,7 +88,8 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
   const awaitingInspection = useApi(() => api.itemQueue('AWAITING_INSPECTION'), [])
   const inInspection = useApi(() => api.itemQueue('IN_INSPECTION'), [])
   const graded = useApi(() => (staff ? api.itemQueue('GRADED') : Promise.resolve([])), [staff])
-  const wanted = useApi(() => (staff ? api.requestQueue() : Promise.resolve([])), [staff])
+  // Buyer requests (TG-326) shows every request, whatever became of it; Seller intake does not read them at all.
+  const wanted = useApi(() => (staff && mode === 'requests' ? api.allRequests() : Promise.resolve([] as ReviewRequest[])), [staff, mode])
   const roster = useApi(() => api.technicians(), [])
   // The bench clock (TG-198): how long each unit has waited since it arrived, and the week's figures.
   const insights = useApi(() => api.staffInsights(), [])
@@ -129,7 +139,12 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
   const allowed: Queue[] = mode === 'requests' ? ['wanted'] : staff ? ['intake', 'inbound', 'inspect', 'price', 'listed'] : ['inspect']
   const active = allowed.includes(queue) ? queue : allowed[0]
 
-  const tabs = [
+  const statusTabs = REQUEST_STATES.map((st) => ({
+    key: st.key, label: st.label,
+    count: st.key === 'all' ? (wanted.data?.length ?? 0) : (wanted.data ?? []).filter((r) => r.state === st.key).length,
+  }))
+  const requestStatus = REQUEST_STATES.some((x) => x.key === statusParam) ? statusParam : 'submitted'
+  const tabs = mode === 'requests' ? statusTabs : [
     staff && { key: 'intake', label: 'Intake', count: pending.data?.length ?? 0 },
     staff && { key: 'inbound', label: 'Inbound', count: inboundRows.length },
     { key: 'inspect', label: 'Inspection', count: inspectRows.length },
@@ -166,6 +181,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
   const mineOnly = active === 'inspect' && bench === 'mine'
   const rows: any[] = ((source.data as any[]) ?? [])
     .filter(widget?.test ?? (() => true))
+    .filter((r) => mode !== 'requests' || requestStatus === 'all' || r.state === requestStatus)
     .filter((r) => !mineOnly || r.assignedTechnicianUserId === session?.userId)
 
   // One predicate per queue: the thing a person would actually type.
@@ -174,7 +190,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     if (!t) return true
     const hay = active === 'intake' ? [r.id, sellers.get(r.sellerUserId) ?? null]
       : active === 'inbound' ? [r.id, sellers.get(r.items[0]?.sellerUserId) ?? null, ...r.items.map((i: ConsignmentItem) => i.internalSku)]
-      : active === 'wanted' ? [r.wanted, r.note, r.minGradeCode]
+      : active === 'wanted' ? [r.wanted, r.buyerName, r.note, r.minGradeCode]
       : active === 'listed' ? [r.internalSku, r.title, r.brandName, r.modelName, r.gradeCode, r.sellerName]
         : [r.internalSku, r.serialNumber, r.declaredGradeCode, r.assignedGradeCode]
     return hay.some((v: string | null) => v?.toLowerCase().includes(t))
@@ -211,7 +227,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     : active === 'wanted' ? 'requests' : active === 'listed' ? 'listings' : 'items'
   const placeholder = active === 'intake' ? 'Search by seller or submission id…'
     : active === 'inbound' ? 'Search by seller, submission or SKU…'
-    : active === 'wanted' ? 'Search what buyers asked for…'
+    : active === 'wanted' ? 'Search by buyer or what they asked for…'
     : active === 'listed' ? 'Search by item, SKU, grade or seller…'
       : 'Search by SKU, serial or grade…'
   const empty = {
@@ -220,7 +236,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     inspect: 'Nothing to inspect',
     price: 'Nothing waiting on a price',
     listed: 'Nothing is on sale right now',
-    wanted: 'Nothing waiting',
+    wanted: requestStatus === 'submitted' ? 'Nothing waiting for review' : requestStatus === 'all' ? 'No buyer has asked for anything yet' : 'Nothing here',
   }[active]
 
   // An old link to the Requests tab lands on its own screen now.
@@ -230,7 +246,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     <>
       <QueueScreen
         title={mode === 'requests' ? 'Buyer requests' : 'Seller intake'}
-        subtitle={mode === 'requests' ? STAGE.wanted.line : `Gear coming in from sellers, from approval to on sale. ${STAGE[active].line}`}
+        subtitle={mode === 'requests' ? 'Every request buyers have made: review the new ones, and see what is on the Wanted board and how the rest ended.' : `Gear coming in from sellers, from approval to on sale. ${STAGE[active].line}`}
         crumbs={[{ label: 'Control room', to: '/admin' }, { label: mode === 'requests' ? 'Buyer requests' : 'Seller intake' }]}
         headActions={<ExportButton shown={filtered.length} total={rows.length}
           onExport={() => exportQueue(active, sorted, { names, sellers, clock, arrived })} />}
@@ -254,8 +270,8 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
         </> : undefined}
         filter={widget ? { label: widget.label, onClear: () => clearParams('state', 'overdue', 'page') } : null}
         tabs={tabs}
-        active={active}
-        onTab={go}
+        active={mode === 'requests' ? requestStatus : active}
+        onTab={mode === 'requests' ? (k) => setStatusParam(k, ['q', 'page', 'sort', 'dir']) : go}
         search={search}
         onSearch={onSearch}
         searchPlaceholder={placeholder}
@@ -363,7 +379,7 @@ function opsColumns(queue: Queue, c: OpsCtx): Record<string, (r: any) => SortVal
       item: (l) => titleWithoutGrade(l.title), grade: (l) => l.gradeCode, seller: (l) => l.sellerName,
       floor: (l) => l.floorMinor, price: (l) => l.priceMinor, updated,
     }
-    case 'wanted': return { wanted: (r) => r.wanted, upto: (r) => r.maxPriceMinor, asked: (r) => r.createdAt, updated }
+    case 'wanted': return { wanted: (r) => r.wanted, buyer: (r) => r.buyerName, upto: (r) => r.maxPriceMinor, asked: (r) => r.createdAt, status: (r) => r.state, updated }
   }
 }
 
@@ -389,8 +405,8 @@ function exportQueue(queue: Queue, rows: any[], c: OpsCtx) {
       return downloadCsv('listed', ['SKU', 'Item', 'Grade', 'Seller', 'Floor (INR)', 'Price (INR)', 'Listed', 'Last updated'],
         rows.map((l) => [l.internalSku, titleWithoutGrade(l.title), l.gradeCode, l.sellerName, rupees(l.floorMinor), rupees(l.priceMinor), l.listedAt, when(l)]))
     case 'wanted':
-      return downloadCsv('requests', ['Wanted', 'Up to (INR)', 'Minimum grade', 'Note', 'Asked', 'Last updated'],
-        rows.map((r) => [r.wanted, rupees(r.maxPriceMinor), r.minGradeCode, r.note, r.createdAt, when(r)]))
+      return downloadCsv('buyer-requests', ['Wanted', 'Buyer', 'Up to (INR)', 'Minimum grade', 'Note', 'Status', 'Asked', 'Last updated'],
+        rows.map((r) => [r.wanted, r.buyerName, rupees(r.maxPriceMinor), r.minGradeCode, r.note, REQUEST_STATE_LABEL[r.state] ?? r.state, r.createdAt, when(r)]))
   }
 }
 
@@ -978,8 +994,10 @@ function RequestTable({ rows, sort, reload }: { sort: SortState<any>; rows: Revi
         <thead>
           <tr>
             <SortTh sort={sort} k="wanted">Wanted</SortTh>
+            <SortTh sort={sort} k="buyer">Buyer</SortTh>
             <SortTh sort={sort} k="upto" first="desc" className="q__num">Up to</SortTh>
             <SortTh sort={sort} k="asked" first="desc">Asked</SortTh>
+            <SortTh sort={sort} k="status">Status</SortTh>
             <SortTh sort={sort} k="updated" first="desc">Last updated</SortTh>
             <th>Action</th>
           </tr>
@@ -992,14 +1010,26 @@ function RequestTable({ rows, sort, reload }: { sort: SortState<any>; rows: Revi
                 {r.fromCatalogue && <span className="tg-badge tg-badge--accent">from the catalogue</span>}
                 {r.note && <span className="ops__gear">“{r.note}”</span>}
               </td>
+              <td style={{ whiteSpace: 'nowrap' }}>
+                {r.buyerUserId && r.buyerName
+                  ? <Link to={`/admin/people/${r.buyerUserId}`}>{r.buyerName}</Link>
+                  : <span className="tg-muted">{r.buyerName ?? '—'}</span>}
+              </td>
               <td className="q__num">
                 {r.maxPriceMinor != null ? money(r.maxPriceMinor) : '—'}
                 {r.minGradeCode && <span className="ops__gear">{gradeStaffText(r.minGradeCode)} or better</span>}
               </td>
               <td className="tg-muted">{r.createdAt ? dateOnly(r.createdAt) : '—'}</td>
+              <td>
+                <span className={`tg-badge${r.state === 'published' || r.state === 'fulfilled' ? ' tg-badge--good' : r.state === 'rejected' ? ' tg-badge--bad' : r.state === 'submitted' ? ' tg-badge--warn' : ''}`}>
+                  {REQUEST_STATE_LABEL[r.state] ?? r.state}
+                </span>
+                {r.state === 'published' && r.expiresAt && <span className="ops__gear">until {dateOnly(r.expiresAt)}</span>}
+                {r.state === 'rejected' && r.rejectedReasonCode && <span className="ops__gear">{REJECT_REASONS.find((x) => x.code === r.rejectedReasonCode)?.label ?? r.rejectedReasonCode.replace(/_/g, ' ')}</span>}
+              </td>
               <UpdatedCell at={latest(r.updatedAt, r.createdAt)} />
               <td>
-                <span className="ops__inline">
+                {r.state === 'submitted' ? <span className="ops__inline">
                   <button className="tg-button tg-button--primary" onClick={() => d.open(
                     <ActionDialog key={r.id} title="Put this on the Wanted board?" confirmLabel="Put on the board"
                       run={() => api.publishRequest(r.id)} onClose={d.close} onDone={reload}>
@@ -1010,7 +1040,7 @@ function RequestTable({ rows, sort, reload }: { sort: SortState<any>; rows: Revi
                   <button className="tg-button" onClick={() => d.open(
                     <TurnDownDialog key={r.id} r={r} facts={facts(r)} onClose={d.close} onDone={reload} />,
                   )}>Turn down</button>
-                </span>
+                </span> : <span className="tg-muted">—</span>}
               </td>
             </tr>
           ))}

@@ -906,6 +906,8 @@ export const api = {
   }) => post<MyRequests>('/requests', body),
   withdrawRequest: (id: string) => post<MyRequests>(`/requests/${id}/withdraw`),
   requestQueue: () => get<ReviewRequest[]>('/requests/queue'),
+  /** Every buyer request with the buyer's name and how each ended up (TG-326). */
+  allRequests: () => get<ReviewRequest[]>('/requests/all'),
   publishRequest: (id: string) => post<ReviewRequest>(`/requests/${id}/publish`),
   rejectRequest: (id: string, reasonCode: string) =>
     post<ReviewRequest>(`/requests/${id}/reject`, { reasonCode }),
