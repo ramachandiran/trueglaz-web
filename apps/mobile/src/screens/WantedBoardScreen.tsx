@@ -86,7 +86,7 @@ export function WantedBoardScreen() {
 
         {rows.map((r) => (
           <BoardCard key={r.id} t={t} r={r} match={matches.get(r.id)} seller={seller} image={pictures.byId(r.productModelId)}
-            onItem={(id) => navigation.navigate('SellerItem', { id })} onConsign={() => navigation.navigate('NewItem', {})} />
+            onItem={(id) => navigation.navigate('SellerItem', { id })} onConsign={() => navigation.navigate('NewItem', r.productModelId ? { wantedModelId: r.productModelId } : { wantedText: r.wanted })} />
         ))}
       </ScrollView>
     </View>

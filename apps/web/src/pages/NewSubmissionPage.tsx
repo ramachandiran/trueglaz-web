@@ -51,7 +51,7 @@ export function NewSubmissionPage() {
   const defaulted = useRef(false)
   useEffect(() => {
     if (defaulted.current || !categories.data) return
-    if (params.get('model') || params.get('text')) { defaulted.current = true; return }
+    if (params.get('model')) { defaulted.current = true; return }
     const cam = categories.data.find((c) => c.slug === 'cameras') ?? categories.data.find((c) => /camera/i.test(c.name))
     if (cam) { defaulted.current = true; setItem((prev) => (prev.categoryId ? prev : { ...prev, categoryId: cam.id })) }
   }, [categories.data, params])

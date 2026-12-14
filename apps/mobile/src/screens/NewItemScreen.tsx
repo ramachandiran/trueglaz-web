@@ -82,10 +82,32 @@ export function NewItemScreen({ route, navigation }: { route: any; navigation: a
     setUnderWarranty(!!it.underWarranty); setHasBill(it.hasBill); setHasBox(it.hasBox); setHasAccessories(it.hasAccessories)
   }, [editing.data, models.data])
 
+  // TG-330: arriving from a Wanted post ("Consign one"), start with what the
+  // buyer asked for already chosen, so the seller describes the unit instead of
+  // hunting for it. The catalogue model sets type, brand and model together;
+  // a free-text ask only fills the model name.
+  const wantedModelId: string | null = route.params?.wantedModelId ?? null
+  const wantedText: string | null = route.params?.wantedText ?? null
+  const wantedDone = useRef(false)
+  useEffect(() => {
+    if (editItemId || wantedDone.current || (!wantedModelId && !wantedText)) return
+    if (wantedModelId) {
+      const m = models.data?.content.find((x) => x.id === wantedModelId)
+      if (!m) return // the catalogue has not loaded yet; try again when it has
+      wantedDone.current = true
+      if (m.categoryId) setCategoryId(m.categoryId)
+      if (m.brandId) setBrandId(m.brandId)
+      setModelFreeText(m.name); setProductModelId(m.id)
+    } else if (wantedText) {
+      wantedDone.current = true
+      setModelFreeText(wantedText.slice(0, 120))
+    }
+  }, [models.data]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Default the type to Cameras — the most common consignment — once the
   // categories load, matching the web form.
   useEffect(() => {
-    if (editItemId || categoryId || !categories.data) return
+    if (editItemId || categoryId || !categories.data || wantedModelId) return
     const cam = categories.data.find((c) => c.slug === 'cameras') ?? categories.data.find((c) => /camera/i.test(c.name))
     if (cam) setCategoryId(cam.id)
   }, [categories.data]) // eslint-disable-line react-hooks/exhaustive-deps
