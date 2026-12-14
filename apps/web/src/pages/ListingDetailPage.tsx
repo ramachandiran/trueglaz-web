@@ -21,6 +21,8 @@ export function ListingDetailPage() {
   const meta = useApi(() => api.meta(), [])
 
   const itemId = listing.data?.listing.consignmentItemId
+  // The photographs staff added before listing (TG-328). Public, so a signed-out shopper sees them too.
+  const photos = useApi(() => (itemId ? api.itemMedia(itemId) : Promise.resolve([])), [itemId])
   // The lifecycle lives on the item, and the item record is the seller's — it
   // carries their asking price, floor and bin location. Staff see the provenance
   // here; a shopper gets the grade and the disclosed defects, which is what the
@@ -68,7 +70,7 @@ export function ListingDetailPage() {
       </nav>
 
       <div className="product">
-        <Gallery photos={[]} kind={kind} alt={title} modelSlug={d.modelSlug} />
+        <Gallery photos={(photos.data ?? []).filter((m) => m.role === 'listing')} kind={kind} alt={title} modelSlug={d.modelSlug} />
 
         <div className="product__main">
           <h1 className="product__title">{title}</h1>

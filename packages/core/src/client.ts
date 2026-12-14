@@ -410,6 +410,12 @@ export const api = {
 
   /** The photographs on a unit that the caller is allowed to see. */
   itemMedia: (itemId: string) => get<MediaView[]>(`/items/${itemId}/media`),
+  /** Staff and technicians: take a listing photograph off a unit (TG-329). */
+  removeListingPhoto: (itemId: string, mediaId: string) =>
+    del<void>(`/items/${itemId}/media/listing/${mediaId}`),
+  /** Staff and technicians: set the order buyers see the listing photographs in (TG-329). */
+  reorderListingPhotos: (itemId: string, mediaIds: string[]) =>
+    put<MediaView[]>(`/items/${itemId}/media/listing/order`, { mediaIds }),
 
   /** One cover photograph per unit, batched — the catalogue draws many tiles. */
   covers: (itemIds: string[]) =>

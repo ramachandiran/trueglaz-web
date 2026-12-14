@@ -15,7 +15,7 @@ import './PhotoUpload.css'
  * from a phone on mobile data is how you turn a slow upload into a failed one.
  */
 export function PhotoUpload({
-  ownerType, ownerId, role, defectId, max = 12, existing = [], onUploaded, hint,
+  ownerType, ownerId, role, defectId, max = 12, existing = [], onUploaded, hint, showGrid = true, held,
 }: {
   ownerType: 'item' | 'order' | 'kyc'
   ownerId: string
@@ -25,6 +25,10 @@ export function PhotoUpload({
   existing?: MediaView[]
   onUploaded?: (m: MediaView) => void
   hint?: string
+  /** False when a slider above already shows the photographs. */
+  showGrid?: boolean
+  /** How many the owner already has, when the caller manages the list (so a delete frees a place). */
+  held?: number
 }) {
   const [done, setDone] = useState<MediaView[]>(existing)
   const [busy, setBusy] = useState(false)
@@ -32,7 +36,7 @@ export function PhotoUpload({
   const [errors, setErrors] = useState<{ name: string; message: string }[]>([])
   const input = useRef<HTMLInputElement>(null)
 
-  const room = max - done.length
+  const room = max - (held ?? done.length)
 
   async function choose(files: FileList | null) {
     if (!files || files.length === 0) return
@@ -65,7 +69,7 @@ export function PhotoUpload({
 
   return (
     <div className="shots">
-      {done.length > 0 && (
+      {showGrid && done.length > 0 && (
         <ul className="shots__grid">
           {done.map((m) => (
             <li key={m.id} className="shots__item">

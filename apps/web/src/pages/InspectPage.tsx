@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, dateTime, gradeStaffText, useGrades, money, relative, STATE_LABELS, useApi, isStaff, useSession, type ChecklistItem, type MediaView } from '@trueglaz/core'
 import { ErrorNote, GradeBadge, Loading, SeverityBadge } from '../components/ui'
 import { PhotoUpload } from '../components/PhotoUpload'
+import { ListingPhotos } from '../components/ListingPhotos'
 import { PageHead } from '../components/PageHead'
 import { Icon, ICONS } from '../components/StaffShell'
 import './OpsPage.css'
@@ -233,6 +234,11 @@ export function InspectPage() {
               ))}
               {sellerShots.length + defectShots.length === 0 && <p className="c-empty insp__noshots">No photos yet. Defect photos are added under each defect below.</p>}
             </div>
+          </section>
+
+      <section className="c-card insp__card">
+            <div className="c-card__head"><h2>Listing photos</h2><span className="c-card__note">What the buyer will see</span></div>
+            <ListingPhotos itemId={itemId} title="This unit" />
           </section>
 
       <section className="c-card insp__card">
