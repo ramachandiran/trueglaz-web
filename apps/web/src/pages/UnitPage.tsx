@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  api, buildTimeline, dateOnly, dateTime, HAPPY_PATH, isStaff, money, STATE_BLURBS, STATE_LABELS, useApi, useSession,
+  api, buildTimeline, dateOnly, dateTime, HAPPY_PATH, isOps, isStaff, money, STATE_BLURBS, STATE_LABELS, useApi, useSession,
   type ItemDetail, type RenderedReport, type StaffOrderLine, type StaffUserDetail,
 } from '@trueglaz/core'
 import { InspectionReport } from '../components/InspectionReport'
@@ -14,6 +14,7 @@ import { FactGrid } from '../components/SidePanel'
 import { addressLines } from '../components/orderRecord'
 import { ErrorNote, GradeBadge, GradeText, Loading, SeverityBadge } from '../components/ui'
 import { ModelPhoto } from '../components/ModelPhoto'
+import { ListingPhotos } from '../components/ListingPhotos'
 import { useQueryState } from '../components/useQueryState'
 import './UnitPage.css'
 
@@ -196,6 +197,11 @@ export function UnitPage() {
         {active === 'overview' && (
           <div className="unit__cols">
             <div className="unit__main">
+              {isOps(session) && (
+                <Card id="unit-photos" title="Listing photos" blurb="Add the photographs a buyer will see, before the unit is listed. Swipe or use the arrows to look through them.">
+                  <ListingPhotos itemId={id} title={modelName ?? 'This unit'} />
+                </Card>
+              )}
               <Condition report={report.data} loading={report.loading} defects={defects} onOpenReport={() => setTab('report')} />
               <Card id="unit-recent" title="Recent history" blurb="The latest three moves. Every move records who and when.">
                 <HistoryRows rows={[...history].reverse().slice(0, 3)} reasonLabel={reasonLabel} />
