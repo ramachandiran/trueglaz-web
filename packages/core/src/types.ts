@@ -2302,6 +2302,14 @@ export interface VaultItem {
   boughtFromName?: string | null
   /** Camera bodies: shots taken. */
   shutterCount?: number | null
+  /** typed (the owner's own figure) | photo (read from a photo the camera took, TG-334). */
+  shutterCountSource?: 'typed' | 'photo' | null
+  /** For a count from a photo: when that photo was taken. */
+  shutterCountReadAt?: string | null
+  /** shutter (mechanical) | total (every exposure, electronic included, as Canon counts). */
+  shutterCountKind?: 'shutter' | 'total' | null
+  /** True for a camera body, false for a lens or accessory, null when unknown (typed by hand). */
+  cameraBody?: boolean | null
   /** The purchase bill on file (the item's invoice document), if any. */
   bill?: InsuranceDocument | null
 }
@@ -2320,6 +2328,41 @@ export interface AddGearInput {
   /** The shop's name; '' clears it. */
   boughtFromName?: string | null
   shutterCount?: number | null
+}
+
+/** TG-334: whether we can read this camera's shutter count from a photo, before anything is uploaded. */
+export interface ShutterSupport {
+  /** confirmed | try | not_recorded (the camera never writes it) | not_yet (we cannot read it yet) | unknown */
+  support: 'confirmed' | 'try' | 'not_recorded' | 'not_yet' | 'unknown'
+  brand: string | null
+  modelLabel: string
+  kind: 'shutter' | 'total'
+  maxAgeDays: number
+  maxBytes: number
+  extensions: string[]
+}
+
+/** TG-334: what one photo gave. Nothing is saved to the vault until the owner confirms it. */
+export interface ShutterCheck {
+  id: string
+  status: 'found' | 'not_found' | 'unreadable' | 'too_old' | 'no_date' | 'different_camera' | 'used_before'
+  shutterCount: number | null
+  kind: 'shutter' | 'total' | null
+  cameraMake: string | null
+  cameraModel: string | null
+  serialLast4: string | null
+  /** null when either the vault or the photo has no serial. */
+  serialMatches: boolean | null
+  /** false when the photo's model reads differently from the vault's: ask the owner. */
+  modelMatches: boolean
+  capturedAt: string | null
+  previousCount: number | null
+  message: string
+}
+
+/** "Total shots" for Canon, which counts electronic-shutter frames too; "Shutter count" otherwise. */
+export function shutterCountLabel(kind: 'shutter' | 'total' | null | undefined): string {
+  return kind === 'total' ? 'Total shots' : 'Shutter count'
 }
 
 /** One choice in a filter group: the value to send back, its label, and how many it would show. */

@@ -9,7 +9,7 @@ import type {
   Meta, MyRequests, Notifications, PaymentSessionView, PayoutAccountView, PhotographyGenre, PlatformSetting, Profile, ReviewRequest, InboundClock, SessionInfo, SettingChange, SignUpDetails, WantedRequest, AuditPage, AuditQuery,
   PriceProposal, ProductModel, ProposalOutcome, ReasonCode, Reconciliation, RenderedReport, Reservation, SellerApproval, SensorFormat,
   EkycStarted, HomeView, KycDocumentView, MediaView, Mount, SellerApprovalView, UploadIntent, ReceiveInput, IntakeEvidence, Session, ShipmentLeg, SoldListing, StorageBin, Submission, SubmissionView, TransitionRule,
-  StaffBuyingRow, StaffSellingRow, StaffUserDetail, StaffUserRow, Technician,
+  ShutterCheck, ShutterSupport, StaffBuyingRow, StaffSellingRow, StaffUserDetail, StaffUserRow, Technician,
   CourierCharge, MonthCount, NewCourierCharge, Statement,
   VaultItem, AddGearInput, InsuranceRequest, InsuranceQueueRow, ListingSearchResult, InsuranceStart, InsuranceTerms, InsuranceDocument, PanView, PanPhoto, StaffPanView, PriceCutView, QuoteRequestInput, AddPolicyInput, InsuranceDeskDetail, NotificationSettings, DigilockerResult, StaffPayoutAccount,
   OrderLineEvent, ReturnEvidence, StaffOrderLine, DispatchInput, TeamView, TeamGrantResult, CancelRequest, StaffCancelRow, CancelDecision,
@@ -240,14 +240,15 @@ const get = <T,>(p: string) => request<T>(p)
  * video, where a 100 MB upload without a progress bar reads as a hung screen.
  */
 function putWithProgress(
-  url: string, method: string, headers: Record<string, string>, body: Blob, onProgress?: (f: number) => void,
+  url: string, method: string, headers: Record<string, string>, body: Blob, onProgress?: (f: number) => void, signal?: AbortSignal,
 ): Promise<void> {
   const fail = (status: number) => new ApiError(status, 'The upload did not go through — please check your connection and try again')
   if (typeof XMLHttpRequest === 'undefined' || !onProgress) {
-    return fetch(url, { method, headers, body }).then((r) => { if (!r.ok) throw fail(r.status) })
+    return fetch(url, { method, headers, body, signal }).then((r) => { if (!r.ok) throw fail(r.status) })
   }
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
+    signal?.addEventListener('abort', () => { xhr.abort(); reject(new ApiError(0, 'Upload cancelled')) })
     xhr.open(method, url)
     Object.entries(headers).forEach(([k, v]) => xhr.setRequestHeader(k, v))
     xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total) }
@@ -992,6 +993,24 @@ export const api = {
   addGear: (body: AddGearInput) => post<VaultItem>('/vault', body),
   updateGear: (id: string, body: AddGearInput) => put<VaultItem>(`/vault/${id}`, body),
   removeGear: (id: string) => del<void>(`/vault/${id}`),
+  /** TG-334: can we read this camera's shutter count from a photo? */
+  shutterSupport: (id: string) => get<ShutterSupport>(`/vault/${id}/shutter-check`),
+  /**
+   * TG-334: upload a photo the camera took and read its shutter count. The PUT
+   * goes straight to the private store; the API reads the file, then deletes it.
+   * `onReading` fires when the upload is done and the reading starts.
+   */
+  readShutterCount: async (
+    id: string, body: Blob, fileName: string,
+    opts: { onProgress?: (f: number) => void; onReading?: () => void; signal?: AbortSignal } = {},
+  ): Promise<ShutterCheck> => {
+    const intent = await post<UploadIntent>(`/vault/${id}/shutter-check/intent`, { fileName, bytes: body.size })
+    await putWithProgress(apiAbsolute(intent.url), intent.method, intent.headers, body, opts.onProgress ?? (() => {}), opts.signal)
+    opts.onReading?.()
+    return post<ShutterCheck>(`/vault/${id}/shutter-check`, { ticket: intent.ticket })
+  },
+  /** TG-334: save a count read from a photo to the vault. */
+  applyShutterCount: (id: string, checkId: string) => post<VaultItem>(`/vault/${id}/shutter-check/${checkId}/apply`, {}),
   // Insurance is a quote referral: we pass the request to a licensed agent.
   insuranceTerms: () => get<InsuranceTerms>('/vault/insurance/terms'),
   insuranceStart: (itemId: string) => get<InsuranceStart>(`/vault/${itemId}/insurance/start`),
