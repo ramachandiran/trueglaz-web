@@ -5,10 +5,10 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { api, gradeText, isSeller, money, useApi, useSession, type BuyerHome, type HomeListing, type HomeSale, type Theme, type VaultItem } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
-import { mediaUri, sizedUri } from '../components/ModelImage'
+import { ModelThumb, mediaUri, sizedUri, useModelImages } from '../components/ModelImage'
 import { OrderTracker } from '../components/OrderTracker'
 import { Bone, InlineError, Shimmer } from '../components/States'
-import { GearArt, Pill, PhotoBadge, ProductCard, RoundIcon, SectionHead, lift } from '../components/kit'
+import { GearArt, GradeBadge, Pill, PhotoBadge, ProductCard, RoundIcon, SectionHead, lift } from '../components/kit'
 
 function greeting(): string {
   const h = new Date().getHours()
@@ -36,6 +36,9 @@ export function HomeScreen({ navigation }: { navigation: any }) {
   const mine = useApi(() => (session ? api.buyerHome() : Promise.resolve(null)), [session?.userId])
   const vault = useApi(() => (session ? api.vault() : Promise.resolve(null)), [session?.userId])
   const orders = useApi(() => (session ? api.myOrders() : Promise.resolve(null)), [session?.userId])
+  // TG-327: what buyers are looking for; the row is left out when the board is empty or cannot load.
+  const wanted = useApi(() => api.wantedBoard(), [])
+  const faces = useModelImages()
   // Back on Home after paying, cancelling or reading an order: show where things stand now.
   useEffect(() => navigation.addListener('focus', () => { orders.reload(); notif.reload() }), [navigation]) // eslint-disable-line react-hooks/exhaustive-deps
   const [scrolled, setScrolled] = useState(false)
@@ -116,6 +119,28 @@ export function HomeScreen({ navigation }: { navigation: any }) {
           <SectionHead title="Recently sold" sub="What buyers actually paid here" />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: t.space.x4, gap: 12 }}>
             {d!.recentlySold.map((s) => <SoldCard key={s.id} s={s} t={t} img={pic(s.cover, s.modelSlug)} />)}
+          </ScrollView>
+        </View>
+      )}
+
+      {(wanted.data ?? []).length > 0 && (
+        <View>
+          <SectionHead title="Wanted" sub="What buyers are looking for. Got one? List it." onAll={() => navigation.navigate('Wanted')} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: t.space.x4, gap: 12 }}>
+            {[...wanted.data!].sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '')).slice(0, 6).map((r) => (
+              <Pressable key={r.id} onPress={() => navigation.navigate('Wanted')} accessibilityRole="button"
+                accessibilityLabel={`${r.wanted}, ${r.maxPriceMinor != null ? `up to ${money(r.maxPriceMinor)}` : 'no budget given'}. Open the Wanted board.`}
+                style={[{ width: 236, backgroundColor: t.colors.bgRaised, borderRadius: 16, padding: 12, gap: 8 }, lift(t)]}>
+                <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+                  <ModelThumb image={faces.byId(r.productModelId)} size={44} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Txt numberOfLines={2} style={{ color: t.colors.text, fontWeight: t.weight.bold as never }}>{r.wanted}</Txt>
+                    <Txt style={{ color: t.colors.textMuted, fontSize: t.size.xs }}>{r.maxPriceMinor != null ? `up to ${money(r.maxPriceMinor)}` : 'No budget given'}</Txt>
+                  </View>
+                </View>
+                {r.minGradeCode ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><GradeBadge code={r.minGradeCode} size="sm" /><Txt style={{ color: t.colors.textMuted, fontSize: t.size.xs }}>or better</Txt></View> : null}
+              </Pressable>
+            ))}
           </ScrollView>
         </View>
       )}

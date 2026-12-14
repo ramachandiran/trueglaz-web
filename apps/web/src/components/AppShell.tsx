@@ -117,6 +117,14 @@ function Header() {
             </NavLink>
           )}
 
+          {/* TG-327: the Wanted board is a front door of its own, for buyers who cannot find something and for
+              sellers deciding what to send in; it used to be reachable only from links inside other pages. */}
+          {!isAuthPage && !isOpsUser && (
+            <NavLink to="/wanted" className="shell__how">
+              Wanted
+            </NavLink>
+          )}
+
           {/* TG-224: new visitors need the explanation most; signed-in people
               have it in the footer and their account menu. */}
           {!isAuthPage && ready && !session && (

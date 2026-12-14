@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { api, money, relative, useApi, useSession } from '@trueglaz/core'
-import type { BrowseTile, BuyerHome, HomeBrowse, HomeListing, HomeSale, MediaView, VaultItem } from '@trueglaz/core'
+import type { WantedRequest, BrowseTile, BuyerHome, HomeBrowse, HomeListing, HomeSale, MediaView, VaultItem } from '@trueglaz/core'
 import { photoKindFor } from '../components/GearPhoto'
 import { HomeSearch } from '../components/HomeSearch'
 import { ModelPhoto } from '../components/ModelPhoto'
@@ -28,6 +28,8 @@ export function HomePage() {
   const browse = useApi(() => api.homeBrowse(), [])
   const mine = useApi(() => (session ? api.buyerHome() : Promise.resolve(null)), [session?.userId])
   const vault = useApi(() => (session ? api.vault() : Promise.resolve(null)), [session?.userId])
+  // TG-327: what buyers are asking for. A failed or empty board simply leaves the section out.
+  const wantedBoard = useApi(() => api.wantedBoard(), [])
 
   if (home.loading) return <Loading label="Loading" />
   if (home.error) return <ErrorNote error={home.error} onRetry={home.reload} />
@@ -80,6 +82,7 @@ export function HomePage() {
           : <Me b={mine.data ?? null} vault={vault.data ?? null} />}
         {b && <Browse b={b} />}
         {justIn}
+        <WantedSection rows={wantedBoard.data ?? []} signedIn />
         {sold}
       </div>
     )
@@ -90,6 +93,7 @@ export function HomePage() {
       <Hero inStock={inStock} hours={d.returnWindowHours} popular={b?.popular ?? []} title="Find certified used camera gear." />
       {b && <Browse b={b} />}
       {justIn}
+      <WantedSection rows={wantedBoard.data ?? []} signedIn={false} />
       <SellBand />
       {sold}
       <VaultInvite />
@@ -224,6 +228,38 @@ function TypeIcon({ k }: { k: string }) {
     <span className="btile__icon" aria-hidden="true">
       <svg viewBox="0 0 64 48">{ICONS[iconFor(k)]}</svg>
     </span>
+  )
+}
+
+/**
+ * What buyers are looking for (TG-327): the newest four on the board, for a buyer who wants to ask and a seller
+ * deciding what to send in. Left out when the board is empty, so a quiet board never shows an empty shelf.
+ */
+function WantedSection({ rows, signedIn }: { rows: WantedRequest[]; signedIn: boolean }) {
+  if (rows.length === 0) return null
+  const newest = [...rows].sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '')).slice(0, 4)
+  return (
+    <Shelf
+      kicker="Wanted"
+      title="What buyers are looking for"
+      blurb="Got one of these? It has a home before you send it in."
+      to="/wanted"
+      linkText={rows.length > newest.length ? `Open the board (${rows.length}) →` : 'Open the board →'}
+      aside={<Link to={signedIn ? '/wanted?ask=1' : '/wanted'} className="home__ask">Ask for something →</Link>}
+    >
+      {newest.map((r) => (
+        <li key={r.id} className="card">
+          <Link to="/wanted" className="card__link">
+            <ModelPhoto modelId={r.productModelId} kind="gear" size="thumb" alt="" badge={false} />
+            <span className="card__name">{r.wanted}</span>
+          </Link>
+          <span className="card__brand tg-muted">{r.maxPriceMinor != null ? `up to ${money(r.maxPriceMinor)}` : 'No budget given'}</span>
+          <span className="card__grade">
+            {r.minGradeCode ? <><GradeBadge code={r.minGradeCode} /> <span className="tg-muted">or better</span></> : <span className="tg-muted">Any condition</span>}
+          </span>
+        </li>
+      ))}
+    </Shelf>
   )
 }
 
