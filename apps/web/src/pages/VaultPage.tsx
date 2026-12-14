@@ -10,6 +10,7 @@ import { AddPolicyModal, ClaimHelpModal, CoverStrip, Modal, QuoteModal } from '.
 import { ModelPhoto } from '../components/ModelPhoto'
 import './VaultPage.css'
 import { DateField } from '../components/DateField'
+import { ShutterCheckModal, shutterLine } from '../components/ShutterCheckModal'
 
 /**
  * The Gear Vault: a signed-in user's private record of the gear they own.
@@ -24,6 +25,8 @@ export function VaultPage() {
   const { data, error, loading, reload } = useApi(() => api.vault(), [])
   const [adding, setAdding] = useState(false)
   const [insuring, setInsuring] = useState<{ item: VaultItem; what: 'quote' | 'policy' | 'claim' } | null>(null)
+  // TG-334: reading a camera's shutter count from a photo it took.
+  const [shutterFor, setShutterFor] = useState<VaultItem | null>(null)
   const insured = (data ?? []).filter((i) => i.policy).length
   // Asked for a quote or sent a policy: say so, not "0 insured".
   const issuing = (data ?? []).filter((i) => !i.policy && i.insuranceRequest).length
@@ -62,7 +65,7 @@ export function VaultPage() {
         <ul className="vault__list">
           {items.map((it) => (
             <GearCard key={it.id} item={it} focused={it.id === itemId} onChanged={reload}
-              onInsure={(what) => setInsuring({ item: it, what })} />
+              onInsure={(what) => setInsuring({ item: it, what })} onShutter={() => setShutterFor(it)} />
           ))}
         </ul>
       )}
@@ -71,6 +74,7 @@ export function VaultPage() {
         <AddGearModal
           onClose={() => setAdding(false)}
           onAdded={() => { setAdding(false); reload() }}
+          onShutter={(it) => { setAdding(false); reload(); setShutterFor(it) }}
         />
       )}
       {insuring?.what === 'quote' && (
@@ -80,6 +84,7 @@ export function VaultPage() {
         <AddPolicyModal item={insuring.item} onClose={() => setInsuring(null)} onDone={() => { setInsuring(null); reload() }} />
       )}
       {insuring?.what === 'claim' && <ClaimHelpModal onClose={() => setInsuring(null)} />}
+      {shutterFor && <ShutterCheckModal item={shutterFor} onClose={() => { setShutterFor(null); reload() }} onSaved={() => { setShutterFor(null); reload() }} />}
     </div>
   )
 }
@@ -88,8 +93,8 @@ const WARRANTY_LABEL: Record<VaultItem['warrantyStatus'], string> = {
   active: 'Under warranty', expiring: 'Warranty ending soon', expired: 'Warranty expired', unknown: 'Warranty unknown',
 }
 
-function GearCard({ item, focused, onInsure, onChanged }: {
-  item: VaultItem; focused?: boolean; onInsure: (what: 'quote' | 'policy' | 'claim') => void; onChanged: () => void
+function GearCard({ item, focused, onInsure, onChanged, onShutter }: {
+  item: VaultItem; focused?: boolean; onInsure: (what: 'quote' | 'policy' | 'claim') => void; onChanged: () => void; onShutter: () => void
 }) {
   const [busy, setBusy] = useState(false)
   const { ask, dialog } = useConfirm()
@@ -129,9 +134,15 @@ function GearCard({ item, focused, onInsure, onChanged }: {
           {item.warrantyExpiry && item.warrantyStatus !== 'expired' && ` · until ${dateOnly(item.warrantyExpiry)}`}
           {item.warrantySource === 'derived' && ' · estimated'}
         </div>
+        {shutterLine(item) && <div className="gear__shutter">{shutterLine(item)}</div>}
       </div>
       <div className="gear__right">
         <div className="gear__actions">
+          {item.cameraBody !== false && (
+            <button className="tg-button tg-button--small tg-button--ghost" onClick={onShutter}>
+              {item.shutterCountSource === 'photo' ? 'Check shutter again' : 'Find shutter count'}
+            </button>
+          )}
           <button className="tg-button tg-button--small tg-button--ghost" disabled={busy} onClick={remove}>Remove</button>
         </div>
       </div>
@@ -144,7 +155,7 @@ function GearCard({ item, focused, onInsure, onChanged }: {
 
 // -- add gear ------------------------------------------------------------------
 
-function AddGearModal({ onClose, onAdded }: { onClose: () => void; onAdded: () => void }) {
+function AddGearModal({ onClose, onAdded, onShutter }: { onClose: () => void; onAdded: () => void; onShutter: (item: VaultItem) => void }) {
   const [q, setQ] = useState('')
   const [results, setResults] = useState<ProductModel[]>([])
   const [model, setModel] = useState<ProductModel | null>(null)
@@ -168,10 +179,11 @@ function AddGearModal({ onClose, onAdded }: { onClose: () => void; onAdded: () =
 
   const costMinor = cost ? Math.round(parseFloat(cost) * 100) : null
 
-  async function submit() {
+  /** With `thenShutter`, the item is saved first (a check needs it), then the photo check opens. */
+  async function submit(thenShutter = false) {
     setBusy(true); setErr(null)
     try {
-      await api.addGear({
+      const it = await api.addGear({
         productModelId: model?.id ?? null,
         modelFreeText: model ? null : q.trim() || null,
         purchaseDate: date || null,
@@ -184,7 +196,8 @@ function AddGearModal({ onClose, onAdded }: { onClose: () => void; onAdded: () =
         costMinor,
         notes: notes.trim() || null,
       })
-      onAdded()
+      if (thenShutter) onShutter(it)
+      else onAdded()
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : 'Could not add that')
     } finally { setBusy(false) }
@@ -234,7 +247,8 @@ function AddGearModal({ onClose, onAdded }: { onClose: () => void; onAdded: () =
         {from && from !== 'trueglaz' && <label className="vault__field"><span>Shop or seller</span>
           <input className="tg-input" value={shop} onChange={(e) => setShop(e.target.value)} placeholder="Optional" /></label>}
         <label className="vault__field"><span>Shutter count (camera bodies)</span>
-          <input className="tg-input" inputMode="numeric" value={shutter} onChange={(e) => setShutter(e.target.value.replace(/[^0-9]/g, ''))} placeholder="Optional" /></label>
+          <input className="tg-input" inputMode="numeric" value={shutter} onChange={(e) => setShutter(e.target.value.replace(/[^0-9]/g, ''))} placeholder="Optional" />
+          {!shutter && <button type="button" className="shut__link" disabled={!canSave} onClick={() => submit(true)}>Find it from a photo</button>}</label>
       </div>
       <label className="vault__field"><span>Notes</span>
         <input className="tg-input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" /></label>
@@ -242,7 +256,7 @@ function AddGearModal({ onClose, onAdded }: { onClose: () => void; onAdded: () =
       {err && <p className="ops__error" role="alert">{err}</p>}
       <div className="vault__modal-actions">
         <button className="tg-button" onClick={onClose}>Cancel</button>
-        <button className="tg-button tg-button--primary" disabled={!canSave} onClick={submit}>{busy ? 'Adding…' : 'Add to vault'}</button>
+        <button className="tg-button tg-button--primary" disabled={!canSave} onClick={() => submit()}>{busy ? 'Adding…' : 'Add to vault'}</button>
       </div>
     </Modal>
   )
