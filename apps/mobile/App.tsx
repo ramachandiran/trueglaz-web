@@ -26,6 +26,7 @@ import { OrderDetailScreen } from './src/screens/OrderDetailScreen'
 import { PayScreen } from './src/screens/PayScreen'
 import { SellScreen } from './src/screens/SellScreen'
 import { SellerItemScreen } from './src/screens/SellerItemScreen'
+import { WantedBoardScreen } from './src/screens/WantedBoardScreen'
 import { NewItemScreen } from './src/screens/NewItemScreen'
 import { StartSellingScreen } from './src/screens/StartSellingScreen'
 import { AddPanScreen } from './src/screens/AddPanScreen'
@@ -172,6 +173,8 @@ function AppStack() {
       <Root.Screen name="Notifications" component={NotificationsScreen} options={{ title: 'Notifications' }} />
       <Root.Screen name="Addresses" component={AddressesScreen} options={{ title: 'Addresses' }} />
       <Root.Screen name="Wishlist" component={WishlistScreen} options={{ headerShown: false }} />
+      {/* TG-327: the board of what buyers are asking for; open to signed-out visitors too, as on the website. */}
+      <Root.Screen name="Wanted" component={WantedBoardScreen} options={{ headerShown: false }} />
       <Root.Screen name="PayoutAccount" component={PayoutAccountScreen} options={{ title: 'Payout account' }} />
       <Root.Screen name="DeleteAccount" component={DeleteAccountScreen} options={{ title: 'Your data and account' }} />
       <Root.Screen name="NotificationSettings" component={NotificationSettingsScreen} options={{ title: 'Notification settings', ...ownBottom }} />

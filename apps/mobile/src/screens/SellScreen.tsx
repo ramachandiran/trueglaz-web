@@ -103,6 +103,8 @@ function SellerDashboard({ navigation, insets }: { navigation: any; insets: { to
   const pan = useApi(() => api.pan(), [])
   const panMissing = pan.data ? pan.data.status === 'none' || pan.data.status === 'rejected' : false
   const items = useApi(() => api.myItems(), [])
+  // TG-327: what buyers are asking for, so a seller can see there is demand before choosing what to send in.
+  const board = useApi(() => api.wantedBoard(), [])
   const approvals = useApi(() => api.myApprovals(), [])
   const models = useApi(() => api.models(), [])
   const pictures = useModelImages()
@@ -219,6 +221,24 @@ function SellerDashboard({ navigation, insets }: { navigation: any; insets: { to
           <Tile t={t} full={large} label="Listed · Sold" value={`${items.data ? items.data.filter((i) => i.currentState === 'LISTED').length : '–'} · ${home.data.money.soldCount}`} />
         </View>
       )}
+
+      {(board.data?.length ?? 0) > 0 && (() => {
+        const have = (home.data?.wantedMatches ?? []).filter((m) => m.kind === 'match').length
+        return (
+          <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Wanted')}
+            accessibilityLabel={`What buyers are asking for. ${board.data!.length} on the board${have ? `, ${have} you already have` : ''}.`}
+            style={{ backgroundColor: t.colors.bgRaised, borderWidth: 1.5, borderColor: have ? t.colors.good : t.colors.cta, borderRadius: 16, padding: 14, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+            <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: t.colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="search" size={22} color={t.colors.accentText} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Txt style={{ color: t.colors.text, fontWeight: t.weight.bold as never }}>What buyers are asking for</Txt>
+              <Muted size={t.size.xs}>{board.data!.length} {board.data!.length === 1 ? 'person is' : 'people are'} looking for gear{have ? `. ${have} you already have.` : '.'}</Muted>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={t.colors.textMuted} />
+          </Pressable>
+        )
+      })()}
 
       {/* Anything waiting on the seller comes first (TG-185). */}
       {groups.needs.length > 0 && (

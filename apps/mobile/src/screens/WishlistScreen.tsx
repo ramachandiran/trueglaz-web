@@ -60,6 +60,13 @@ export function WishlistScreen() {
           back={navigation.canGoBack() ? () => navigation.goBack() : undefined} />
 
         <View style={{ paddingHorizontal: t.space.x4, gap: 14 }}>
+          {/* TG-327: the other half of this list: what everyone else is asking for. */}
+          <Pressable onPress={() => navigation.navigate('Wanted')} accessibilityRole="link" hitSlop={8}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 32 }}>
+            <Ionicons name="people-outline" size={16} color={t.colors.accentText} />
+            <Txt style={{ color: t.colors.accentText, fontSize: t.size.sm, fontWeight: t.weight.bold as never }}>See what others are asking for</Txt>
+            <Ionicons name="arrow-forward" size={15} color={t.colors.accentText} />
+          </Pressable>
           {mine.error && <LoadError error={mine.error} what="your wishlist" onRetry={mine.reload} style={{ padding: 0, paddingTop: t.space.x5 }} />}
           {mine.loading && !data && !mine.error && <SkeletonList count={2} style={{ padding: 0 }} />}
 

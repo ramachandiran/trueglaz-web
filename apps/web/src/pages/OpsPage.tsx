@@ -248,8 +248,11 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
         title={mode === 'requests' ? 'Buyer requests' : 'Seller intake'}
         subtitle={mode === 'requests' ? 'Every request buyers have made: review the new ones, and see what is on the Wanted board and how the rest ended.' : `Gear coming in from sellers, from approval to on sale. ${STAGE[active].line}`}
         crumbs={[{ label: 'Control room', to: '/admin' }, { label: mode === 'requests' ? 'Buyer requests' : 'Seller intake' }]}
-        headActions={<ExportButton shown={filtered.length} total={rows.length}
-          onExport={() => exportQueue(active, sorted, { names, sellers, clock, arrived })} />}
+        headActions={<>
+          {mode === 'requests' && <Link to="/wanted" className="c-btn">View the board</Link>}
+          <ExportButton shown={filtered.length} total={rows.length}
+          onExport={() => exportQueue(active, sorted, { names, sellers, clock, arrived })} />
+        </>}
         actions={active === 'inspect' ? (
           <div className="ops__bench" role="group" aria-label="Whose units">
             <button type="button" aria-pressed={bench === 'mine'} onClick={() => setBenchParam(staff ? 'mine' : '', ['page'])}>
