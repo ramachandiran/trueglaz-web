@@ -96,10 +96,23 @@
 /* The Control room's own layout (TG-324). It used to share the storefront's `.home` class, and with it a
    1180px centred column: on a wide screen a quarter of the width was margin. It now fills the console. */
 .ctl { gap: 20px; }
-.ctl .c-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-@media (max-width: 1500px) { .ctl .c-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 760px) { .ctl .c-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 420px) { .ctl .c-kpis { grid-template-columns: minmax(0, 1fr); } }
+/* Five tiles: one row on a wide screen; three then two (each stretched to fill its row) on a laptop;
+   two per row on a phone with the odd one full width. Six narrow tiles was why a label could spill out. */
+.ctl .c-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1500px) {
+  .ctl .c-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .ctl .c-kpis > * { grid-column: span 2; }
+  .ctl .c-kpis > *:nth-child(n + 4) { grid-column: span 3; }
+}
+@media (max-width: 760px) {
+  .ctl .c-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ctl .c-kpis > *, .ctl .c-kpis > *:nth-child(n + 4) { grid-column: span 1; }
+  .ctl .c-kpis > *:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 420px) {
+  .ctl .c-kpis { grid-template-columns: minmax(0, 1fr); }
+  .ctl .c-kpis > *, .ctl .c-kpis > *:last-child { grid-column: auto; }
+}
 .c-kpi2--bad { background: var(--tg-bad-soft); border-color: var(--tg-bad); }
 .c-kpi2--bad .c-kpi2__v { color: var(--tg-bad); }
 .c-kpi2--warn { background: var(--tg-warn-soft); border-color: var(--tg-warn); }

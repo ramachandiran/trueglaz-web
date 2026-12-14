@@ -90,10 +90,6 @@ export function StaffHomePage() {
           value={String(decisions)}
           chip={decisions > 0 ? <span className="c-chip2 c-chip2--bad"><Icon d={ICONS.alert} /> Decide first</span> : <span className="c-chip2 c-chip2--good"><Icon d={ICONS.check} /> Nothing to decide</span>}
           note={decisions > 0 ? decideNote : 'no returns, refunds or payouts waiting'} />
-        <Kpi to="/admin/operations?tab=inspect" icon={ICONS.operations} tone={(insights.data?.inspection.pastWindow ?? 0) > 0 ? 'warn' : undefined} title="On the bench"
-          value={String(insights.data?.inspection.onBench ?? 0)}
-          chip={(insights.data?.inspection.pastWindow ?? 0) > 0 ? <span className="c-chip2 c-chip2--warn"><Icon d={ICONS.clock} /> Falling behind</span> : undefined}
-          note={(insights.data?.inspection.pastWindow ?? 0) > 0 ? `${insights.data?.inspection.pastWindow} past ${insights.data?.inspection.windowHours} h` : 'all within the window'} />
       </section>
 
       <section className="home__row2">

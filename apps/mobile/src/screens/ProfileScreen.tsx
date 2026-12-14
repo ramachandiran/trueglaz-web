@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ActivityIndicator, Linking, Pressable, ScrollView, Switch, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { api, dateOnly, isSeller, panStatusLabel, useApi, useSession, type Theme } from '@trueglaz/core'
+import { api, dateOnly, isSeller, kycStatusLabel, panStatusLabel, useApi, useSession, type Theme } from '@trueglaz/core'
 import { Txt, useLargeText } from '../components/Txt'
 import { useTheme, useThemeMode, type ThemeMode } from '../theme/ThemeContext'
 import { Muted } from '../components/ui'
@@ -34,6 +34,9 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
   const items = useApi(() => (seller ? api.myItems() : Promise.resolve(null)), [seller])
   // TG-226: sellers see where their PAN stands and can update it.
   const pan = useApi(() => (seller ? api.pan() : Promise.resolve(null)), [seller])
+  // TG-331: the identity check, with where it stands, for sellers and anyone who has started one.
+  const idCheck = useApi(() => api.myKyc().catch(() => null), [])
+  const idRequests = useApi(() => api.mySellerRequests().catch(() => []), [])
   const meta = useApi(() => api.meta(), [])
   const [sheet, setSheet] = useState<'edit' | 'appearance' | 'help' | null>(null)
   const [push, setPush] = useState<boolean | null>(null)
@@ -42,7 +45,7 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
 
   useEffect(() => {
     const refresh = () => {
-      profile.reload(); orders.reload(); wanted.reload(); pan.reload()
+      profile.reload(); orders.reload(); wanted.reload(); pan.reload(); idCheck.reload(); idRequests.reload()
       pushIsOn().then(setPush).catch(() => setPush(false))
     }
     pushIsOn().then(setPush).catch(() => setPush(false))
@@ -100,6 +103,11 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
             <Row t={t} icon="card-outline" title="Payout account"
               value={p ? (p.payoutAccount ? (p.payoutAccount.method === 'upi' ? 'UPI' : `Bank ··${p.payoutAccount.accountLast4 ?? ''}`) : 'Not set') : undefined}
               onPress={() => navigation.navigate('PayoutAccount')} />
+          )}
+          {(seller || (idCheck.data && idCheck.data.status !== 'not_started')) && (
+            <Row t={t} icon="shield-checkmark-outline" title="Identity check"
+              value={idCheck.data ? kycStatusLabel(idCheck.data.status, (idRequests.data ?? []).some((r) => r.kind === 'kyc' && r.status === 'open') || idCheck.data.rejectedReasonCode === 'kyc_redo_requested').text : undefined}
+              onPress={() => navigation.navigate('IdentityCheck')} />
           )}
           {seller && (
             <Row t={t} icon="id-card-outline" title="PAN card"
