@@ -132,7 +132,10 @@ function actionLabel(link?: string | null): string {
     case 'listings': return 'View listing'
     case 'items': case 'sell': return 'View item'
     case 'vault': return 'Open vault'
-    case 'profile': return 'Open profile'
+    case 'profile': {
+      const where = link?.split('#')[1]
+      return where === 'identity' ? 'Open identity check' : where === 'pan' ? 'Open PAN card' : where === 'bank' ? 'Open payout account' : 'Open profile'
+    }
     case 'catalog': return 'Browse the shop'
     default: return 'Open'
   }

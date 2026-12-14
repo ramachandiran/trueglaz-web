@@ -2447,6 +2447,21 @@ export function panStatusLabel(status: PanView['status']): { text: string; tone:
   }
 }
 
+/**
+ * How an identity check reads to the seller (TG-331). A check that staff sent
+ * back is "Redo requested", which is not the same as one that failed.
+ */
+export function kycStatusLabel(status: string | null | undefined, redo = false): { text: string; tone: 'good' | 'warn' | 'bad' | 'neutral' } {
+  if (redo) return { text: 'Redo requested', tone: 'warn' }
+  switch (status) {
+    case 'verified': return { text: 'Verified', tone: 'good' }
+    case 'in_review': return { text: 'Under review', tone: 'neutral' }
+    case 'expired': return { text: 'Expired', tone: 'warn' }
+    case 'rejected': return { text: 'Not accepted', tone: 'bad' }
+    default: return { text: 'Not started', tone: 'neutral' }
+  }
+}
+
 /** Why a payout is waiting, in the seller's words. */
 export function payoutHoldText(code: string | null | undefined): string | null {
   switch (code) {
