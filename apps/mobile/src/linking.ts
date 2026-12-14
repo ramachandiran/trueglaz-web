@@ -23,6 +23,7 @@ export function routeForLink(link?: string | null): AppRoute | null {
     case 'orders': return id ? { screen: 'OrderDetail', params: { id } } : { screen: 'Orders' }
     case 'sell': return { tab: 'Sell' }
     case 'vault': return { tab: 'Vault', params: id ? { itemId: id } : undefined }
+    case 'wishlist': return { screen: 'Wishlist', params: { tab: 'saved' } }
     case 'catalog': return { tab: 'Shop' }
     case 'profile': return hash === 'bank' ? { screen: 'PayoutAccount' } : hash === 'pan' ? { screen: 'AddPan' } : hash === 'identity' ? { screen: 'IdentityCheck' } : hash === 'addresses' ? { screen: 'Addresses' } : { tab: 'Profile' }
     default: return null

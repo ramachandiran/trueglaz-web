@@ -1,0 +1,6 @@
+/* TG-333 — add to wishlist, under Buy this one. */
+.wl { display: grid; gap: var(--tg-space-2); margin-top: var(--tg-space-3); }
+.tg-button.wl__btn { display: flex; width: 100%; align-items: center; justify-content: center; gap: 8px; }
+.tg-button.wl__btn--on { color: var(--tg-cta); border-color: var(--tg-cta); }
+.wl__hint { margin: 0; font-size: var(--tg-text-xs); }
+.wl__error { margin: 0; color: var(--tg-bad, #b3261e); font-size: var(--tg-text-sm); }

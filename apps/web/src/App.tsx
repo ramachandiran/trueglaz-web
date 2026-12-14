@@ -48,6 +48,7 @@ import { SellPage } from './pages/SellPage'
 import { SellerHomePage } from './pages/SellerHomePage'
 import { VaultPage } from './pages/VaultPage'
 import { WantedPage } from './pages/WantedPage'
+import { WishlistPage } from './pages/WishlistPage'
 import { DeleteAccountPage } from './pages/DeleteAccountPage'
 import { SignInPage } from './pages/SignInPage'
 import { RouteTitle } from './state/usePageTitle'
@@ -96,6 +97,7 @@ export function App() {
           <Route path="/catalog" element={<CatalogPage />} />
           <Route path="/listings/:id" element={<ListingDetailPage />} />
           <Route path="/wanted" element={<WantedPage />} />
+          <Route path="/wishlist" element={<Guard need="signed-in"><WishlistPage /></Guard>} />
           <Route path="/sign-in" element={<SignInPage />} />
           {/* Public on purpose: Google Play links here for people without the app. */}
           <Route path="/delete-account" element={<DeleteAccountPage />} />

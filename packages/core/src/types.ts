@@ -59,6 +59,8 @@ export interface ListingDetail {
   mine?: boolean
   /** The seller's own item record — only given to the seller. */
   myItemId?: string | null
+  /** True when the signed-in viewer has saved this unit to their wishlist (TG-333). */
+  saved?: boolean
 }
 
 export interface ConsignmentItem {
@@ -2540,3 +2542,20 @@ export interface ReferenceCell {
 }
 export interface ReferenceRow { modelId: string; brand: string; name: string; cells: ReferenceCell[] }
 export interface ReferencePage { total: number; modelCount: number; staleCount: number; missingCount: number; rows: ReferenceRow[] }
+
+/** One unit a buyer saved to their wishlist (TG-333). */
+export interface WishlistEntry {
+  listingId: string
+  itemId: string | null
+  productModelId: string | null
+  title: string
+  gradeCode: string | null
+  gradeLabel: string | null
+  /** What it costs now. */
+  priceMinor: number
+  /** What it cost when it was saved. */
+  savedPriceMinor: number | null
+  status: 'on_sale' | 'sold' | 'unavailable'
+  priceDropped: boolean
+  savedAt: string
+}

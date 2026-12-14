@@ -125,6 +125,13 @@ function Header() {
             </NavLink>
           )}
 
+          {/* TG-333: gear a buyer saved, with alerts on price drops and sales. */}
+          {!isAuthPage && session && !isOpsUser && (
+            <NavLink to="/wishlist" className="shell__how">
+              Wishlist
+            </NavLink>
+          )}
+
           {/* TG-224: new visitors need the explanation most; signed-in people
               have it in the footer and their account menu. */}
           {!isAuthPage && ready && !session && (

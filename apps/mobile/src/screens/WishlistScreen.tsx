@@ -5,13 +5,13 @@ import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { api, ApiError, dateOnly, gradeOf, money, useGrades, useApi, type BuyerAsk, type MyRequest, type ProductModel, type Theme } from '@trueglaz/core'
+import { api, ApiError, dateOnly, gradeOf, money, useGrades, useApi, type BuyerAsk, type MyRequest, type ProductModel, type Theme, type WishlistEntry } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
 import { Field } from '../components/form'
 import { LoadError, SkeletonList } from '../components/States'
 import { FadeIn } from '../components/motion'
-import { Chip, GearArt, PageTitle, Pill, ProductCard, lift } from '../components/kit'
+import { Chip, GearArt, GradeBadge, PageTitle, Pill, ProductCard, lift } from '../components/kit'
 import { BottomSheet } from '../components/BottomSheet'
 import { ModelThumb, sizedUri, useModelImages } from '../components/ModelImage'
 
@@ -36,6 +36,18 @@ export function WishlistScreen() {
   const prefill: string | undefined = route.params?.wanted
   useEffect(() => { if (route.params?.add) setAdding(true) }, [route.params?.add])
   const [busy, setBusy] = useState<string | null>(null)
+  // TG-333: saved gear (with price-drop and sold alerts) next to the wishes. Opened from a wish form
+  // or a search with nothing found, it goes straight to the wishes.
+  const saved = useApi(() => api.wishlist(), [])
+  const modelImages = useModelImages()
+  const [tab, setTab] = useState<'saved' | 'asked'>(route.params?.tab ?? (route.params?.add || route.params?.wanted ? 'asked' : 'saved'))
+  useEffect(() => { if (route.params?.tab) setTab(route.params.tab) }, [route.params?.tab])
+  const [gone, setGone] = useState<string[]>([])
+  const savedRows = (saved.data ?? []).filter((e) => !gone.includes(e.listingId))
+  const removeSaved = async (e: WishlistEntry) => {
+    try { await api.removeFromWishlist(e.listingId); setGone((g) => [...g, e.listingId]) }
+    catch (err) { notify('Could not remove it', (err as Error).message) }
+  }
 
   const asks = useMemo(() => new Map<string, BuyerAsk>((home.data?.asks ?? []).map((a) => [a.id, a])), [home.data])
   const img = useMemo(() => new Map((images.data?.models ?? []).map((m) => [m.slug, sizedUri(m.image, 300)])), [images.data])
@@ -59,7 +71,36 @@ export function WishlistScreen() {
         <PageTitle title="Wishlist" sub="Gear you're waiting for. We tell you the moment it's in."
           back={navigation.canGoBack() ? () => navigation.goBack() : undefined} />
 
-        <View style={{ paddingHorizontal: t.space.x4, gap: 14 }}>
+        <View style={{ paddingHorizontal: t.space.x4 }}>
+          <View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: t.colors.bgSunken, borderRadius: 999, padding: 4, gap: 4 }}>
+            {([['saved', `Saved gear${savedRows.length ? ` · ${savedRows.length}` : ''}`], ['asked', `Asked for${live.length ? ` · ${live.length}` : ''}`]] as const).map(([k, label]) => (
+              <Pressable key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: tab === k }}
+                style={{ flex: 1, minHeight: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === k ? t.colors.brand : 'transparent' }}>
+                <Txt style={{ color: tab === k ? t.colors.onBrand ?? '#fff' : t.colors.textMuted, fontWeight: t.weight.bold as never, fontSize: t.size.sm }}>{label}</Txt>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        {tab === 'saved' && (
+          <View style={{ paddingHorizontal: t.space.x4, gap: 12 }}>
+            {saved.error && <LoadError error={saved.error} what="your saved gear" onRetry={saved.reload} style={{ padding: 0, paddingTop: t.space.x5 }} />}
+            {saved.loading && !saved.data && !saved.error && <SkeletonList count={2} style={{ padding: 0 }} />}
+            {saved.data && savedRows.length === 0 && (
+              <View style={{ backgroundColor: t.colors.bgRaised, borderRadius: 16, padding: 18, gap: 6, ...lift(t) }}>
+                <Txt style={{ color: t.colors.text, fontWeight: t.weight.bold as never, fontSize: t.size.md }}>Nothing saved yet</Txt>
+                <Txt style={{ color: t.colors.textMuted, fontSize: t.size.sm }}>Tap the heart on any listing. We tell you if its price drops or someone else buys it.</Txt>
+              </View>
+            )}
+            {savedRows.map((e) => (
+              <SavedCard key={e.listingId} t={t} e={e} image={modelImages.byId(e.productModelId)}
+                onOpen={() => navigation.navigate('Listing', { id: e.listingId })} onRemove={() => removeSaved(e)}
+                onAsk={() => { setTab('asked'); setAdding(true) }} />
+            ))}
+          </View>
+        )}
+
+        {tab === 'asked' && <View style={{ paddingHorizontal: t.space.x4, gap: 14 }}>
           {/* TG-327: the other half of this list: what everyone else is asking for. */}
           <Pressable onPress={() => navigation.navigate('Wanted')} accessibilityRole="link" hitSlop={8}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 32 }}>
@@ -92,7 +133,7 @@ export function WishlistScreen() {
               </View>
             ))}
 
-        </View>
+        </View>}
       </FormScroll>
 
       {adding && data && (
@@ -397,5 +438,36 @@ function AddSheet({ t, days, initial, onDone, onClose }: { t: Theme; days: numbe
       <Field label="Anything else (optional)" value={note} onChangeText={setNote} placeholder="e.g. must have the original box" />
       {error && <Txt style={{ color: t.colors.bad, fontSize: t.size.sm }}>{error}</Txt>}
     </BottomSheet>
+  )
+}
+
+
+/** One saved unit (TG-333): its picture, price now (and what it was), and how it stands. A sold one is greyed. */
+function SavedCard({ t, e, image, onOpen, onRemove, onAsk }: {
+  t: Theme; e: WishlistEntry; image: ReturnType<ReturnType<typeof useModelImages>['byId']>
+  onOpen: () => void; onRemove: () => void; onAsk: () => void
+}) {
+  const gone = e.status !== 'on_sale'
+  return (
+    <Pressable onPress={gone ? undefined : onOpen} accessibilityRole={gone ? undefined : 'button'} accessibilityLabel={gone ? undefined : `${e.title}, open`}
+      style={[{ flexDirection: 'row', gap: 12, backgroundColor: t.colors.bgRaised, borderRadius: 16, padding: 12, alignItems: 'center', opacity: gone ? 0.7 : 1 }, lift(t)]}>
+      <ModelThumb image={image} size={72} />
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+        <Txt numberOfLines={2} style={{ color: t.colors.text, fontSize: t.size.md, fontWeight: t.weight.bold as never }}>{e.title}</Txt>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+          <Txt style={{ color: t.colors.text, fontWeight: t.weight.bold as never }}>{money(e.priceMinor)}</Txt>
+          {e.priceDropped && e.savedPriceMinor != null && <Txt style={{ color: t.colors.textMuted, fontSize: t.size.xs, textDecorationLine: 'line-through' }}>{money(e.savedPriceMinor)}</Txt>}
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {e.gradeCode && <GradeBadge code={e.gradeCode} />}
+          {e.priceDropped && <Chip label="Price dropped" icon="arrow-down" />}
+          {gone && <Chip label={e.status === 'sold' ? 'Sold' : 'No longer available'} />}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 14, marginTop: 2 }}>
+          <Pressable onPress={onRemove} accessibilityRole="button" hitSlop={8}><Txt style={{ color: t.colors.textMuted, fontSize: t.size.xs, textDecorationLine: 'underline' }}>Remove</Txt></Pressable>
+          {gone && <Pressable onPress={onAsk} accessibilityRole="button" hitSlop={8}><Txt style={{ color: t.colors.accentText, fontSize: t.size.xs, textDecorationLine: 'underline' }}>Ask for another</Txt></Pressable>}
+        </View>
+      </View>
+    </Pressable>
   )
 }
