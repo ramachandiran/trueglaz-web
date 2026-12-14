@@ -175,5 +175,3 @@
 .shut__ok { color: var(--tg-good); font-weight: var(--tg-weight-bold); }
 .shut__no { color: var(--tg-warn); font-weight: var(--tg-weight-bold); }
 .shut__warn { font-size: var(--tg-text-xs); color: var(--tg-warn); }
-.shut__type { display: flex; gap: var(--tg-space-2); align-items: flex-end; }
-.shut__type .vault__field { flex: 1; }

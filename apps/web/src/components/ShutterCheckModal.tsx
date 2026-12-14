@@ -47,7 +47,6 @@ export function ShutterCheckModal({ item, onClose, onSaved }: {
   const [file, setFile] = useState<File | null>(null)
   const [over, setOver] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [typed, setTyped] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const abort = useRef<AbortController | null>(null)
   const days = s?.maxAgeDays ?? 7
@@ -92,25 +91,8 @@ export function ShutterCheckModal({ item, onClose, onSaved }: {
     finally { setSaving(false) }
   }
 
-  async function saveTyped() {
-    if (!typed) return
-    setSaving(true)
-    try { await api.updateGear(item.id, { shutterCount: Number(typed) }); onSaved() }
-    catch (e) { setStep({ kind: 'error', message: e instanceof ApiError ? e.message : 'Could not save that.' }) }
-    finally { setSaving(false) }
-  }
-
   const close = () => { abort.current?.abort(); onClose() }
   const again = () => { setStep({ kind: 'pick' }); setFile(null); input.current?.click() }
-
-  const typeIt = (
-    <div className="shut__type">
-      <label className="vault__field"><span>Enter it by hand</span>
-        <input className="tg-input" inputMode="numeric" value={typed} placeholder="From the camera's menu or a shutter-count app"
-          onChange={(e) => setTyped(e.target.value.replace(/[^0-9]/g, ''))} /></label>
-      <button className="tg-button" disabled={!typed || saving} onClick={saveTyped}>Save</button>
-    </div>
-  )
 
   return (
     <Modal title="Find the shutter count" onClose={close}>
@@ -122,9 +104,9 @@ export function ShutterCheckModal({ item, onClose, onSaved }: {
         <div className="shut__refuse">
           <h3>We can’t read the count from this camera.</h3>
           <p>{s!.support === 'not_recorded'
-            ? `${s!.modelLabel} does not record its shutter count in photos. An authorised service centre can read it for you.`
+            ? `${s!.modelLabel} does not record its shutter count in photos, so we cannot read it.`
             : `We cannot read the count from ${s!.modelLabel} photos yet.`}</p>
-          {typeIt}
+          <div className="vault__modal-actions"><button className="tg-button tg-button--primary" onClick={close}>Close</button></div>
         </div>
       ) : (
         <>
@@ -198,7 +180,6 @@ export function ShutterCheckModal({ item, onClose, onSaved }: {
         <div className="shut__refuse">
           <h3>{TITLES[step.check.status]}</h3>
           <p>{step.check.message}</p>
-          {step.check.status === 'not_found' && typeIt}
           <div className="vault__modal-actions">
             <button className="tg-button tg-button--primary" onClick={again}>{step.check.status === 'too_old' ? 'Choose a newer photo' : 'Choose another file'}</button>
           </div>

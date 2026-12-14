@@ -176,7 +176,6 @@ export function VaultScreen() {
         onFindFromPhoto={() => { const it = warrantyFor; setWarrantyFor(null); setShutterFor(it) }} />}
       {shutterFor && <ShutterCheckSheet item={shutterFor} onClose={() => { setShutterFor(null); reload() }}
         onSaved={() => { setShutterFor(null); reload() }}
-        onTypeIt={() => { const it = shutterFor; setShutterFor(null); setWarrantyFor(it) }}
         onEditSerial={() => { const it = shutterFor; setShutterFor(null); setWarrantyFor(it) }} />}
     </View>
   )
@@ -234,22 +233,21 @@ type From = 'authorised_dealer' | 'trueglaz' | 'other'
 const FROM_LABEL: Record<From, string> = { authorised_dealer: 'Authorised dealer', trueglaz: 'TrueGlaz', other: 'Somewhere else' }
 
 /**
- * How it was bought (TG-309): new or used, where from and the shop, the shutter count of a body and
+ * How it was bought (TG-309): new or used, where from and the shop, the shutter count of a body (from a photo, TG-334) and
  * notes. Shared by Add gear and Edit details. In India a maker's warranty usually needs an
  * authorised dealer's bill, which is why "where from" sits next to the warranty date.
  */
-function PurchaseFields({ acquired, setAcquired, from, setFrom, shop, setShop, shutter, setShutter, notes, setNotes, body, onFindFromPhoto, fromPhoto }: {
+function PurchaseFields({ acquired, setAcquired, from, setFrom, shop, setShop, notes, setNotes, body, onFindFromPhoto, onFile }: {
   acquired: Acquired | null; setAcquired: (v: Acquired | null) => void
   from: From | null; setFrom: (v: From | null) => void
   shop: string; setShop: (v: string) => void
-  shutter: string; setShutter: (v: string) => void
   notes: string; setNotes: (v: string) => void
   /** False when the model is known to be a lens: no shutter count to ask for. */
   body: boolean
-  /** TG-334: read the count from a photo the camera took. */
+  /** TG-334: read the count from a photo the camera took. An optional extra from us; there is no typed count. */
   onFindFromPhoto?: () => void
-  /** The count on file was read from a photo on this day. */
-  fromPhoto?: string | null
+  /** The count on file, as the Vault card shows it. */
+  onFile?: string | null
 }) {
   const t = useTheme()
   const label = (s: string) => <Txt style={{ color: t.colors.textMuted, fontSize: t.size.xs, fontWeight: t.weight.medium as never }}>{s}</Txt>
@@ -270,18 +268,16 @@ function PurchaseFields({ acquired, setAcquired, from, setFrom, shop, setShop, s
       {from && from !== 'trueglaz' && <Field label="Shop or seller (optional)" value={shop} onChangeText={setShop} />}
       {body && onFindFromPhoto && (
         <View style={{ gap: t.space.x1 }}>
-          {label('Shutter count (camera bodies, optional)')}
+          {label('Shutter count (optional)')}
+          {onFile && <Txt style={{ color: t.colors.text, fontSize: t.size.sm }}>{onFile}</Txt>}
           <Pressable onPress={onFindFromPhoto} accessibilityRole="button" accessibilityLabel="Find the shutter count from a photo"
             style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.x2, borderWidth: 1, borderColor: t.colors.accent, borderRadius: t.radius.md, paddingVertical: t.space.x3, paddingHorizontal: t.space.x3, backgroundColor: t.colors.accentSoft }}>
             <Ionicons name="camera-outline" size={18} color={t.colors.accentText} />
-            <Txt style={{ color: t.colors.accentText, fontWeight: t.weight.bold as never, flex: 1 }}>Find it from a photo</Txt>
+            <Txt style={{ color: t.colors.accentText, fontWeight: t.weight.bold as never, flex: 1 }}>{onFile ? 'Check again with a new photo' : 'Find it from a photo'}</Txt>
             <Ionicons name="chevron-forward" size={16} color={t.colors.accentText} />
           </Pressable>
         </View>
       )}
-      {body && <Field label={onFindFromPhoto ? 'Or type it in' : 'Shutter count (camera bodies, optional)'} keyboardType="number-pad" value={shutter}
-        onChangeText={(v) => setShutter(v.replace(/[^0-9]/g, ''))}
-        hint={fromPhoto ? `Read from a photo on ${fromPhoto}. Typing a different number replaces it.` : "In the camera's menu or from a shutter-count app. It helps us value a body."} />}
       <Field label="Notes (optional)" value={notes} onChangeText={setNotes} oneParagraph hint="Kept private & sealed, like the serial." />
     </>
   )
@@ -295,7 +291,6 @@ function DetailsSheet({ item, onClose, onSaved, onFindFromPhoto }: { item: Vault
   const [acquired, setAcquired] = useState<Acquired | null>(item.acquired ?? null)
   const [from, setFrom] = useState<From | null>(item.boughtFrom ?? null)
   const [shop, setShop] = useState(item.boughtFromName ?? '')
-  const [shutter, setShutter] = useState(item.shutterCount != null ? String(item.shutterCount) : '')
   const [notes, setNotes] = useState(item.notes ?? '')
   const [bill, setBill] = useState(item.bill ?? null)
   const [busy, setBusy] = useState(false)
@@ -307,7 +302,6 @@ function DetailsSheet({ item, onClose, onSaved, onFindFromPhoto }: { item: Vault
         ...(warranty ? { warrantyExpiry: warranty } : {}),
         ...(acquired ? { acquired } : {}),
         ...(from ? { boughtFrom: from, boughtFromName: from === 'trueglaz' ? '' : shop } : {}),
-        ...(shutter ? { shutterCount: Number(shutter) } : {}),
         ...(serial.trim() && serial.trim() !== (item.serial ?? '') ? { serial: serial.trim() } : {}),
         notes,
       })
@@ -323,9 +317,8 @@ function DetailsSheet({ item, onClose, onSaved, onFindFromPhoto }: { item: Vault
           : 'From your bill or warranty card.'} />
       <Field label="Serial number" placeholder="Kept private & sealed" value={serial} onChangeText={setSerial} />
       <PurchaseFields acquired={acquired} setAcquired={setAcquired} from={from} setFrom={setFrom} shop={shop} setShop={setShop}
-        shutter={shutter} setShutter={setShutter} notes={notes} setNotes={setNotes} body={item.cameraBody !== false}
-        onFindFromPhoto={item.cameraBody !== false ? onFindFromPhoto : undefined}
-        fromPhoto={item.shutterCountSource === 'photo' && item.shutterCountReadAt ? dateOnly(item.shutterCountReadAt) : null} />
+        notes={notes} setNotes={setNotes} body={item.cameraBody !== false}
+        onFindFromPhoto={item.cameraBody !== false ? onFindFromPhoto : undefined} onFile={shutterLine(item)} />
       <View style={{ gap: t.space.x1 }}>
         <Txt style={{ color: t.colors.textMuted, fontSize: t.size.xs, fontWeight: t.weight.medium as never }}>Bill</Txt>
         <FilePick itemId={item.id} kind="invoice" doc={bill} onDoc={setBill} />
@@ -354,7 +347,6 @@ function AddModal({ onClose, onAdded, onShutter }: { onClose: () => void; onAdde
   const [acquired, setAcquired] = useState<Acquired | null>(null)
   const [from, setFrom] = useState<From | null>(null)
   const [shop, setShop] = useState('')
-  const [shutter, setShutter] = useState('')
   const [notes, setNotes] = useState('')
   // After saving: the bill, which needs the item to exist first.
   const [added, setAdded] = useState<VaultItem | null>(null)
@@ -385,7 +377,6 @@ function AddModal({ onClose, onAdded, onShutter }: { onClose: () => void; onAdde
         acquired,
         boughtFrom: from,
         boughtFromName: from && from !== 'trueglaz' ? shop.trim() || null : null,
-        shutterCount: shutter ? Number(shutter) : null,
         notes: notes.trim() || null,
       })
       if (thenShutter) onShutter(it)
@@ -428,8 +419,8 @@ function AddModal({ onClose, onAdded, onShutter }: { onClose: () => void; onAdde
       <DateField label="Warranty ends" value={warranty} onChange={setWarranty} minimumDate={date || undefined} optional
         hint="From your bill or warranty card. Leave it empty and we’ll estimate it from the purchase date." />
       <PurchaseFields acquired={acquired} setAcquired={setAcquired} from={from} setFrom={setFrom} shop={shop} setShop={setShop}
-        shutter={shutter} setShutter={setShutter} notes={notes} setNotes={setNotes} body={body}
-        onFindFromPhoto={canSave && !shutter ? () => submit(true) : undefined} />
+        notes={notes} setNotes={setNotes} body={body}
+        onFindFromPhoto={canSave ? () => submit(true) : undefined} />
       <Muted size={t.size.xs}>We’ll estimate its value from our market.</Muted>
       {err && <Txt style={{ color: t.colors.bad, fontSize: t.size.sm }}>{err}</Txt>}
       <View style={{ flexDirection: 'row', gap: t.space.x2, marginTop: t.space.x2 }}>

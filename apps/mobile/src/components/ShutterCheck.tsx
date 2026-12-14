@@ -38,12 +38,10 @@ function ago(iso: string): string {
  * to the private store, the API reads the count and deletes the file. Nothing is
  * written to the Vault until the owner taps "Use".
  */
-export function ShutterCheckSheet({ item, onClose, onSaved, onTypeIt, onEditSerial }: {
+export function ShutterCheckSheet({ item, onClose, onSaved, onEditSerial }: {
   item: VaultItem
   onClose: () => void
   onSaved: (item: VaultItem) => void
-  /** Close this and open the shutter-count field to type it in. */
-  onTypeIt: () => void
   onEditSerial: () => void
 }) {
   const t = useTheme()
@@ -103,10 +101,10 @@ export function ShutterCheckSheet({ item, onClose, onSaved, onTypeIt, onEditSeri
         : s && (s.support === 'not_recorded' || s.support === 'not_yet') && !tryAnyway
           ? <Refusal icon="camera-outline" title="We can’t read the count from this camera."
               body={s.support === 'not_recorded'
-                ? `${s.modelLabel} does not record its shutter count in photos. Enter it by hand — an authorised service centre can read it for you.`
-                : `We cannot read the count from ${s.modelLabel} photos yet. Enter it by hand for now.`}>
-              <Button label="Enter it by hand" onPress={onTypeIt} />
-              <Button label="Try a photo anyway" variant="ghost" onPress={() => setTryAnyway(true)} />
+                ? `${s.modelLabel} does not record its shutter count in photos, so we cannot read it.`
+                : `We cannot read the count from ${s.modelLabel} photos yet.`}>
+              <Button label="Close" onPress={close} />
+              {s.support === 'not_yet' && <Button label="Try a photo anyway" variant="ghost" onPress={() => setTryAnyway(true)} />}
             </Refusal>
           : <Intro support={s} onChoose={choose} />)}
 
@@ -137,7 +135,6 @@ export function ShutterCheckSheet({ item, onClose, onSaved, onTypeIt, onEditSeri
             title={TITLES[step.check.status]} body={step.check.message}>
             <Button label={step.check.status === 'too_old' ? 'Choose a newer photo' : 'Choose another file'} onPress={choose} />
             {step.check.status === 'different_camera' && step.check.serialMatches === false && <Button label="Edit the serial number" variant="ghost" onPress={onEditSerial} />}
-            {step.check.status === 'not_found' && <Button label="Enter it by hand" variant="ghost" onPress={onTypeIt} />}
           </Refusal>)}
 
       {step.kind === 'error' && (

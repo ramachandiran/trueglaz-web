@@ -166,7 +166,6 @@ function AddGearModal({ onClose, onAdded, onShutter }: { onClose: () => void; on
   const [acquired, setAcquired] = useState<'' | 'new' | 'used'>('')
   const [from, setFrom] = useState<'' | 'authorised_dealer' | 'trueglaz' | 'other'>('')
   const [shop, setShop] = useState('')
-  const [shutter, setShutter] = useState('')
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -191,7 +190,6 @@ function AddGearModal({ onClose, onAdded, onShutter }: { onClose: () => void; on
         acquired: acquired || null,
         boughtFrom: from || null,
         boughtFromName: from && from !== 'trueglaz' ? shop.trim() || null : null,
-        shutterCount: shutter ? Number(shutter) : null,
         serial: serial.trim() || null,
         costMinor,
         notes: notes.trim() || null,
@@ -246,9 +244,8 @@ function AddGearModal({ onClose, onAdded, onShutter }: { onClose: () => void; on
       <div className="vault__grid2">
         {from && from !== 'trueglaz' && <label className="vault__field"><span>Shop or seller</span>
           <input className="tg-input" value={shop} onChange={(e) => setShop(e.target.value)} placeholder="Optional" /></label>}
-        <label className="vault__field"><span>Shutter count (camera bodies)</span>
-          <input className="tg-input" inputMode="numeric" value={shutter} onChange={(e) => setShutter(e.target.value.replace(/[^0-9]/g, ''))} placeholder="Optional" />
-          {!shutter && <button type="button" className="shut__link" disabled={!canSave} onClick={() => submit(true)}>Find it from a photo</button>}</label>
+        <div className="vault__field"><span>Shutter count (optional)</span>
+          <button type="button" className="tg-button" disabled={!canSave} onClick={() => submit(true)}>Find it from a photo</button></div>
       </div>
       <label className="vault__field"><span>Notes</span>
         <input className="tg-input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" /></label>
