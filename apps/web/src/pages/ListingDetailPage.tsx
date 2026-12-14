@@ -10,6 +10,7 @@ import { buildTimeline, type RenderedReport } from '@trueglaz/core'
 import { dateOnly, dateTime, money } from '@trueglaz/core'
 import './DetailPage.css'
 import { Gallery } from '../components/Gallery'
+import { WishlistButton } from '../components/WishlistButton'
 import { usePageTitle } from '../state/usePageTitle'
 
 export function ListingDetailPage() {
@@ -156,6 +157,7 @@ export function ListingDetailPage() {
               <p className="buybox__hold tg-muted">
                 Checkout holds it for 15 minutes so nobody buys it from under you.
               </p>
+              <WishlistButton key={`${d.listing.id}:${session?.userId ?? ''}`} listingId={d.listing.id} saved={!!d.saved} />
             </>
           ) : fromOrder ? null : (
             <p className="buybox__gone">

@@ -136,6 +136,7 @@ function actionLabel(link?: string | null): string {
       const where = link?.split('#')[1]
       return where === 'identity' ? 'Open identity check' : where === 'pan' ? 'Open PAN card' : where === 'bank' ? 'Open payout account' : 'Open profile'
     }
+    case 'wishlist': return 'Open wishlist'
     case 'catalog': return 'Browse the shop'
     default: return 'Open'
   }

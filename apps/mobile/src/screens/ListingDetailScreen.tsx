@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Image, Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Ionicons from '@expo/vector-icons/Ionicons'
@@ -16,9 +17,15 @@ export function ListingDetailScreen({ route, navigation }: { route: any; navigat
   const t = useTheme()
   const insets = useSafeAreaInsets()
   const id: string = route.params.id
+  // TG-333: save it to the wishlist; we tell the buyer about price drops and if it sells.
+  const [saved, setSaved] = useState(false)
+  const [savedNote, setSavedNote] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
   const { data, error, loading, reload } = useApi(() => api.listing(id), [id])
   // The admin model pictures, shared with the web app, as the fallback photo.
   const images = useApi(() => api.modelImages(), [])
+  // A hook, so it sits above the early returns below.
+  useEffect(() => { setSaved(!!data?.saved) }, [data?.saved, id])
 
   const back = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Tabs', { screen: 'Shop' }))
   // A listing that no longer exists is not an error to the buyer: it has gone, and here is gear like it.
@@ -31,6 +38,15 @@ export function ListingDetailScreen({ route, navigation }: { route: any; navigat
   if (!data) return null
 
   const d = data
+  const toggleSaved = async () => {
+    if (saving) return
+    setSaving(true); setSavedNote(null)
+    try {
+      if (saved) { await api.removeFromWishlist(id); setSaved(false) }
+      else { await api.saveToWishlist(id); setSaved(true); setSavedNote('Added to your wishlist. We will tell you about price drops and if it sells.') }
+    } catch (e) { setSavedNote(e instanceof ApiError ? e.message : 'That did not work. Try again') }
+    finally { setSaving(false) }
+  }
   const buyable = d.listing.state === 'published'
   const stock = d.modelSlug ? images.data?.models.find((m) => m.slug === d.modelSlug)?.image : null
   const heroUrl = stock ? sizedUri(stock, 1200) : null
@@ -50,6 +66,11 @@ export function ListingDetailScreen({ route, navigation }: { route: any; navigat
           <View style={{ position: 'absolute', top: insets.top + 8, left: 16 }}>
             <RoundIcon icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />
           </View>
+          {buyable && !d.mine && (
+            <View style={{ position: 'absolute', top: insets.top + 8, right: 16 }}>
+              <RoundIcon icon={saved ? 'heart' : 'heart-outline'} label={saved ? 'Remove from wishlist' : 'Add to wishlist'} tone={saved ? 'cta' : 'raised'} onPress={toggleSaved} />
+            </View>
+          )}
           {heroUrl && (
             <View style={{ position: 'absolute', left: 16, bottom: 16, backgroundColor: 'rgba(26,46,59,0.78)', borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14 }}>
               <Txt style={{ color: '#fff', fontSize: t.size.xs, fontWeight: t.weight.medium as never }}>Model photo · not this unit</Txt>
@@ -58,6 +79,11 @@ export function ListingDetailScreen({ route, navigation }: { route: any; navigat
         </View>
 
         <View style={{ paddingHorizontal: t.space.x4, paddingTop: t.space.x4 }}>
+          {savedNote && (
+            <View accessibilityRole="alert" style={{ backgroundColor: saved ? t.colors.goodSoft : t.colors.warnSoft, borderRadius: 12, padding: 12, marginBottom: t.space.x3 }}>
+              <Txt style={{ color: t.colors.text, fontSize: t.size.sm }}>{savedNote}</Txt>
+            </View>
+          )}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.x2, flexWrap: 'wrap' }}>
             <GradeBadge code={d.listing.gradeCode} />
             {!buyable && <Chip label="Not available" />}

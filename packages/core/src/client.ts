@@ -408,6 +408,11 @@ export const api = {
   kycDocuments: (userId: string) => get<KycDocumentView[]>(`/kyc/${userId}/documents`),
   myKycDocuments: () => get<KycDocumentView[]>('/kyc/mine/documents'),
 
+  /** Gear the signed-in buyer saved, on-sale first (TG-333). */
+  wishlist: () => get<import('./types').WishlistEntry[]>('/wishlist/listings'),
+  saveToWishlist: (listingId: string) => put<void>(`/wishlist/listings/${listingId}`),
+  removeFromWishlist: (listingId: string) => del<void>(`/wishlist/listings/${listingId}`),
+
   /** The photographs on a unit that the caller is allowed to see. */
   itemMedia: (itemId: string) => get<MediaView[]>(`/items/${itemId}/media`),
   /** Staff and technicians: take a listing photograph off a unit (TG-329). */

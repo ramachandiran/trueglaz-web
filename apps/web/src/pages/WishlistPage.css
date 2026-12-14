@@ -1,0 +1,29 @@
+/* TG-333 — the wishlist page. */
+.wlp { max-width: 920px; margin: 0 auto; padding: var(--tg-space-5) var(--tg-space-4); display: grid; gap: var(--tg-space-3); }
+.wlp__title { margin: 0; }
+.wlp__lead { margin: 0; }
+.wlp__error { margin: 0; color: var(--tg-bad, #b3261e); }
+.wlp__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--tg-space-3); }
+.wlp__card { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: var(--tg-space-3); align-items: center;
+  border: 1px solid var(--tg-border); border-radius: var(--tg-radius-lg); padding: var(--tg-space-3); background: var(--tg-bg-raised); }
+.wlp__card--sold { opacity: .7; }
+.wlp__card--sold .wlp__photo { filter: grayscale(1); }
+.wlp__photo { width: 96px; }
+.wlp__name { margin: 0; font-size: var(--tg-text-lg); }
+.wlp__name a { color: inherit; text-decoration: none; }
+.wlp__name a:hover { text-decoration: underline; }
+.wlp__meta { margin: 4px 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: var(--tg-text-sm); }
+.wlp__chip { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
+.wlp__chip--drop { background: var(--tg-good-soft, #dcefe3); color: var(--tg-good, #1f7a4d); }
+.wlp__chip--gone { background: var(--tg-bg-sunken, #e6e2cf); color: var(--tg-text-muted); }
+.wlp__side { text-align: right; min-width: 0; }
+.wlp__price { margin: 0; font: 700 20px var(--tg-font-heading); }
+.wlp__was { margin-left: 8px; font-size: 13px; font-weight: 500; color: var(--tg-text-muted); }
+.wlp__saved { margin: 2px 0 0; font-size: var(--tg-text-xs); }
+.wlp__actions { margin: 6px 0 0; font-size: var(--tg-text-sm); }
+.wlp__link { background: none; border: 0; padding: 0; color: var(--tg-text-muted); text-decoration: underline; cursor: pointer; font: inherit; }
+@media (max-width: 640px) {
+  .wlp__card { grid-template-columns: 72px minmax(0, 1fr); }
+  .wlp__photo { width: 72px; }
+  .wlp__side { grid-column: 1 / -1; text-align: left; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+}
