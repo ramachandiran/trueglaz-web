@@ -137,7 +137,7 @@ export function App() {
             is let in and /admin/money is not. /admin itself is the console
             home (what used to be /today), open to staff and admin alike. */}
         <Route element={<StaffShell />}>
-          <Route path="/admin" element={<Guard need="staff"><StaffHomePage /></Guard>} />
+          <Route path="/admin" element={<ConsoleHome />} />
           <Route path="/admin/inventory" element={<Guard need="staff"><InventoryDashboard /></Guard>} />
           <Route path="/admin/units/:id" element={<Guard need="ops"><UnitPage /></Guard>} />
           <Route path="/admin/operations" element={<Guard need="ops"><OpsPage /></Guard>} />
@@ -153,7 +153,8 @@ export function App() {
           <Route path="/admin/orders" element={<Guard need="ops"><BuyerOrdersPage /></Guard>} />
           <Route path="/admin/returns" element={<Guard need="ops"><ReturnsRedirect /></Guard>} />
           <Route path="/admin/returns/:lineId" element={<Guard need="ops"><ReturnsPage /></Guard>} />
-          <Route path="/admin/fulfilment" element={<Guard need="staff"><FulfilmentRedirect /></Guard>} />
+          {/* Only a redirect to Buyer orders, which technicians may open too (TG-337). */}
+          <Route path="/admin/fulfilment" element={<Guard need="ops"><FulfilmentRedirect /></Guard>} />
           <Route path="/admin/fulfilment/:lineId" element={<Guard need="staff"><FulfilmentRecordPage /></Guard>} />
           <Route path="/admin/insurance" element={<Guard need="staff"><InsuranceDeskPage /></Guard>} />
           <Route path="/admin/insurance/:id" element={<Guard need="staff"><InsuranceDeskPage /></Guard>} />
@@ -201,6 +202,17 @@ export function App() {
  * A unit's address (TG-276): team members get the console page, sellers keep their
  * own. Old links and notifications all point here, so they keep working.
  */
+/**
+ * The console's front door. The Control room is for staff and admins; a technician's work starts
+ * at Seller intake, so /admin (a bookmark, a breadcrumb, an old link) takes them there instead of
+ * to "You do not have access" (TG-337).
+ */
+function ConsoleHome() {
+  const { session } = useSession()
+  if (!isStaff(session) && isOps(session)) return <Navigate to="/admin/operations" replace />
+  return <Guard need="staff"><StaffHomePage /></Guard>
+}
+
 function ItemRoute() {
   const { session } = useSession()
   const { id = '' } = useParams()
