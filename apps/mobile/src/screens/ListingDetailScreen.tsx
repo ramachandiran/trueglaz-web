@@ -66,11 +66,6 @@ export function ListingDetailScreen({ route, navigation }: { route: any; navigat
           <View style={{ position: 'absolute', top: insets.top + 8, left: 16 }}>
             <RoundIcon icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />
           </View>
-          {buyable && !d.mine && (
-            <View style={{ position: 'absolute', top: insets.top + 8, right: 16 }}>
-              <RoundIcon icon={saved ? 'heart' : 'heart-outline'} label={saved ? 'Remove from wishlist' : 'Add to wishlist'} tone={saved ? 'cta' : 'raised'} onPress={toggleSaved} />
-            </View>
-          )}
           {heroUrl && (
             <View style={{ position: 'absolute', left: 16, bottom: 16, backgroundColor: 'rgba(26,46,59,0.78)', borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14 }}>
               <Txt style={{ color: '#fff', fontSize: t.size.xs, fontWeight: t.weight.medium as never }}>Model photo · not this unit</Txt>
@@ -175,11 +170,17 @@ export function ListingDetailScreen({ route, navigation }: { route: any; navigat
             <Pill block variant="ghost" label="Your listing · Manage it"
               onPress={() => d.myItemId ? navigation.navigate('SellerItem', { id: d.myItemId }) : navigation.navigate('Tabs', { screen: 'Sell' })} />
           ) : (
-            <Pill block label={`Buy this one · ${money(d.listing.priceMinor, d.listing.currency)}`}
-              onPress={() => navigation.navigate('Checkout', {
-                listingId: d.listing.id, title: d.listing.title.split('·')[0].trim(),
-                priceMinor: d.listing.priceMinor, currency: d.listing.currency,
-              })} />
+            // Wishlist sits beside Buy, labelled, so it is found (TG-335).
+            <View style={{ flexDirection: 'row', gap: t.space.x2 }}>
+              <Pill variant="ghost" icon={saved ? 'heart' : 'heart-outline'} label={saved ? 'Saved' : 'Wishlist'} onPress={toggleSaved} />
+              <View style={{ flex: 1 }}>
+                <Pill block label={`Buy · ${money(d.listing.priceMinor, d.listing.currency)}`}
+                  onPress={() => navigation.navigate('Checkout', {
+                    listingId: d.listing.id, title: d.listing.title.split('·')[0].trim(),
+                    priceMinor: d.listing.priceMinor, currency: d.listing.currency,
+                  })} />
+              </View>
+            </View>
           )}
         </View>
       )}

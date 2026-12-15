@@ -151,7 +151,14 @@ export function VaultScreen() {
                   onQuote={() => setInsuring({ item, what: 'quote' })}
                   onAddPolicy={() => setInsuring({ item, what: 'policy' })}
                   onClaimHelp={() => setInsuring({ item, what: 'claim' })} />
-                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: t.space.x2, marginTop: t.space.x3 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: t.space.x2, marginTop: t.space.x3 }}>
+                  {/* TG-335: the shutter check on the card itself, not only inside Edit details. */}
+                  {item.cameraBody !== false && (
+                    <View style={{ marginRight: 'auto' }}>
+                      <Pill small variant="ghost" icon="aperture-outline" onPress={() => setShutterFor(item)}
+                        label={item.shutterCountSource === 'photo' ? 'Check shutter again' : 'Find shutter count'} />
+                    </View>
+                  )}
                   <RoundIcon icon="create-outline" label={`Edit details of ${item.modelLabel}`} onPress={() => setWarrantyFor(item)} size={34} />
                   <RoundIcon icon="trash-outline" label={`Remove ${item.modelLabel}`} onPress={() => remove(item)} size={34} />
                 </View>
