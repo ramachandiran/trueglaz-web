@@ -59,7 +59,11 @@ export const ICONS = {
   history: 'M3 12a9 9 0 1 0 9-9 9.8 9.8 0 0 0-6.7 2.7L3 8M3 3v5h5M12 7v5l4 2',
 } as const
 
-type NavItem = { to: string; end?: boolean; label: string; icon: string; count?: number; hot?: boolean; hint?: string }
+type NavItem = {
+  to: string; end?: boolean; label: string; icon: string; count?: number; hot?: boolean; hint?: string
+  /** Record pages that belong to this item but live under another path (TG-336). */
+  also?: string[]
+}
 
 /**
  * The sections, in sidebar order, each gated by what the signed-in user can reach (TG-323).
@@ -82,7 +86,7 @@ function sections(staff: boolean, admin: boolean, n: (key: string) => number, un
         // Each count is the one the page opens on, so the badge and the first
         // tab you see always say the same number.
         { to: '/admin/operations', label: 'Seller intake', hint: 'Gear coming in, until it is on sale', icon: ICONS.operations, count: n('submissions') },
-        { to: '/admin/orders', label: 'Buyer orders', hint: 'From payment to a closed sale', icon: ICONS.fulfilment, count: n('to_dispatch') + n('returns_new'), hot: n('returns_new') > 0 },
+        { to: '/admin/orders', also: ['/admin/returns', '/admin/fulfilment'], label: 'Buyer orders', hint: 'From payment to a closed sale', icon: ICONS.fulfilment, count: n('to_dispatch') + n('returns_new'), hot: n('returns_new') > 0 },
         staff && { to: '/admin/people', label: 'People', icon: ICONS.people, count: n('selling') },
       ].filter(Boolean) as NavItem[],
     },
@@ -96,7 +100,7 @@ function sections(staff: boolean, admin: boolean, n: (key: string) => number, un
     {
       label: 'Stock & money',
       items: [
-        staff && { to: '/admin/inventory', label: 'Inventory', hint: 'Every unit, wherever it is', icon: ICONS.inventory },
+        staff && { to: '/admin/inventory', also: ['/admin/units'], label: 'Inventory', hint: 'Every unit, wherever it is', icon: ICONS.inventory },
         admin && { to: '/admin/money', label: 'Money', icon: ICONS.money },
         admin && { to: '/admin/balance-sheet', label: 'Balance sheet', icon: ICONS.balance },
       ].filter(Boolean) as NavItem[],
@@ -104,7 +108,7 @@ function sections(staff: boolean, admin: boolean, n: (key: string) => number, un
     {
       label: 'System',
       items: [
-        admin && { to: '/admin/audit', label: 'Audit', icon: ICONS.audit },
+        admin && { to: '/admin/audit', label: 'Audit log', icon: ICONS.audit },
         admin && { to: '/admin/settings', label: 'Settings', icon: ICONS.settings },
       ].filter(Boolean) as NavItem[],
     },
@@ -114,9 +118,9 @@ function sections(staff: boolean, admin: boolean, n: (key: string) => number, un
 /** The current section's name, for a screen that does not name itself. */
 function titleFor(pathname: string): string {
   const map: [string, string][] = [
-    ['/admin/inventory', 'Inventory'], ['/admin/operations', 'Seller intake'], ['/admin/requests', 'Buyer requests'], ['/admin/returns', 'Buyer orders'],
+    ['/admin/inventory', 'Inventory'], ['/admin/units', 'Inventory'], ['/admin/operations/inspect', 'Inspection'], ['/admin/operations', 'Seller intake'], ['/admin/requests', 'Buyer requests'], ['/admin/returns', 'Buyer orders'],
     ['/admin/orders', 'Buyer orders'], ['/admin/fulfilment', 'Buyer orders'], ['/admin/notifications', 'Notifications'], ['/admin/insurance', 'Insurance desk'], ['/admin/people', 'People'], ['/admin/money', 'Money'],
-    ['/admin/balance-sheet', 'Balance sheet'], ['/admin/audit', 'Audit'], ['/admin/settings', 'Settings'],
+    ['/admin/balance-sheet', 'Balance sheet'], ['/admin/audit', 'Audit log'], ['/admin/settings', 'Settings'], ['/admin/models', 'Settings'],
   ]
   for (const [p, label] of map) if (pathname.startsWith(p)) return label
   return 'Control room'
@@ -257,7 +261,7 @@ export function StaffShell() {
                   <div id={id} className="staff-side__items" hidden={!open}>
                     {g.items.map((it) => (
                       <NavLink key={it.to} to={it.to} end={it.end} title={collapsed ? it.label : undefined}
-                        className={({ isActive }) => `staff-side__link${isActive ? ' staff-side__link--on' : ''}`}>
+                        className={({ isActive }) => `staff-side__link${isActive || it.also?.some((p) => pathname.startsWith(p)) ? ' staff-side__link--on' : ''}`}>
                         <span className="staff-side__ic"><Icon d={it.icon} /></span>
                         <span className="staff-side__label">{it.label}{it.hint && <small className="staff-side__hint">{it.hint}</small>}</span>
                         {!!it.count && <span className={`staff-side__count${it.hot ? ' staff-side__count--hot' : ''}`}>{it.count}</span>}
