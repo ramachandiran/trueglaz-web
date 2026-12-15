@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, dateTime, gradeStaffText, useGrades, money, relative, STATE_LABELS, useApi, isStaff, useSession, type ChecklistItem, type MediaView } from '@trueglaz/core'
 import { ErrorNote, GradeBadge, Loading, SeverityBadge } from '../components/ui'
 import { PhotoUpload } from '../components/PhotoUpload'
@@ -129,7 +129,14 @@ export function InspectPage() {
   if (item.loading || reports.loading) return <Loading label="Loading inspection" />
   if (item.error) return <ErrorNote error={item.error} onRetry={item.reload} />
   if (!item.data) return null
-  if (!report) return <ErrorNote error={new Error('No inspection has been started for this item')} />
+  // Not an error: the unit simply has not reached the bench yet (TG-337).
+  if (!report) return (
+    <div className="tg-card ui-empty" role="status">
+      <strong>No inspection yet</strong>
+      <p className="tg-muted ui-empty__hint">This unit has not been put on the bench. It is inspected once it has been received.</p>
+      <Link className="tg-button" to={`/admin/units/${itemId}`}>Open the unit</Link>
+    </div>
+  )
 
   const required = (questions.data ?? []).filter((q) => q.isMandatory).length
   const submitted = report.submittedAt != null

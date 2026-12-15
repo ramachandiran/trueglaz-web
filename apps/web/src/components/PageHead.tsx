@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { isStaff, useSession } from '@trueglaz/core'
 import { useConsoleTitle } from './consoleTitle'
 import { Icon, ICONS } from './StaffShell'
 
@@ -19,49 +20,70 @@ export interface PageHeadProps {
   actions?: ReactNode
 }
 
+type Crumb = { label: string; to?: string }
+
+// Console areas only staff and admins can open: a technician sees these crumbs as plain text.
+const STAFF_ONLY = ['/admin/inventory', '/admin/people', '/admin/insurance', '/admin/requests', '/admin/fulfilment', '/admin/money', '/admin/settings', '/admin/audit', '/admin/balance-sheet']
+
+/**
+ * The trail as this person can follow it (TG-337). The Control room and the staff-only lists
+ * are not a technician's to open, so their trail starts at Seller intake, their home, and leaves
+ * out the steps that would answer "You do not have access".
+ */
+function useCrumbs(crumbs: Crumb[] | undefined): Crumb[] | undefined {
+  const { session } = useSession()
+  if (!crumbs || isStaff(session)) return crumbs
+  const out = crumbs
+    // A step they cannot open is left out rather than shown as a dead end.
+    .filter((c) => !(c.to && STAFF_ONLY.some((p) => c.to!.startsWith(p))))
+    .map((c) => (c.to === '/admin' ? { label: 'Seller intake', to: '/admin/operations' } : c))
+  // "Seller intake › Seller intake" when the page itself is Seller intake.
+  return out.filter((c, i) => i === 0 || c.label !== out[i - 1].label)
+}
+
+function CrumbTrail({ crumbs, className }: { crumbs: Crumb[]; className: string }) {
+  return (
+    <nav className={className} aria-label="Breadcrumb">
+      <ol>
+        {crumbs.map((c, i) => {
+          const last = i === crumbs.length - 1
+          return (
+            <li key={i}>
+              {c.to && !last ? <Link to={c.to}>{c.label}</Link> : <span aria-current={last ? 'page' : undefined}>{c.label}</span>}
+              {!last && <Icon d={ICONS.chevron} />}
+            </li>
+          )
+        })}
+      </ol>
+    </nav>
+  )
+}
+
 export function PageHead(props: PageHeadProps) {
   useConsoleTitle(typeof props.title === 'string' ? props.title : '', undefined, true)
   return <PageHeadView {...props} />
 }
 
 /** Only the breadcrumb, for a page whose heading is its own header card (TG-266). */
-export function PageCrumbs({ crumbs, named }: { crumbs: { label: string; to?: string }[]; named?: boolean }) {
-  useConsoleTitle(crumbs[crumbs.length - 1]?.label ?? '', undefined, true)
+export function PageCrumbs({ crumbs: given, named }: { crumbs: Crumb[]; named?: boolean }) {
+  useConsoleTitle(given[given.length - 1]?.label ?? '', undefined, true)
+  const crumbs = useCrumbs(given) ?? given
   return (
     <>
     {/* A record that has not loaded (or is gone) has no header card yet, so the page still needs its one h1. */}
     {named && <h1 className="tg-visually-hidden">{crumbs[crumbs.length - 1]?.label}</h1>}
-    <nav className="c-crumbs orr__crumbs" aria-label="Breadcrumb">
-      <ol>
-        {crumbs.map((c, i) => (
-          <li key={i}>
-            {c.to ? <Link to={c.to}>{c.label}</Link> : <span aria-current="page">{c.label}</span>}
-            {i < crumbs.length - 1 && <Icon d={ICONS.chevron} />}
-          </li>
-        ))}
-      </ol>
-    </nav>
+    <CrumbTrail crumbs={crumbs} className="c-crumbs orr__crumbs" />
     </>
   )
 }
 
 /** The heading itself, for the shell to draw on a screen's behalf. */
-export function PageHeadView({ title, subtitle, crumbs, badge, actions }: PageHeadProps) {
+export function PageHeadView({ title, subtitle, crumbs: given, badge, actions }: PageHeadProps) {
+  const crumbs = useCrumbs(given)
   return (
     <div className="c-head">
       <div className="c-head__text">
-        {crumbs && crumbs.length > 0 && (
-          <nav className="c-crumbs" aria-label="Breadcrumb">
-            <ol>
-              {crumbs.map((c, i) => (
-                <li key={i}>
-                  {c.to ? <Link to={c.to}>{c.label}</Link> : <span aria-current="page">{c.label}</span>}
-                  {i < crumbs.length - 1 && <Icon d={ICONS.chevron} />}
-                </li>
-              ))}
-            </ol>
-          </nav>
-        )}
+        {crumbs && crumbs.length > 0 && <CrumbTrail crumbs={crumbs} className="c-crumbs" />}
         <h1 className="c-head__title">{title}{badge}</h1>
         {subtitle && <p className="c-head__sub">{subtitle}</p>}
       </div>

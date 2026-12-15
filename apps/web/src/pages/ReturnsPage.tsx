@@ -127,7 +127,8 @@ export function ReturnsPage() {
     const r = rows.find((x) => x.orderLineId === lineId)
     const crumbs = [
       { label: 'Control room', to: '/admin' },
-      { label: 'Returns', to: r ? `/admin/orders?tab=returns&stage=${SETTLED.includes(r.case.state) ? 'settled' : r.case.state}` : '/admin/orders?tab=returns' },
+      // Returns is a tab of Buyer orders, which is what the sidebar and the tab title say (TG-337).
+      { label: 'Buyer orders', to: r ? `/admin/orders?tab=returns&stage=${SETTLED.includes(r.case.state) ? 'settled' : r.case.state}` : '/admin/orders?tab=returns' },
       { label: r ? `Order ${r.orderNumber}` : 'Return' },
     ]
     if (all.loading && !all.data) return <><PageCrumbs crumbs={crumbs} named /><Loading label="Loading the return" /></>
