@@ -176,6 +176,7 @@ export function App() {
             <Route path="team" element={<Navigate to="/admin/people/team" replace />} />
             <Route path="security" element={<SettingsGroupPage key="security" group="security" />} />
             <Route path="notifications" element={<SettingsGroupPage key="notifications" group="notifications" />} />
+            <Route path="app" element={<SettingsGroupPage key="app" group="app" />} />
             <Route path="models" element={<AdminModelsPage />} />
           </Route>
           <Route path="/admin/models" element={<Navigate to="/admin/settings/models" replace />} />

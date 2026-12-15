@@ -45,6 +45,9 @@ import { InAppBanner, noteInbox, resetInbox } from './src/components/InAppBanner
 import { DialogHost } from './src/components/Confirm'
 import { OfflineGate, useOfflineGate } from './src/components/OfflineGate'
 import * as Network from 'expo-network'
+import * as WebBrowser from 'expo-web-browser'
+import { UpdateGate, UpdateBanner } from './src/components/UpdateGate'
+import { useAppUpdate } from './src/state/useAppUpdate'
 
 const navRef = createNavigationContainerRef<any>()
 
@@ -206,16 +209,23 @@ function Routes() {
   useEffect(() => { if (!session) resetInbox() }, [session])
   useConnectivity()
   const offline = useOfflineGate()
+  // A version of the app the server no longer supports is stopped at one page; a newer one gets a reminder (TG-340).
+  const update = useAppUpdate()
   if (!ready) return <View style={{ flex: 1, backgroundColor: t.colors.bg }}><Loading /></View>
   return (
     <NavigationContainer theme={navTheme} ref={navRef}>
       <StatusBar style={t.name === 'dark' ? 'light' : 'dark'} />
       {/* Offline, the screens stay mounted (so typing is kept) but are hidden from screen readers too (TG-157). */}
-      <View style={{ flex: 1 }} importantForAccessibility={offline ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={offline}>
+      <View style={{ flex: 1 }} importantForAccessibility={offline || update.block ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={offline || update.block}>
         {session ? <AppStack /> : <AuthStack />}
         {session && !offline && <InAppBanner navRef={navRef as never} />}
+        {session && !offline && !update.block && update.remind && <UpdateBanner latest={update.latest} storeUrl={update.storeUrl} os={update.os} onClose={update.close} />}
       </View>
       <OfflineGate shown={offline} />
+      {update.block && (
+        <UpdateGate current={update.current} required={update.required} storeUrl={update.storeUrl} os={update.os}
+          onPrivacy={() => { WebBrowser.openBrowserAsync(`${API_ORIGIN.replace(/\/$/, '')}/privacy`).catch(() => {}) }} />
+      )}
       <DialogHost />
     </NavigationContainer>
   )

@@ -28,6 +28,21 @@ export type UploadTarget = { ownerType: 'item' | 'order' | 'kyc' | 'model'; owne
 const SESSION_KEY = 'trueglaz.session'
 
 let session: Session | null = null
+/**
+ * What the phone app is, sent with every request so the server can refuse an
+ * outdated copy a payment (TG-340). The website never sets it.
+ */
+let clientInfo: { platform: 'ios' | 'android'; version: string } | null = null
+export function setClientInfo(info: { platform: 'ios' | 'android'; version: string } | null) {
+  clientInfo = info
+}
+
+/** Told when the server answers 426: this version of the app may no longer place or pay for an order. */
+let onUpdate: (() => void) | null = null
+export function onUpdateRequired(handler: (() => void) | null) {
+  onUpdate = handler
+}
+
 let onExpired: (() => void) | null = null
 
 export const currentSession = (): Session | null => session
@@ -190,6 +205,7 @@ async function request<T>(endpoint: string, init?: RequestInit): Promise<T> {
         Accept: 'application/json',
         ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
         ...(session ? { Authorization: `Bearer ${session.token}` } : {}),
+        ...(clientInfo ? { 'X-App-Platform': clientInfo.platform, 'X-App-Version': clientInfo.version } : {}),
         ...(init?.headers as Record<string, string> | undefined),
       },
     })
@@ -223,6 +239,9 @@ async function request<T>(endpoint: string, init?: RequestInit): Promise<T> {
       void saveSession(null)
       onExpired?.()
     }
+
+    // This copy of the app is too old to take a payment: the app puts up its update page.
+    if (res.status === 426 && code === 'app_update_required') onUpdate?.()
 
     throw new ApiError(res.status, detail, code)
   }

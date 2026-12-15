@@ -1495,6 +1495,8 @@ export interface Meta {
     address?: string | null; gstin?: string | null
     grievanceOfficerName?: string | null; grievanceOfficerTitle?: string | null
   } | null
+  /** Which phone-app versions may be used, per platform; empty means no rule (TG-340). */
+  app?: { ios: import('./appVersion').AppVersionRules; android: import('./appVersion').AppVersionRules }
 }
 
 

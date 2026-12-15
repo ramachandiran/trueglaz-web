@@ -16,6 +16,7 @@ export const SETTINGS_PAGES = [
   { to: 'models', label: 'Model photos', end: false, group: 'Business', icon: ICONS.image, blurb: 'A picture for each model' },
   { to: 'security', label: 'Sign-in & security', end: false, group: 'System', icon: ICONS.lock, blurb: 'Sign-in codes and sessions' },
   { to: 'notifications', label: 'Notifications', end: false, group: 'System', icon: ICONS.bell, blurb: 'Email, WhatsApp and sender' },
+  { to: 'app', label: 'App versions', end: false, group: 'System', icon: ICONS.device, blurb: 'Oldest and newest phone app' },
 ] as const
 
 export type SettingsPageKey = (typeof SETTINGS_PAGES)[number]['to']
