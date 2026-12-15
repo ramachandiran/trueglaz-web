@@ -28,7 +28,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/refund-policy/, 'Returns and refund policy'],
   [/^\/sign-in/, 'Sign in'],
   [/^\/kyc\/digilocker/, 'Identity check'],
-  [/^\/sell\/manage/, 'Your gear with us'],
+  [/^\/sell\/manage/, 'Selling workspace'],
   [/^\/sell\/new/, 'Consign an item'],
   [/^\/sell\/.+/, 'Your submission'],
   [/^\/sell$/, 'Selling'],

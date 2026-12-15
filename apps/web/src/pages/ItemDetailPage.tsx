@@ -132,9 +132,9 @@ export function ItemDetailPage() {
           </span>
         </div>
         <p className="detail__blurb tg-muted">
-          {STATE_BLURBS[item.currentState] ?? `Currently ${STATE_LABELS[item.currentState] ?? item.currentState}.`}
+          {(!isStaff(session) && SELLER_BLURBS[item.currentState]) || STATE_BLURBS[item.currentState] || `Currently ${STATE_LABELS[item.currentState] ?? item.currentState}.`}
         </p>
-        <Timeline steps={steps} orientation="horizontal" reasons={reasonLabel} />
+        <Timeline steps={steps} orientation="horizontal" reasons={reasonLabel} actorLabel={(r) => actorLabel(r, isStaff(session))} />
 
         {/* Only while the unit is anywhere near a bench. On a listed or sold
             item it is a question nobody is asking. */}
@@ -160,13 +160,17 @@ export function ItemDetailPage() {
 
         {/* The move out of the current state is the only question anyone has
             while looking at the line, so the buttons live on it. */}
-        <NextActions
-          itemId={id}
-          currentState={item.currentState}
-          nextLegalStates={nextLegalStates}
-          onDone={() => { reload(); report.reload() }}
-          suppressEmptyNote={!!pendingApproval}
-        />
+        {/* The legal moves are staff work; a seller only ever saw "the seller decides this"
+            beside "Nothing here is yours to do" (TG-338). Their own steps have their own panels. */}
+        {isStaff(session) && (
+          <NextActions
+            itemId={id}
+            currentState={item.currentState}
+            nextLegalStates={nextLegalStates}
+            onDone={() => { reload(); report.reload() }}
+            suppressEmptyNote={!!pendingApproval}
+          />
+        )}
 
         {/* TG-227: the owner can lower the price to sell faster. */}
         {session?.userId === item.sellerUserId && item.currentState === 'LISTED' && (
@@ -198,7 +202,7 @@ export function ItemDetailPage() {
           </span>
         </div>
         <p className="tg-muted detail__blurb">
-          Append-only, newest first. The current state is only a cache of this.
+          Every step so far, newest first.
         </p>
         <ul className="detail__history" tabIndex={0} aria-label="Item history">
           {[...history].reverse().map((h) => (
@@ -208,7 +212,7 @@ export function ItemDetailPage() {
                 <strong>{STATE_LABELS[h.toState] ?? h.toState}</strong>
               </span>
               <span className="tg-muted detail__history-meta">
-                {h.actorRole ?? 'System'} · {dateTime(h.occurredAt)}
+                {actorLabel(h.actorRole, isStaff(session))} · {dateTime(h.occurredAt)}
                 {h.reasonCode ? ` · ${reasonLabel[h.reasonCode] ?? h.reasonCode}` : ''}
               </span>
               {/* The whole point of demanding a note on a reversal is that
@@ -222,7 +226,7 @@ export function ItemDetailPage() {
       <section className="tg-card detail__section">
         <h2 className="detail__section-title">Disclosed defects</h2>
         {defects.length === 0 ? (
-          <p className="tg-muted">The inspection found nothing to disclose.</p>
+          <p className="tg-muted">{inspections.length > 0 ? 'The inspection found nothing to disclose.' : 'Not inspected yet. Anything we find will be listed here.'}</p>
         ) : (
           <ul className="detail__list detail__list--grid">
             {defects.map((d) => (
@@ -317,4 +321,34 @@ function Figure({ label, value }: { label: string; value: ReactNode }) {
       <span className="detail__figure-value">{value}</span>
     </div>
   )
+}
+
+/** Who made a move, in the reader's terms: staff see roles, a seller sees "You" and "TrueGlaz" (TG-338). */
+function actorLabel(role: string | null | undefined, staff: boolean): string {
+  if (staff) return role ?? 'System'
+  if (role === 'User') return 'You'
+  return 'TrueGlaz'
+}
+
+/** Where the item is, said to the seller who owns it rather than about them (TG-338). */
+const SELLER_BLURBS: Record<string, string> = {
+  DRAFT: 'You have started this submission but not sent it yet.',
+  SUBMITTED: 'Sent to TrueGlaz. We are reviewing it and will tell you how to send it in.',
+  PRE_APPROVED: 'Approved. Send it in with the courier label before the ship-by date.',
+  IN_TRANSIT_INBOUND: 'With the courier, on its way to us.',
+  RECEIVED: 'With us and stored safely.',
+  AWAITING_INSPECTION: 'Waiting for a technician to inspect it.',
+  IN_INSPECTION: 'A technician is inspecting it now.',
+  GRADED: 'Inspected and graded.',
+  PRICE_PROPOSED: 'We have priced it.',
+  AWAITING_SELLER_APPROVAL: 'We need your answer on the price.',
+  LISTED: 'On sale in the shop.',
+  RESERVED: 'A buyer is checking out.',
+  SOLD: 'Sold. The buyer\'s payment is held until they accept it.',
+  DISPATCHED: 'On its way to the buyer.',
+  DELIVERED: 'Delivered. The buyer has a few days to check it.',
+  ACCEPTED: 'The buyer accepted it. Your payout is on its way.',
+  QUARANTINED: 'On hold. We will contact you.',
+  SELLER_DECLINED: 'You turned down the price.',
+  INSPECTION_FAILED: 'It did not pass inspection.',
 }
