@@ -64,6 +64,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/admin\/settings\/security/, 'Sign-in & security · Settings'],
   [/^\/admin\/settings\/notifications/, 'Notifications · Settings'],
   [/^\/admin\/settings\/models/, 'Model photos · Settings'],
+  [/^\/admin\/settings\/app/, 'App versions · Settings'],
   [/^\/admin\/settings/, 'Settings · Console'],
   [/^\/admin\/models/, 'Model photos · Settings'],
   [/^\/admin$/, 'Control room · Console'],

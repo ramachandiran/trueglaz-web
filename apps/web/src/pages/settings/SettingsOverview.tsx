@@ -31,6 +31,7 @@ export function SettingsOverview() {
     catalogue: [['Models', models.data ? String(models.data.counts.total) : '—']],
     models: [['With a photograph', models.data ? `${models.data.counts.photo} of ${models.data.counts.total}` : '—']],
     security: [['Sign-in code valid for', v('otp_ttl_seconds')], ['Stay signed in for', v('session_ttl_days')]],
+    app: [['iPhone minimum', limit(s.get('app_min_version_ios'))], ['Android minimum', limit(s.get('app_min_version_android'))]],
     notifications: [['Email updates', onOff(s.get('notify_email_enabled'))], ['WhatsApp updates', onOff(s.get('notify_whatsapp_enabled'))]],
   }
 
@@ -76,6 +77,9 @@ export function SettingsOverview() {
     </section>
   )
 }
+
+/** The oldest app version that may be used; empty means no rule, and a dash until the setting has loaded. */
+function limit(s?: PlatformSetting) { return !s ? '—' : s.value || 'No limit' }
 
 function onOff(s?: PlatformSetting) { return !s ? '—' : s.value === 'true' ? 'On' : 'Off' }
 

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, ApiError, dateTime, useApi, type PlatformSetting } from '@trueglaz/core'
 import { ErrorNote, Loading } from '../../components/ui'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { readable, SettingRow, shownValue, storedValue } from './SettingRow'
 import { SectionHead } from './SettingsLayout'
+import { AppVersionsRows } from './AppVersionsRows'
 import { Icon, ICONS } from '../../components/StaffShell'
 
 const COPY: Record<string, { title: string; lede: string }> = {
@@ -20,6 +21,10 @@ const COPY: Record<string, { title: string; lede: string }> = {
     title: 'Sign-in & security',
     lede: 'Sign-in codes and sessions. Loosening these makes accounts easier to break into; tightening them makes sign-in harder for real people on shared networks.',
   },
+  app: {
+    title: 'App versions',
+    lede: 'Set the oldest version of the phone app that may be used. Anyone below it is stopped at an update page and cannot place or pay for an order; anyone below the latest sees a reminder they can close. The website is always the latest and is not affected.',
+  },
   notifications: {
     title: 'Notifications',
     lede: 'Sellers and buyers always see events in the app. Switch on email or WhatsApp to send the same updates over those channels too, and set the sender they come from. The sending credentials themselves (the verified email identity, the WhatsApp provider) are configured on the server.',
@@ -27,7 +32,7 @@ const COPY: Record<string, { title: string; lede: string }> = {
 }
 
 /** One group of settings, with its recent changes underneath. */
-export function SettingsGroupPage({ group }: { group: 'selling' | 'payouts' | 'security' | 'notifications' }) {
+export function SettingsGroupPage({ group }: { group: 'selling' | 'payouts' | 'security' | 'notifications' | 'app' }) {
   const rows = useApi(() => api.adminSettings(), [])
   const changes = useApi(() => api.settingHistory(), [])
   const mine = useMemo(() => (rows.data ?? []).filter((s) => s.groupCode === group), [rows.data, group])
@@ -44,7 +49,8 @@ export function SettingsGroupPage({ group }: { group: 'selling' | 'payouts' | 's
       {rows.loading && !rows.data && <Loading label="Loading settings" />}
       {rows.error && <ErrorNote error={rows.error} onRetry={rows.reload} />}
       <div className="st__cols">
-        <StagedSettings settings={mine} onSaved={() => { rows.reload(); changes.reload() }} />
+        <StagedSettings settings={mine} onSaved={() => { rows.reload(); changes.reload() }}
+          renderRows={group === 'app' ? (ctx) => <AppVersionsRows settings={mine} ctx={ctx} /> : undefined} />
         <aside className="st__card st__rail" aria-label="Recent changes">
           <div className="st__card-head"><h3>Recent changes</h3>{lastAt && <span className="st__muted">{dateTime(lastAt)}</span>}</div>
           {recent.length === 0 ? <p className="st__muted">Nothing changed here yet.</p> : (
@@ -77,7 +83,11 @@ export function SettingsGroupPage({ group }: { group: 'selling' | 'payouts' | 's
  * before → after, saves them together and leaves any the server refused on
  * its row with the reason. Leaving the page with changes staged asks first.
  */
-export function StagedSettings({ settings: mine, onSaved, bare = false }: { settings: PlatformSetting[]; onSaved: () => void; bare?: boolean }) {
+export function StagedSettings({ settings: mine, onSaved, bare = false, renderRows }: {
+  settings: PlatformSetting[]; onSaved: () => void; bare?: boolean
+  /** A page with its own arrangement of the rows (App versions) draws them; staging, the bar and saving stay here. */
+  renderRows?: (ctx: { valueOf: (s: PlatformSetting) => string; stage: (s: PlatformSetting, v: string) => void; errors: Record<string, string> }) => ReactNode
+}) {
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [review, setReview] = useState(false)
@@ -141,9 +151,11 @@ export function StagedSettings({ settings: mine, onSaved, bare = false }: { sett
   return (
     <div className={dirty ? 'st__staged' : undefined}>
       {notice && !dirty && <p className="st__ok st__notice" role="status">{notice}</p>}
-      <div className={bare ? undefined : 'st__card'}>
-        {mine.map((s) => <SettingRow key={s.key} s={s} value={valueOf(s)} onChange={(v) => stage(s, v)} error={errors[s.key]} />)}
-      </div>
+      {renderRows ? renderRows({ valueOf, stage, errors }) : (
+        <div className={bare ? undefined : 'st__card'}>
+          {mine.map((s) => <SettingRow key={s.key} s={s} value={valueOf(s)} onChange={(v) => stage(s, v)} error={errors[s.key]} />)}
+        </div>
+      )}
 
       {dirty && (
         <div className="st__bar" role="region" aria-label="Unsaved changes">
