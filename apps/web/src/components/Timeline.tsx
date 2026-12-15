@@ -9,6 +9,8 @@ interface Props {
   orientation?: 'horizontal' | 'vertical'
   /** Reason codes by code, so a node can print the words rather than ist_grading_error. */
   reasons?: Record<string, string>
+  /** Who made a move, in the reader's words; staff see the raw role (TG-338). */
+  actorLabel?: (role: string) => string
 }
 
 /**
@@ -18,7 +20,7 @@ interface Props {
  * reads at a glance before any label is read. Colour never carries meaning on
  * its own — each node also has a distinct glyph and its status in text.
  */
-export function Timeline({ steps, orientation = 'horizontal', reasons = {} }: Props) {
+export function Timeline({ steps, orientation = 'horizontal', reasons = {}, actorLabel = (r) => r }: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   const currentRef = useRef<HTMLLIElement>(null)
 
@@ -80,7 +82,7 @@ export function Timeline({ steps, orientation = 'horizontal', reasons = {} }: Pr
                 <span className="tl__undone">went back from here</span>
               )}
               {step.actorRole && step.status !== 'upcoming' && (
-                <span className="tl__role">by {step.actorRole}</span>
+                <span className="tl__role">by {actorLabel(step.actorRole)}</span>
               )}
               {step.reasonCode && (
                 <span className="tl__reason">{reasons[step.reasonCode] ?? step.reasonCode}</span>

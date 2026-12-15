@@ -202,7 +202,8 @@ export function ListingDetailPage() {
             <h2 className="detail__section-title">Where this unit has been</h2>
             {itemId && <Link to={`/items/${itemId}`}>Full item record →</Link>}
           </div>
-          <Timeline steps={steps} orientation="horizontal" />
+          {/* A buyer reads "by the seller" and "by TrueGlaz", not internal role names (TG-338). */}
+          <Timeline steps={steps} orientation="horizontal" actorLabel={(r) => (r === 'User' ? 'the seller' : 'TrueGlaz')} />
         </section>
       )}
 

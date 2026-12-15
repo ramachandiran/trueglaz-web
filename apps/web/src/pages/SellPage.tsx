@@ -67,7 +67,7 @@ export function SellPage() {
       <div className="sell">
         <aside className="sell__sidebar">
           <div className="sell__aside-card tg-card">
-            <h1 className="sell__title">Selling</h1>
+            <h2 className="sell__title">Selling</h2>
             <p className="tg-muted sell__blurb">
               Track what you’ve consigned, answer price approvals, and follow payouts from one place.
             </p>
@@ -86,7 +86,8 @@ export function SellPage() {
             <div>
               <Link to="/sell" className="tg-muted">← Back to your home</Link>
               <p className="sell__eyebrow tg-muted">Your selling workspace</p>
-              <h2 className="sell__main-title">Manage inventory, approvals, and payouts</h2>
+              {/* The page's one h1; "Selling" on the side card is its section label (TG-338). */}
+              <h1 className="sell__main-title">Manage inventory, approvals, and payouts</h1>
             </div>
           </div>
 
