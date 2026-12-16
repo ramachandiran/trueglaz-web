@@ -1,0 +1,13 @@
+# trueglaz.com (production). Published instead of public/robots.txt, which
+# blocks everything and belongs to demo.trueglaz.com only.
+#
+# Search engines may read the public site: the shop, listings, the Wanted board
+# and the legal and help pages. Signed-in areas have nothing for them to index.
+User-agent: *
+Disallow: /admin
+Disallow: /api/
+Disallow: /pay/
+Disallow: /checkout
+Disallow: /orders
+Disallow: /profile
+Disallow: /wishlist
