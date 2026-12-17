@@ -1,0 +1,103 @@
+name: Deploy web to production
+
+# Production is never deployed by a push. Someone runs this workflow by hand,
+# and the job then waits for a required reviewer to approve it in the GitHub
+# environment named "production" (TG-345). Only that approved run can assume the
+# production deploy role: its trust policy names the environment, not a branch.
+#
+# Run it from the same commit as the API image you deploy to production, so the
+# site and the API that were tested together ship together.
+#
+# The secrets this job reads belong to the "production" environment:
+# AWS_DEPLOY_ROLE_ARN and CLOUDFRONT_DISTRIBUTION_ID.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-web-production
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-south-1
+  BUCKET: trueglaz-prod-web-001
+  PROD_DOMAIN: trueglaz.com
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npx tsc --noEmit -p apps/web
+
+      # VITE_API_ORIGIN stays unset, exactly as on demo: the client calls /api/v1
+      # on whatever origin served the page, so the same bundle works on
+      # trueglaz.com and demo.trueglaz.com. Nothing about the domain is baked in.
+      - run: npm run -w apps/web build
+
+      # The one file that differs between environments. public/robots.txt blocks
+      # every crawler and is right for demo; production publishes its own.
+      - name: Use the production robots.txt
+        run: |
+          set -euo pipefail
+          cp apps/web/robots.production.txt apps/web/dist/robots.txt
+          if grep -Eq '^Disallow:[[:space:]]*/[[:space:]]*$' apps/web/dist/robots.txt; then
+            echo "::error::robots.txt would block the whole site"; exit 1
+          fi
+
+      - name: Assume the production deploy role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Hashed assets first and immutable for a year; index.html last and never
+      # cached, so nobody loads an index that points at assets not yet uploaded.
+      # robots.txt is not hashed, so it gets a short cache: a year-long cache on
+      # it would make a mistake in it impossible to take back.
+      - name: Upload assets, then robots.txt, then the index
+        run: |
+          set -euo pipefail
+          aws s3 sync apps/web/dist "s3://$BUCKET" \
+            --delete \
+            --exclude index.html --exclude robots.txt \
+            --cache-control "public,max-age=31536000,immutable"
+          aws s3 cp apps/web/dist/robots.txt "s3://$BUCKET/robots.txt" \
+            --cache-control "public,max-age=3600" --content-type "text/plain"
+          aws s3 cp apps/web/dist/index.html "s3://$BUCKET/index.html" \
+            --cache-control "no-cache,no-store,must-revalidate"
+
+      - name: Invalidate the index and robots.txt
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}" \
+            --paths "/index.html" "/" "/robots.txt"
+
+      - name: Check the site is actually serving
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 18); do
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' "https://$PROD_DOMAIN/" || true)
+            echo "attempt $i: $CODE"
+            if [ "$CODE" = "200" ]; then
+              # The live robots.txt must not be the demo one that blocks everything.
+              if curl -fsS "https://$PROD_DOMAIN/robots.txt" | grep -Eq '^Disallow:[[:space:]]*/[[:space:]]*$'; then
+                echo "::error::$PROD_DOMAIN is serving a robots.txt that blocks the whole site"; exit 1
+              fi
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "$PROD_DOMAIN did not serve a 200 within 180s"
+          exit 1

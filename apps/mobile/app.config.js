@@ -27,11 +27,15 @@ module.exports = ({ config }) => {
       // backup (security round 2); it lives in the Keystore and is re-earned
       // by signing in.
       allowBackup: false,
+      // Play needs a higher versionCode with every upload; the release workflow passes its run number.
+      ...(process.env.ANDROID_VERSION_CODE ? { versionCode: Number(process.env.ANDROID_VERSION_CODE) } : {}),
       ...(hasFirebase ? { googleServicesFile: './google-services.json' } : {}),
     },
     plugins: [
       ...(config.plugins ?? []),
       'expo-secure-store',
+      // Signs the release build with the Play upload key; only when a release build supplies one (TG-353).
+      ...(process.env.ANDROID_UPLOAD_KEYSTORE ? ['./plugins/withReleaseSigning'] : []),
       // Android release builds: shrink and obfuscate code with R8 and drop unused
       // resources (smaller download, harder to pick apart). TG-273.
       ['expo-build-properties', { android: { enableMinifyInReleaseBuilds: true, enableShrinkResourcesInReleaseBuilds: true } }],

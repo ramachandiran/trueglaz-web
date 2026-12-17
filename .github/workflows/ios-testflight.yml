@@ -19,6 +19,12 @@ name: iOS (TestFlight)
 
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: 'Which server the app talks to. Production is what you submit to App Review (TG-353).'
+        type: choice
+        options: [staging, production]
+        default: staging
   push:
     branches: [main, claude/friendly-cray-ilaq8o]
     paths:
@@ -37,7 +43,8 @@ jobs:
     timeout-minutes: 75
     env:
       # Baked into the bundle at build time, as for the APK.
-      EXPO_PUBLIC_API_ORIGIN: https://demo.trueglaz.com
+      # Staging unless started by hand with target=production.
+      EXPO_PUBLIC_API_ORIGIN: ${{ inputs.target == 'production' && 'https://trueglaz.com' || 'https://demo.trueglaz.com' }}
       # Every upload must be higher than the last; the run number always is.
       IOS_BUILD_NUMBER: ${{ github.run_number }}
       CI: '1'
@@ -192,7 +199,7 @@ jobs:
             -exportOptionsPlist "$RUNNER_TEMP/ExportUpload.plist" -exportPath "$RUNNER_TEMP/upload" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-          echo "### Uploaded build $IOS_BUILD_NUMBER to TestFlight" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Uploaded build $IOS_BUILD_NUMBER to TestFlight (app talks to $EXPO_PUBLIC_API_ORIGIN)" >> "$GITHUB_STEP_SUMMARY"
           echo "Apple processes it for 10–30 minutes; it then appears under TestFlight in App Store Connect." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Summary (no upload)

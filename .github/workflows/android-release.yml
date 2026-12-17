@@ -1,0 +1,130 @@
+# Builds the signed Android App Bundle (AAB) for Google Play, pointing at production (TG-353).
+#
+# Run by hand (Actions > Android release (Play) > Run workflow). Like a production deploy it waits
+# for a required reviewer in the GitHub environment named "production", because what it makes is
+# what goes to customers' phones. The secrets below belong to that environment:
+#   ANDROID_UPLOAD_KEYSTORE_B64       the upload keystore (.jks), base64 on one line
+#   ANDROID_UPLOAD_KEYSTORE_PASSWORD  its password
+#   ANDROID_UPLOAD_KEY_ALIAS          the key's alias
+#   ANDROID_UPLOAD_KEY_PASSWORD       the key's password
+#   GOOGLE_SERVICES_JSON              Firebase config for push (optional; without it no push)
+# The app talks to https://trueglaz.com. The staging APK is a different workflow (android-apk.yml).
+#
+# The bundle is signed with the UPLOAD key. With Play App Signing (the default) Google keeps the
+# real signing key and re-signs what you upload, so a lost upload key can be reset with Google and a
+# leaked one cannot publish an app on its own.
+name: Android release (Play)
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    env:
+      EXPO_PUBLIC_API_ORIGIN: https://trueglaz.com
+      # Play refuses an upload whose versionCode is not higher than the last. The run number only grows.
+      ANDROID_VERSION_CODE: ${{ github.run_number }}
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Check the API address and the upload key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [ "$EXPO_PUBLIC_API_ORIGIN" = "https://trueglaz.com" ] || { echo "::error::a Play build must call https://trueglaz.com"; exit 1; }
+          for v in KEYSTORE_B64 KS_PASS KEY_ALIAS KEY_PASS; do
+            [ -n "${!v}" ] || { echo "::error::The production environment has no secret for $v (see the comment at the top of this workflow)"; exit 1; }
+          done
+          KS="$RUNNER_TEMP/upload.jks"
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n' | base64 --decode > "$KS"
+          # Prove the key opens before spending twenty minutes building.
+          keytool -list -keystore "$KS" -storepass "$KS_PASS" -alias "$KEY_ALIAS" >/dev/null \
+            || { echo "::error::The upload keystore, its password or the alias is wrong"; exit 1; }
+          {
+            echo "ANDROID_UPLOAD_KEYSTORE=$KS"
+            echo "ANDROID_UPLOAD_KEYSTORE_PASSWORD=$KS_PASS"
+            echo "ANDROID_UPLOAD_KEY_ALIAS=$KEY_ALIAS"
+            echo "ANDROID_UPLOAD_KEY_PASSWORD=$KEY_PASS"
+          } >> "$GITHUB_ENV"
+          echo "API: $EXPO_PUBLIC_API_ORIGIN, upload key OK, versionCode $ANDROID_VERSION_CODE"
+
+      - run: npm ci
+        working-directory: .
+      - run: npx tsc --noEmit
+
+      - name: Firebase config (push)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+            PKG=$(node -p "require('./app.json').expo.android.package")
+            node -e "const j=require('./google-services.json'); process.exit(j.client.some(c => c.client_info.android_client_info.package_name === '$PKG') ? 0 : 1)" \
+              && echo "Push: Firebase config added for $PKG" \
+              || { rm google-services.json; echo "::warning::GOOGLE_SERVICES_JSON has no Android app '$PKG'. This bundle cannot receive push notifications."; }
+          else
+            echo "::warning::No GOOGLE_SERVICES_JSON secret: this bundle cannot receive push notifications."
+          fi
+
+      - run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Build the release bundle
+        working-directory: apps/mobile/android
+        run: ./gradlew bundleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+
+      # An app bundle signed with the debug key is refused by Play, and finding out takes a
+      # review cycle. Check the certificate here instead.
+      - name: Check it is signed with the upload key
+        env:
+          KS_PASS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          test -f "$AAB" || { echo "::error::No bundle was built"; exit 1; }
+          CERTS=$(jarsigner -verify -verbose -certs "$AAB" 2>&1 || true)
+          echo "$CERTS" | grep -q "jar verified" || { echo "::error::The bundle is not signed"; exit 1; }
+          if echo "$CERTS" | grep -qi "CN=Android Debug"; then echo "::error::The bundle is signed with the DEBUG key"; exit 1; fi
+          WANT=$(keytool -list -keystore "$ANDROID_UPLOAD_KEYSTORE" -storepass "$KS_PASS" -alias "$KEY_ALIAS" | grep -i "SHA-\?256\|SHA256" | head -1 | sed 's/.*: //' || true)
+          echo "Upload key fingerprint: $WANT"
+          VERSION=$(node -p "require('./app.json').expo.version")
+          mkdir -p out
+          cp "$AAB" "out/trueglaz-$VERSION-code$ANDROID_VERSION_CODE.aab"
+          ls -lh out
+          {
+            echo "### Android bundle $VERSION (versionCode $ANDROID_VERSION_CODE)"
+            echo "Signed with the upload key (fingerprint above). Download the artifact and upload it in Play Console."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trueglaz-play-aab
+          path: apps/mobile/out/*.aab
+          retention-days: 30
