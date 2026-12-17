@@ -14,7 +14,7 @@ import { downloadCsv, ExportButton, rupees } from '../components/csv'
 import { ActionDialog, Comment, Facts, Field, ReceiveDialog } from '../components/OpsDialogs'
 import './OpsPage.css'
 
-type Queue = 'intake' | 'inbound' | 'inspect' | 'price' | 'listed' | 'wanted'
+type Queue = 'intake' | 'shipping' | 'inbound' | 'inspect' | 'price' | 'listed' | 'wanted'
 
 /** How a widget's state filter reads in the "Showing …" line. */
 const STATE_NAMES: Record<string, string> = {
@@ -97,8 +97,8 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     () => new Map((insights.data?.bench ?? []).map((b) => [b.itemId, b.receivedAt] as const)),
     [insights.data],
   )
-  // Pre-approved and in transit are one queue: both are units the hub is
-  // waiting on, and receiving is the same act either way.
+  // Approved boxes still at the seller's (Awaiting shipment, TG-361) and boxes on their way (Inbound) are two
+  // queues: staff chase the first, and receive the second.
   const preApproved = useApi(() => (staff ? api.itemQueue('PRE_APPROVED') : Promise.resolve([])), [staff])
   const inTransit = useApi(() => (staff ? api.itemQueue('IN_TRANSIT_INBOUND') : Promise.resolve([])), [staff])
   // The ship-by clock for each box. Kept out of the queue's own error: an API
@@ -121,13 +121,13 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
   )
 
   /** One row per submission, because a box is received whole, not item by item. */
-  const inboundRows = useMemo(() => {
+  const boxesOf = (list: ConsignmentItem[]) => {
     const by = new Map<string, ConsignmentItem[]>()
-    for (const i of [...(preApproved.data ?? []), ...(inTransit.data ?? [])]) {
-      by.set(i.submissionId, [...(by.get(i.submissionId) ?? []), i])
-    }
+    for (const i of list) by.set(i.submissionId, [...(by.get(i.submissionId) ?? []), i])
     return [...by.entries()].map(([id, items]) => ({ id, items }))
-  }, [preApproved.data, inTransit.data])
+  }
+  const shippingRows = useMemo(() => boxesOf(preApproved.data ?? []), [preApproved.data])
+  const inboundRows = useMemo(() => boxesOf(inTransit.data ?? []), [inTransit.data])
 
   const inspectRows = useMemo(
     () => [...(received.data ?? []), ...(awaitingInspection.data ?? []), ...(inInspection.data ?? [])],
@@ -136,7 +136,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
 
   // The session arrives after the first render, so the open queue is derived
   // rather than stored — a technician must never land on a tab that is not there.
-  const allowed: Queue[] = mode === 'requests' ? ['wanted'] : staff ? ['intake', 'inbound', 'inspect', 'price', 'listed'] : ['inspect']
+  const allowed: Queue[] = mode === 'requests' ? ['wanted'] : staff ? ['intake', 'shipping', 'inbound', 'inspect', 'price', 'listed'] : ['inspect']
   const active = allowed.includes(queue) ? queue : allowed[0]
 
   const statusTabs = REQUEST_STATES.map((st) => ({
@@ -146,6 +146,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
   const requestStatus = REQUEST_STATES.some((x) => x.key === statusParam) ? statusParam : 'submitted'
   const tabs = mode === 'requests' ? statusTabs : [
     staff && { key: 'intake', label: 'Intake', count: pending.data?.length ?? 0 },
+    staff && { key: 'shipping', label: 'Awaiting shipment', count: shippingRows.length },
     staff && { key: 'inbound', label: 'Inbound', count: inboundRows.length },
     { key: 'inspect', label: 'Inspection', count: inspectRows.length },
     staff && { key: 'price', label: 'Pricing', count: graded.data?.length ?? 0 },
@@ -155,12 +156,14 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
 
   const source = {
     intake: pending,
-    inbound: { ...preApproved, data: inboundRows, error: preApproved.error ?? inTransit.error,
-               loading: preApproved.loading || inTransit.loading,
+    shipping: { ...preApproved, data: shippingRows, error: preApproved.error ?? shipClock.error,
+                // Chasing, extending or lapsing a box changes this queue and only this one; receiving it early moves it on.
+                reload: () => { preApproved.reload(); inTransit.reload(); received.reload(); shipClock.reload() } },
+    inbound: { ...inTransit, data: inboundRows,
                // Receiving a box empties this queue and fills the next one, so
                // the Inspection count has to be refreshed with it or the tab
                // row contradicts the table underneath it.
-               reload: () => { preApproved.reload(); inTransit.reload(); received.reload(); shipClock.reload() } },
+               reload: () => { inTransit.reload(); received.reload(); shipClock.reload() } },
     inspect: { ...received, data: inspectRows, error: received.error ?? awaitingInspection.error ?? inInspection.error,
                loading: received.loading || awaitingInspection.loading || inInspection.loading,
                reload: () => { received.reload(); awaitingInspection.reload(); inInspection.reload(); insights.reload() } },
@@ -169,12 +172,11 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     wanted,
   }[active]
 
-  const lateFor = (r: any): number =>
-    r.items?.every((i: ConsignmentItem) => i.currentState === 'PRE_APPROVED') ? clock.get(r.id)?.daysOverdue ?? 0 : 0
+  const lateFor = (r: any): number => clock.get(r.id)?.daysOverdue ?? 0
   const stateSet = stateParam ? new Set(stateParam.split(',')) : null
   const widget = active === 'inspect' && stateSet
     ? { label: STATE_NAMES[stateParam] ?? stateParam.replace(/_/g, ' ').toLowerCase(), test: (r: any) => stateSet.has(r.currentState) }
-    : active === 'inbound' && overdueParam
+    : active === 'shipping' && overdueParam
       ? { label: 'Boxes past their ship-by date', test: (r: any) => lateFor(r) > 0 }
       : null
   const bench = benchParam || (staff ? 'all' : 'mine')
@@ -189,7 +191,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     const t = search.trim().toLowerCase()
     if (!t) return true
     const hay = active === 'intake' ? [r.id, sellers.get(r.sellerUserId) ?? null]
-      : active === 'inbound' ? [r.id, sellers.get(r.items[0]?.sellerUserId) ?? null, ...r.items.map((i: ConsignmentItem) => i.internalSku)]
+      : active === 'shipping' || active === 'inbound' ? [r.id, sellers.get(r.items[0]?.sellerUserId) ?? null, ...r.items.map((i: ConsignmentItem) => i.internalSku)]
       : active === 'wanted' ? [r.wanted, r.buyerName, r.note, r.minGradeCode]
       : active === 'listed' ? [r.internalSku, r.title, r.brandName, r.modelName, r.gradeCode, r.sellerName]
         : [r.internalSku, r.serialNumber, r.declaredGradeCode, r.assignedGradeCode]
@@ -198,15 +200,15 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
   const filtered = rows.filter(matches)
 
   // Most recently touched first, so the latest activity is at the top of every
-  // queue — except Inbound, where the box most past its ship-by date leads,
-  // because that is the one somebody has to chase today.
+  // queue — except Awaiting shipment, where the box most past its ship-by date
+  // leads, because that is the one somebody has to chase today.
   const timeOf = (r: any): number => {
     const v = lastUpdated(active, r, clock)
     return v ? new Date(v).getTime() : 0
   }
   // Only a box still at the seller's is late in a way anyone can act on; one a
   // courier has picked up is coming regardless, so it sorts by time as usual.
-  const lateness = (r: any): number => (active === 'inbound' ? lateFor(r) : 0)
+  const lateness = (r: any): number => (active === 'shipping' ? lateFor(r) : 0)
   const byDefault = (rs: any[]) => [...rs].sort((a, b) => lateness(b) - lateness(a) || timeOf(b) - timeOf(a))
   // A column the person picked replaces that order; with none picked the queue keeps its own.
   const columns = useMemo(
@@ -223,15 +225,16 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
   const go = (next: string) => setTabParam(next, ['state', 'overdue', 'q', 'page', 'sort', 'dir'])
   const onSearch = (v: string) => setSearch(v, ['page'])
 
-  const unit = active === 'intake' || active === 'inbound' ? 'submissions'
+  const unit = active === 'intake' || active === 'shipping' || active === 'inbound' ? 'submissions'
     : active === 'wanted' ? 'requests' : active === 'listed' ? 'listings' : 'items'
   const placeholder = active === 'intake' ? 'Search by seller or submission id…'
-    : active === 'inbound' ? 'Search by seller, submission or SKU…'
+    : active === 'shipping' || active === 'inbound' ? 'Search by seller, submission or SKU…'
     : active === 'wanted' ? 'Search by buyer or what they asked for…'
     : active === 'listed' ? 'Search by item, SKU, grade or seller…'
       : 'Search by SKU, serial or grade…'
   const empty = {
     intake: 'Nothing waiting on approval',
+    shipping: 'No approved box is waiting on a seller',
     inbound: 'Nothing on its way in',
     inspect: 'Nothing to inspect',
     price: 'Nothing waiting on a price',
@@ -239,6 +242,8 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     wanted: requestStatus === 'submitted' ? 'Nothing waiting for review' : requestStatus === 'all' ? 'No buyer has asked for anything yet' : 'Nothing here',
   }[active]
 
+  // An old link to late boxes (Inbound with ?overdue) lands on Awaiting shipment, where they are now (TG-361).
+  if (mode === 'intake' && queue === 'inbound' && overdueParam && staff) return <Navigate to="/admin/operations?tab=shipping&overdue=1" replace />
   // An old link to the Requests tab lands on its own screen now.
   if (mode === 'intake' && queue === 'wanted' && staff) return <Navigate to="/admin/requests" replace />
 
@@ -291,6 +296,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
         onPage={setPage}
       >
         {active === 'intake' && <IntakeTable rows={shown} names={names} sellers={sellers} sort={sort} reload={pending.reload} />}
+        {active === 'shipping' && <ShippingTable rows={shown} names={names} sellers={sellers} clock={clock} sort={sort} reload={source.reload} />}
         {active === 'inbound' && <InboundTable rows={shown} names={names} sellers={sellers} clock={clock} sort={sort} reload={source.reload} />}
         {active === 'inspect' && (
           <InspectTable rows={shown} names={names} roster={roster.data ?? []} staff={staff} onNotice={setNotice} arrived={arrived} windowHours={insights.data?.inspection.windowHours ?? 48} sort={sort} reload={source.reload} />
@@ -307,7 +313,8 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
 /** Each stage's heading and its one line (TG-198). */
 const STAGE: Record<Queue, { title: string; line: string }> = {
   intake: { title: 'Intake', line: 'New submissions to approve or reject. A rejection gives the seller a reason.' },
-  inbound: { title: 'Inbound', line: 'Boxes on their way to the hub. The one most past its ship-by date leads.' },
+  shipping: { title: 'Awaiting shipment', line: 'Approved boxes the seller has not posted yet. Remind them, give more time, or let the label lapse. The one most past its ship-by date leads.' },
+  inbound: { title: 'Inbound', line: 'Boxes the seller has posted and that are on their way to the hub. Receive each one when it arrives.' },
   inspect: { title: 'Inspection', line: 'Units on the bench, oldest first. Assign, inspect, grade or log defects.' },
   price: { title: 'Pricing', line: 'Graded units waiting on a price before they go on sale.' },
   listed: { title: 'Listed', line: 'Everything on sale now. Reprice without leaving Seller intake.' },
@@ -370,6 +377,7 @@ function opsColumns(queue: Queue, c: OpsCtx): Record<string, (r: any) => SortVal
   const updated = (r: any) => lastUpdated(queue, r, c.clock)
   switch (queue) {
     case 'intake': return { seller: (r) => c.sellers.get(r.sellerUserId), submitted: (r) => r.submittedAt, updated }
+    case 'shipping':
     case 'inbound': return {
       item: (r) => title(r.items[0]), seller: (r) => c.sellers.get(r.items[0]?.sellerUserId),
       shipby: (r) => c.clock.get(r.id)?.shipBy, status: (r) => r.items[0]?.currentState, updated,
@@ -394,8 +402,9 @@ function exportQueue(queue: Queue, rows: any[], c: OpsCtx) {
     case 'intake':
       return downloadCsv('intake', ['Submission', 'Seller', 'Submitted', 'Last updated'],
         rows.map((r) => [r.id, c.sellers.get(r.sellerUserId), r.submittedAt, when(r)]))
+    case 'shipping':
     case 'inbound':
-      return downloadCsv('inbound', ['Submission', 'Seller', 'Units', 'Item', 'Status', 'Ship by', 'Last updated'],
+      return downloadCsv(queue === 'shipping' ? 'awaiting-shipment' : 'inbound', ['Submission', 'Seller', 'Units', 'Item', 'Status', 'Ship by', 'Last updated'],
         rows.map((r) => [r.id, c.sellers.get(r.items[0]?.sellerUserId), r.items.map((i: ConsignmentItem) => i.internalSku).join(' '),
           title(r.items[0]), r.items[0]?.currentState, c.clock.get(r.id)?.shipBy, when(r)]))
     case 'inspect':
@@ -421,6 +430,7 @@ function exportQueue(queue: Queue, rows: any[], c: OpsCtx) {
 function lastUpdated(queue: Queue, r: any, clock: Map<string, InboundClock>): string | null {
   switch (queue) {
     case 'intake': return latest(r.updatedAt, r.submittedAt, r.createdAt)
+    case 'shipping':
     case 'inbound': return latest(clock.get(r.id)?.updatedAt, ...r.items.map((i: ConsignmentItem) => i.updatedAt))
     case 'listed': return latest(r.updatedAt, r.listedAt)
     case 'wanted': return latest(r.updatedAt, r.createdAt)
@@ -591,6 +601,95 @@ function InboundInfo({ submissionId }: { submissionId: string }) {
 }
 
 /** Boxes the hub is waiting on: receive one (with its details), give the seller more time, or lapse it. */
+/**
+ * Awaiting shipment (TG-361): approved boxes the seller has not posted yet. The place to follow up and get the
+ * shipping done: how long is left, remind them, give more time, or let it lapse.
+ */
+function ShippingTable({
+  rows, names, sellers, clock, sort, reload,
+}: {
+  sort: SortState<any>
+  rows: Array<{ id: string; items: ConsignmentItem[] }>
+  names: Map<string, string>
+  sellers: Map<string, string>
+  clock: Map<string, InboundClock>
+  reload: () => void
+}) {
+  const navigate = useNavigate()
+  const d = useDialog()
+  return (
+    <>
+      <table className="q__table">
+        <thead>
+          <tr>
+            <SortTh sort={sort} k="item">Item</SortTh>
+            <SortTh sort={sort} k="seller">Seller</SortTh>
+            <SortTh sort={sort} k="shipby">Ship by</SortTh>
+            <SortTh sort={sort} k="updated" first="desc">Last updated</SortTh>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const first = r.items[0]
+            const name = itemTitle(first, names)
+            const title = name ?? first.internalSku
+            const seller = sellers.get(first.sellerUserId) ?? '—'
+            const c = clock.get(r.id)
+            // Still at the seller's: the clock applies, so it can be chased, extended or lapsed.
+            const unposted = true
+            const facts: Array<[string, ReactNode]> = [['Seller', seller], ['In the box', r.items.map((i) => i.internalSku).join(', ')], ['Ship by', c?.shipBy ? dateOnly(c.shipBy) : '—']]
+            return (
+              <tr key={r.id} className="q__row--click" onClick={() => navigate(`/admin/units/${first.id}`)}>
+                <td>
+                  <span className="ops__model">{title}{r.items.length > 1 ? ` +${r.items.length - 1} more` : ''}</span>
+                  <span className="ops__gear">
+                    {name && <span className="tg-mono">{r.items.map((i) => i.internalSku).join(', ')} · </span>}
+                    {r.items.length} item{r.items.length === 1 ? '' : 's'}
+                  </span>
+                  <InboundInfo submissionId={r.id} />
+                </td>
+                <td>{seller}</td>
+                <ShipByCell clock={c} unposted={unposted} />
+                <UpdatedCell at={latest(c?.updatedAt, ...r.items.map((i) => i.updatedAt))} />
+                <td onClick={(e) => e.stopPropagation()}>
+                  <span className="ops__inline">
+                    <button className="tg-button tg-button--primary" onClick={() => d.open(
+                      <ActionDialog key={`${r.id}-remind`} title={`Remind ${seller} to post ${title}?`} confirmLabel="Send reminder"
+                        run={() => api.remindSeller(r.id)} onClose={d.close} onDone={reload}>
+                        <Facts rows={facts} />
+                        <p className="opsd__hint">{seller} gets the ship-by reminder in the app now. You can send one a day.</p>
+                      </ActionDialog>,
+                    )}>Remind seller</button>
+                    <button className="tg-button" onClick={() => d.open(
+                      <ActionDialog key={`${r.id}-extend`} title={`Give the seller 7 more days for ${title}?`} confirmLabel="Extend 7 days"
+                        run={() => api.extendShipBy(r.id, 7)} onClose={d.close} onDone={reload}>
+                        <Facts rows={facts} />
+                        <p className="opsd__hint">The ship-by date moves on a week (from today if it has passed) and the seller is told.</p>
+                      </ActionDialog>,
+                    )}>Extend 7 days</button>
+                    <button className="tg-button" onClick={() => d.open(
+                      <ActionDialog key={`${r.id}-lapse`} title={`Lapse ${title} now?`} confirmLabel="Lapse it" destructive
+                        run={() => api.lapseSubmission(r.id)} onClose={d.close} onDone={reload}>
+                        <Facts rows={facts} />
+                        <p className="opsd__hint">The label is voided and the seller is told. They can submit again.</p>
+                      </ActionDialog>,
+                    )}>Lapse now</button>
+                    <button className="tg-button" title="Use this when the box arrived before the seller marked it posted" onClick={() => d.open(
+                      <ReceiveDialog key={r.id} submissionId={r.id} title={title} seller={seller} items={r.items} onClose={d.close} onDone={reload} />,
+                    )}>Receive it</button>
+                  </span>
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      {d.dialog}
+    </>
+  )
+}
+
 function InboundTable({
   rows, names, sellers, clock, sort, reload,
 }: {
@@ -623,9 +722,7 @@ function InboundTable({
             const title = name ?? first.internalSku
             const seller = sellers.get(first.sellerUserId) ?? '—'
             const c = clock.get(r.id)
-            // Still at the seller's: the clock applies, so it can be extended or lapsed.
-            const unposted = r.items.every((i) => i.currentState === 'PRE_APPROVED')
-            const facts: Array<[string, ReactNode]> = [['Seller', seller], ['In the box', r.items.map((i) => i.internalSku).join(', ')], ['Ship by', c?.shipBy ? dateOnly(c.shipBy) : '—']]
+            const unposted = false
             return (
               <tr key={r.id} className="q__row--click" onClick={() => navigate(`/admin/units/${first.id}`)}>
                 <td>
@@ -645,24 +742,6 @@ function InboundTable({
                     <button className="tg-button tg-button--primary" onClick={() => d.open(
                       <ReceiveDialog key={r.id} submissionId={r.id} title={title} seller={seller} items={r.items} onClose={d.close} onDone={reload} />,
                     )}>Receive</button>
-                    {unposted && c && (
-                      <>
-                        <button className="tg-button" onClick={() => d.open(
-                          <ActionDialog key={r.id} title={`Give the seller 7 more days for ${title}?`} confirmLabel="Extend 7 days"
-                            run={() => api.extendShipBy(r.id, 7)} onClose={d.close} onDone={reload}>
-                            <Facts rows={facts} />
-                            <p className="opsd__hint">The ship-by date moves on a week (from today if it has passed) and the seller is told.</p>
-                          </ActionDialog>,
-                        )}>Extend 7 days</button>
-                        <button className="tg-button" onClick={() => d.open(
-                          <ActionDialog key={r.id} title={`Lapse ${title} now?`} confirmLabel="Lapse it" destructive
-                            run={() => api.lapseSubmission(r.id)} onClose={d.close} onDone={reload}>
-                            <Facts rows={facts} />
-                            <p className="opsd__hint">The label is voided and the seller is told. They can submit again.</p>
-                          </ActionDialog>,
-                        )}>Lapse now</button>
-                      </>
-                    )}
                   </span>
                 </td>
               </tr>
