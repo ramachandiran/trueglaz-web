@@ -4,6 +4,7 @@
 .unit__ident { display: flex; gap: 16px; min-width: 0; }
 .unit__sku { margin: 0; color: var(--tg-text-muted); font-size: 13px; }
 .unit__title { margin: 2px 0 10px; font: 600 26px var(--tg-font-heading); }
+.unit__contact { margin: 10px 0 0; display: flex; gap: 8px; flex-wrap: wrap; }
 .unit__chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .unit__figs { display: flex; gap: 32px; margin: 0; flex-wrap: wrap; }
 .unit__figs dt { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tg-text-muted); }

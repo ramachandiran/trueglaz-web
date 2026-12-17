@@ -133,6 +133,7 @@ export function UnitPage() {
               {item.assignedGradeCode && <GradeBadge code={item.assignedGradeCode} staff />}
               {currentBinCode && <span className="c-chip2">Bin {currentBinCode}</span>}
             </div>
+            {staff && <SellerContact phone={seller.data?.user.phone} email={seller.data?.user.email} />}
           </div>
         </div>
         <dl className="unit__figs">
@@ -378,6 +379,17 @@ function OrderCard({ line, loading }: { line: StaffOrderLine | undefined; loadin
   )
 }
 
+/** How to reach the seller, one tap away, for the staff who chase a box (TG-362). */
+function SellerContact({ phone, email }: { phone?: string | null; email?: string | null }) {
+  if (!phone && !email) return null
+  return (
+    <p className="unit__contact">
+      {phone && <a className="c-btn c-btn--sm" href={`tel:${phone}`}>Call {phone}</a>}
+      {email && <a className="c-btn c-btn--sm" href={`mailto:${email}`}>Email {email}</a>}
+    </p>
+  )
+}
+
 function SellerCard({ seller, sellerId, state, submissionId }: { seller: StaffUserDetail | null; sellerId: string; state: string; submissionId: string }) {
   const sellingLabel: Record<string, string> = { approved: 'Approved seller', pending_review: 'Selling under review', rejected: 'Selling declined', not_requested: 'Not a seller yet' }
   return (
@@ -386,6 +398,7 @@ function SellerCard({ seller, sellerId, state, submissionId }: { seller: StaffUs
         <b><Link className="unit__link" to={`/admin/people/${sellerId}`}>{seller?.user.displayName ?? 'Open the seller'}</Link></b>
         {seller && <small>{sellingLabel[seller.user.sellingState] ?? seller.user.sellingState}</small>}
       </p>
+      <SellerContact phone={seller?.user.phone} email={seller?.user.email} />
       <FactGrid facts={[
         { label: 'Payout', value: payoutText(state), wide: true },
         { label: 'Submission', value: <span className="tg-mono">{submissionId.slice(0, 8)}</span>, wide: true },
