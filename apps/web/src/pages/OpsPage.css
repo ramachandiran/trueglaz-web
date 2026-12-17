@@ -111,6 +111,18 @@
   max-width: 28rem;
 }
 
+/* A phone number under the seller's name: muted, but plainly a link. */
+.ops__tel {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--tg-text-xs);
+  color: var(--tg-text-muted);
+  text-decoration: underline;
+  text-decoration-color: var(--tg-cta);
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
 /* A SKU inside the muted gear line, still clearly a link into the item. */
 .ops__skulink {
   color: var(--tg-accent-text);
