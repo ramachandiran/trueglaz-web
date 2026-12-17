@@ -610,11 +610,9 @@ function InboundInfo({ submissionId }: { submissionId: string }) {
 /** The seller's name with a tap-to-call number under it (TG-363). The cell stops the row click. */
 function SellerCell({ name, phone }: { name: string; phone?: string | null }) {
   return (
-    <td className="ops__sellercell" onClick={(e) => e.stopPropagation()}>
-      <span className="ops__seller">
-        <b>{name}</b>
-        {phone && <a className="ops__tel" href={`tel:${phone}`}>{phone}</a>}
-      </span>
+    <td onClick={(e) => e.stopPropagation()}>
+      {name}
+      {phone && <a className="ops__tel" href={`tel:${phone}`}>{phone}</a>}
     </td>
   )
 }
@@ -668,7 +666,7 @@ function ShippingTable({
                 <ShipByCell clock={c} unposted={unposted} />
                 <UpdatedCell at={latest(c?.updatedAt, ...r.items.map((i) => i.updatedAt))} />
                 <td onClick={(e) => e.stopPropagation()}>
-                  <span className="ops__inline ops__inline--wrap">
+                  <span className="ops__inline">
                     <button className="tg-button tg-button--primary" onClick={() => d.open(
                       <ActionDialog key={`${r.id}-remind`} title={`Remind ${seller} to post ${title}?`} confirmLabel="Send reminder"
                         run={() => api.remindSeller(r.id)} onClose={d.close} onDone={reload}>
