@@ -111,10 +111,16 @@
   max-width: 28rem;
 }
 
-/* A phone number under the seller's name: muted, but plainly a link. */
+/* The seller's name in bold with their number beside it, wrapping under it when the column is narrow. */
+.ops__sellercell { min-width: 13.5rem; }
+.ops__seller {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.ops__seller b { font-weight: var(--tg-weight-bold, 700); color: var(--tg-text); }
 .ops__tel {
-  display: block;
-  margin-top: 2px;
   font-size: var(--tg-text-xs);
   color: var(--tg-text-muted);
   text-decoration: underline;
@@ -144,6 +150,8 @@
   gap: var(--tg-space-2);
   justify-content: flex-end;
 }
+
+.ops__inline--wrap { flex-wrap: wrap; max-width: 17rem; }
 
 .ops__inline .tg-button {
   white-space: nowrap;
