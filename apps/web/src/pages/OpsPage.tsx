@@ -115,6 +115,8 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
   // TG-210: the seller's name on Intake and Inbound rows.
   const people = useApi(() => (staff ? api.staffUsers('', '') : Promise.resolve([])), [staff])
   const sellers = useMemo(() => new Map((people.data ?? []).map((u) => [u.userId, u.displayName])), [people.data])
+  // TG-363: a phone number on the rows staff chase, so a call is one tap.
+  const phones = useMemo(() => new Map((people.data ?? []).filter((u) => u.phone).map((u) => [u.userId, u.phone as string])), [people.data])
   const names = useMemo(
     () => new Map((models.data?.content ?? []).map((m) => [m.id, m.name] as const)),
     [models.data],
@@ -296,8 +298,8 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
         onPage={setPage}
       >
         {active === 'intake' && <IntakeTable rows={shown} names={names} sellers={sellers} sort={sort} reload={pending.reload} />}
-        {active === 'shipping' && <ShippingTable rows={shown} names={names} sellers={sellers} clock={clock} sort={sort} reload={source.reload} />}
-        {active === 'inbound' && <InboundTable rows={shown} names={names} sellers={sellers} clock={clock} sort={sort} reload={source.reload} />}
+        {active === 'shipping' && <ShippingTable rows={shown} names={names} sellers={sellers} phones={phones} clock={clock} sort={sort} reload={source.reload} />}
+        {active === 'inbound' && <InboundTable rows={shown} names={names} sellers={sellers} phones={phones} clock={clock} sort={sort} reload={source.reload} />}
         {active === 'inspect' && (
           <InspectTable rows={shown} names={names} roster={roster.data ?? []} staff={staff} onNotice={setNotice} arrived={arrived} windowHours={insights.data?.inspection.windowHours ?? 48} sort={sort} reload={source.reload} />
         )}
@@ -605,13 +607,24 @@ function InboundInfo({ submissionId }: { submissionId: string }) {
  * Awaiting shipment (TG-361): approved boxes the seller has not posted yet. The place to follow up and get the
  * shipping done: how long is left, remind them, give more time, or let it lapse.
  */
+/** The seller's name with a tap-to-call number under it (TG-363). The cell stops the row click. */
+function SellerCell({ name, phone }: { name: string; phone?: string | null }) {
+  return (
+    <td onClick={(e) => e.stopPropagation()}>
+      {name}
+      {phone && <a className="ops__tel" href={`tel:${phone}`}>{phone}</a>}
+    </td>
+  )
+}
+
 function ShippingTable({
-  rows, names, sellers, clock, sort, reload,
+  rows, names, sellers, phones, clock, sort, reload,
 }: {
   sort: SortState<any>
   rows: Array<{ id: string; items: ConsignmentItem[] }>
   names: Map<string, string>
   sellers: Map<string, string>
+  phones: Map<string, string>
   clock: Map<string, InboundClock>
   reload: () => void
 }) {
@@ -649,7 +662,7 @@ function ShippingTable({
                   </span>
                   <InboundInfo submissionId={r.id} />
                 </td>
-                <td>{seller}</td>
+                <SellerCell name={seller} phone={phones.get(first.sellerUserId)} />
                 <ShipByCell clock={c} unposted={unposted} />
                 <UpdatedCell at={latest(c?.updatedAt, ...r.items.map((i) => i.updatedAt))} />
                 <td onClick={(e) => e.stopPropagation()}>
@@ -691,12 +704,13 @@ function ShippingTable({
 }
 
 function InboundTable({
-  rows, names, sellers, clock, sort, reload,
+  rows, names, sellers, phones, clock, sort, reload,
 }: {
   sort: SortState<any>
   rows: Array<{ id: string; items: ConsignmentItem[] }>
   names: Map<string, string>
   sellers: Map<string, string>
+  phones: Map<string, string>
   clock: Map<string, InboundClock>
   reload: () => void
 }) {
@@ -733,7 +747,7 @@ function InboundTable({
                   </span>
                   <InboundInfo submissionId={r.id} />
                 </td>
-                <td>{seller}</td>
+                <SellerCell name={seller} phone={phones.get(first.sellerUserId)} />
                 <ShipByCell clock={c} unposted={unposted} />
                 <td><StateBadge state={first.currentState} /></td>
                 <UpdatedCell at={latest(c?.updatedAt, ...r.items.map((i) => i.updatedAt))} />
