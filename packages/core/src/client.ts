@@ -817,6 +817,8 @@ export const api = {
   pendingSubmissions: () => get<Submission[]>('/ops/submissions/pending'),
   inboundClock: () => get<InboundClock[]>('/ops/submissions/inbound-clock'),
   extendShipBy: (id: string, days: number) => post<Submission>(`/ops/submissions/${id}/extend`, { days }),
+  /** Staff chasing a seller who has not posted an approved box (TG-361). Once a day per box. */
+  remindSeller: (id: string) => post<Submission>(`/ops/submissions/${id}/remind`, {}),
   lapseSubmission: (id: string) => post<Submission>(`/ops/submissions/${id}/lapse`),
   /** Approve a submission and issue its inbound label; the comment is required and kept on the record (TG-210). */
   preApprove: (id: string, courierCode: string, note: string) =>
