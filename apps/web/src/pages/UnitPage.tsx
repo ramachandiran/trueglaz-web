@@ -125,7 +125,7 @@ export function UnitPage() {
           <div>
             <p className="unit__sku tg-mono">
               {item.internalSku}
-              {staff && <> <span aria-hidden="true">·</span> from <Link className="unit__link" to={`/admin/people/${item.sellerUserId}`}>{seller.data?.user.displayName ?? 'the seller'}</Link></>}
+              {staff && <> <span aria-hidden="true">·</span> from <Link className="unit__link unit__seller" to={`/admin/people/${item.sellerUserId}`}>{seller.data?.user.displayName ?? 'the seller'}</Link>{seller.data?.user.phone && <> <a className="unit__link unit__tel" href={`tel:${seller.data.user.phone}`}>{seller.data.user.phone}</a></>}</>}
             </p>
             <h1 className="unit__title">{modelName}</h1>
             <div className="unit__chips">
@@ -133,7 +133,6 @@ export function UnitPage() {
               {item.assignedGradeCode && <GradeBadge code={item.assignedGradeCode} staff />}
               {currentBinCode && <span className="c-chip2">Bin {currentBinCode}</span>}
             </div>
-            {staff && <SellerContact phone={seller.data?.user.phone} email={seller.data?.user.email} />}
           </div>
         </div>
         <dl className="unit__figs">

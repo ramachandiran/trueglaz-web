@@ -11,6 +11,8 @@
 .unit__figs dd { margin: 2px 0 0; font: 600 19px var(--tg-font-heading); }
 .unit__figs dd.unit__fig-s { font-size: 16px; padding-top: 3px; }
 .unit__link { color: inherit; text-decoration: underline; text-decoration-color: var(--tg-cta); text-underline-offset: 3px; }
+.unit__seller { font-weight: var(--tg-weight-bold); color: var(--tg-text); }
+.unit__tel { margin-left: 6px; white-space: nowrap; }
 .unit__linkbtn { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--tg-cta); text-underline-offset: 3px; }
 
 .unit__card { padding: 20px 24px; margin: 0; }
