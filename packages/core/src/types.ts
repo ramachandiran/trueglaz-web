@@ -165,6 +165,23 @@ export interface InspectionReport {
   qcAt: string | null
 }
 
+/** TG-367: one unit's report as the bench sees it (GET /inspections/bench). */
+export interface BenchReport {
+  reportId: string
+  itemId: string
+  technicianUserId: string | null
+  startedAt: string | null
+  /** Set once the technician has closed the inspection. */
+  submittedAt: string | null
+  qcState: string
+  proposedGradeCode: string | null
+  finalGradeCode: string | null
+  /** Required checklist answers in, and how many there are. */
+  answered: number
+  required: number
+  item: ConsignmentItem
+}
+
 export interface ItemDetail {
   item: ConsignmentItem
   currentBinCode: string | null

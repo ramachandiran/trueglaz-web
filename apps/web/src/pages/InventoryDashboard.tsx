@@ -61,7 +61,8 @@ const STAGES: Array<{ key: string; label: string; states: string[] | null; staff
 ]
 
 /** Where an assignment is still live work rather than a stale note. */
-const BENCH_STATES = ['RECEIVED', 'IN_INSPECTION', 'RE_INSPECTION', 'RETURN_RECEIVED', 'INSPECTION_FAILED']
+// TG-366: a unit sent to a technician but not started can still be reassigned.
+const BENCH_STATES = ['RECEIVED', 'AWAITING_INSPECTION', 'IN_INSPECTION', 'RE_INSPECTION', 'RETURN_RECEIVED', 'INSPECTION_FAILED']
 
 export function InventoryDashboard() {
   const { session } = useSession()

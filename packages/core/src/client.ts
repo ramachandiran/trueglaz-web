@@ -3,7 +3,7 @@ import { isOnline, OFFLINE_MESSAGE } from './connectivity'
 import { searchQuery, type Filters } from './filters'
 import type {
   ActorHint, Brand, Category, ChecklistItem, ChecklistTemplate, ConsignmentItem, Defect,
-  FeeQuote, FeeRule, FeeSnapshot, Grade, InboundShipment, InspectionAnswer, InspectionReport,
+  FeeQuote, FeeRule, FeeSnapshot, Grade, InboundShipment, BenchReport, InspectionAnswer, InspectionReport,
   Intake, InventoryRow, Invoice, InvoiceDetail, ItemDetail, LedgerAccountBalance, LedgerTransactionView, LensRange, LensType, Listing, ListingDetail, ManagedListing, NewModel,
   AccountDeletionStatus, StaffAccountDeletion, StaffActivity, ReferencePage, PublicInvite, Address, AuthResult, CodeSent, KycReview, KycStatus, Order, OrderDetail, OrderLine, OrderSummary, Page, Payout, PayoutQueueRow, PayoutDestination, PayoutRecord, RefundRecord, RefundDue, SellerHome, BuyerHome, PaymentPreference, PaymentStatusView, PaymentMethods, ModelImageEntry, AdminModelList, ModelImageHistory, FeesView, CommissionBand, CompanyProfile, CompanyProfileView, StaffHome, StaffInsights, ConsoleSearch, ReturnCase, ReturnCaseView, ReturnForBuyer,
   Meta, MyRequests, Notifications, PaymentSessionView, PayoutAccountView, PhotographyGenre, PlatformSetting, Profile, ReviewRequest, InboundClock, PriceDecision, SessionInfo, SettingChange, SignUpDetails, WantedRequest, AuditPage, AuditQuery,
@@ -856,6 +856,8 @@ export const api = {
   myBench: () => get<ConsignmentItem[]>('/items/mine/to-inspect'),
   startInspection: (itemId: string) =>
     post<InspectionReport>(`/items/${itemId}/inspections?purpose=initial`),
+  /** TG-367: open and closed reports on the bench; a technician gets their own, staff everyone's open and waiting ones. */
+  inspectionBench: () => get<BenchReport[]>('/inspections/bench'),
   itemInspections: (itemId: string) => get<InspectionReport[]>(`/items/${itemId}/inspections`),
   checklistItems: (templateId: string) => get<ChecklistItem[]>(`/checklist-templates/${templateId}/items`),
   checklistTemplates: () => get<ChecklistTemplate[]>('/checklist-templates'),

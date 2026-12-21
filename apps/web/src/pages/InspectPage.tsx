@@ -6,13 +6,15 @@ import { PhotoUpload } from '../components/PhotoUpload'
 import { ListingPhotos } from '../components/ListingPhotos'
 import { PageHead } from '../components/PageHead'
 import { Icon, ICONS } from '../components/StaffShell'
+import { ActionDialog, Facts } from '../components/OpsDialogs'
 import './OpsPage.css'
 
 type Answer = { valueBoolean?: boolean | null; valueNumeric?: number | null; valueText?: string | null; valueOption?: string | null }
 
 /**
  * The inspection bench: answer the checklist, disclose what's wrong, propose a
- * grade, then hand it to QC.
+ * grade, then close the inspection (TG-367). A closed inspection waits for listing:
+ * staff confirm the grade (QC) and price it.
  *
  * QC has to be a different person — enforced by a database constraint, not by
  * this screen — so the sign-off panel says so rather than silently failing for
@@ -42,6 +44,8 @@ export function InspectPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [suggested, setSuggested] = useState<string | null>(null)
+  // TG-367: closing asks first, with what is being handed over.
+  const [closing, setClosing] = useState(false)
   const media = useApi(() => api.itemMedia(itemId), [itemId])
   // The catalogue, for the model's name in the heading.
   const models = useApi(() => api.models(), [])
@@ -156,7 +160,8 @@ export function InspectPage() {
     } finally { setBusy(false) }
   }
 
-  async function submitReport() {
+  /** Closing the inspection is the old "Submit for QC": answers lock and the unit waits for listing. Errors show in the dialog. */
+  async function closeInspection() {
     setBusy(true); setError(null)
     try {
       await api.saveAnswers(report!.id, Object.entries(answers).map(([checklistItemCode, a]) => ({
@@ -168,8 +173,6 @@ export function InspectPage() {
         overrideReason: overrideReason || null,
       })
       reports.reload()
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not submit')
     } finally { setBusy(false) }
   }
 
@@ -182,7 +185,8 @@ export function InspectPage() {
         overrideReason: confirm ? null : (overrideReason || 'QC adjusted the grade'),
         outcome,
       })
-      nav('/admin/operations')
+      // A confirmed grade is ready to price, in the same Waiting for listing tab (TG-367).
+      nav(outcome === 'graded' ? '/admin/operations?tab=price' : '/admin/operations')
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not sign off')
     } finally { setBusy(false) }
@@ -194,7 +198,7 @@ export function InspectPage() {
   const defectShots = (media.data ?? []).filter((m: MediaView) => m.role === 'defect')
   const status = qcDone
     ? <span className="c-chip2 c-chip2--good">QC {report.qcState}</span>
-    : submitted ? <span className="c-chip2 c-chip2--navy">Waiting on QC</span>
+    : submitted ? <span className="c-chip2 c-chip2--navy">Waiting for listing</span>
       : <span className="c-chip2 c-chip2--warn">On the bench</span>
   const asking = it.askingAmountMinor
   const history = [...item.data.history].sort((x, y) => Date.parse(y.occurredAt) - Date.parse(x.occurredAt)).slice(0, 6)
@@ -210,9 +214,9 @@ export function InspectPage() {
           <button type="button" className="c-btn" disabled={busy || save.state === 'saving'} onClick={() => { void persist() }}>
             {save.state === 'saving' ? 'Saving…' : 'Save now'}
           </button>
-          <button type="button" className="c-btn c-btn--cta" disabled={busy || !proposed || mandatoryMissing.length > 0} onClick={submitReport}
+          <button type="button" className="c-btn c-btn--cta" disabled={busy || !proposed || mandatoryMissing.length > 0} onClick={() => setClosing(true)}
             title={mandatoryMissing.length > 0 ? `${mandatoryMissing.length} required answers left` : !proposed ? 'Choose a grade first' : undefined}>
-            <Icon d={ICONS.check} /> Submit for QC
+            <Icon d={ICONS.check} /> Close inspection
           </button>
         </> : undefined}
       />
@@ -224,7 +228,7 @@ export function InspectPage() {
         <p className={`insp__state${qcDone ? ' insp__state--done' : ''}`} role="status">
           {qcDone
             ? <>QC {report.qcState} · final grade <strong>{gradeStaffText(report.finalGradeCode)}</strong>. This report is closed; answers and defects are read-only.</>
-            : <>Submitted for QC{report.submittedAt ? ` on ${dateTime(report.submittedAt)}` : ''} · proposed <strong>{gradeStaffText(report.proposedGradeCode)}</strong>. Answers are locked.</>}
+            : <>Inspection closed{report.submittedAt ? ` on ${dateTime(report.submittedAt)}` : ''} · proposed <strong>{gradeStaffText(report.proposedGradeCode)}</strong>. Answers are locked. Waiting for listing: staff confirm the grade, then set the price.</>}
         </p>
       )}
 
@@ -377,19 +381,19 @@ export function InspectPage() {
             </div>
     
             {!submitted ? (
-              <p className="tg-muted ops__fineprint">Submit from the bar at the bottom of the page once every required answer is in.</p>
+              <p className="tg-muted ops__fineprint">Close the inspection from the bar at the bottom of the page once every required answer is in.</p>
             ) : !qcDone ? (
               <div className="ops__qc">
                 <p className="tg-muted ops__fineprint">
-                  Proposed <strong>{gradeStaffText(report.proposedGradeCode)}</strong>, waiting on QC.
+                  Proposed <strong>{gradeStaffText(report.proposedGradeCode)}</strong>. The technician has closed the inspection; confirm the grade to price it.
                 </p>
                 {sameTechnician ? (
                   <p className="ops__warn">
-                    You inspected this one, so you cannot sign it off. That separation is a
+                    You inspected this one, so someone else confirms the grade. That separation is a
                     database constraint, not a preference.
                   </p>
                 ) : !isStaff(session) ? (
-                  <p className="tg-muted ops__fineprint">QC sign-off needs the Staff or Admin role.</p>
+                  <p className="tg-muted ops__fineprint">Staff confirm the grade before the unit is priced.</p>
                 ) : (
                   <div className="ops__actions">
                     <button className="tg-button tg-button--primary" disabled={busy} onClick={() => signOff(true, 'graded')}>
@@ -447,12 +451,25 @@ export function InspectPage() {
             <button
               className="tg-button tg-button--primary"
               disabled={busy || !proposed || mandatoryMissing.length > 0}
-              onClick={submitReport}
+              onClick={() => setClosing(true)}
             >
-              Submit for QC
+              Close inspection
             </button>
           </span>
         </div>
+      )}
+
+      {closing && (
+        <ActionDialog title={`Close the inspection of ${name}?`} confirmLabel="Close inspection"
+          run={closeInspection} onClose={() => setClosing(false)}>
+          <Facts rows={[
+            ['Unit', it.internalSku],
+            ['Your grade', gradeStaffText(proposed)],
+            ['Checklist', `${required - mandatoryMissing.length} of ${required} required answered`],
+            ['Defects disclosed', item.data.defects.length === 0 ? 'None' : String(item.data.defects.length)],
+          ]} />
+          <p className="opsd__hint">Closing locks your answers and sends the unit to staff as Waiting for listing. Staff confirm the grade and set the price.</p>
+        </ActionDialog>
       )}
     </div>
   )
