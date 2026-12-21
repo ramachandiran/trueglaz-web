@@ -29,7 +29,6 @@
   font-size: var(--tg-text-sm); font-weight: 600; line-height: 1.2; white-space: nowrap; vertical-align: middle; }
 .grade__letter { display: inline-grid; place-items: center; min-width: 24px; height: 20px; padding: 0 5px; border-radius: var(--tg-radius-pill);
   font-size: 12px; font-weight: 700; }
-.grade__code { font-family: var(--tg-font-mono); font-size: 11px; font-weight: 500; color: var(--tg-text-muted); }
 .grade--top { background: var(--tg-good-soft); color: var(--tg-good); }
 .grade--top .grade__letter { background: var(--tg-good); color: var(--tg-bg-raised); }
 .grade--mid { background: color-mix(in srgb, var(--tg-text) 9%, var(--tg-bg-raised)); color: var(--tg-text); }

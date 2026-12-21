@@ -3,10 +3,11 @@ import './ui.css'
 
 /**
  * Grade badge (TG-223): the letter in a filled circle, then the word —
- * "A+ Like new". Green for A+ and A, navy for B and C, amber for D. The TG
- * code is the key the system uses; only staff see it, in small grey text.
+ * "A+ Like new". Green for A+ and A, navy for B and C, amber for D. The grade
+ * code is the system's key and is never shown, to staff either (TG-370).
+ * `staff` is kept so existing callers compile; it no longer changes anything.
  */
-export function GradeBadge({ code, staff = false, size }: { code: string | null | undefined; staff?: boolean; size?: 'lg'; rank?: number }) {
+export function GradeBadge({ code, size }: { code: string | null | undefined; staff?: boolean; size?: 'lg'; rank?: number }) {
   const grades = useGrades()
   const g = gradeOf(code, grades)
   if (!g) return null
@@ -15,7 +16,6 @@ export function GradeBadge({ code, staff = false, size }: { code: string | null 
       <b className="grade__letter" aria-hidden="true">{g.letter}</b>
       <span className="tg-visually-hidden">Grade {g.letter}{g.label ? ', ' : ''}</span>
       {g.label && <span className="grade__word">{g.label}</span>}
-      {staff && g.label && <span className="grade__code">{g.code}</span>}
     </span>
   )
 }
@@ -62,12 +62,11 @@ export function GradePicker({ name, value, onChange }: { name: string; value: st
   )
 }
 
-/** "A Excellent", or for staff "A Excellent (TG-9)": a grade inside a sentence. */
-export function GradeText({ code, staff = false }: { code: string | null | undefined; staff?: boolean }) {
+/** "A Excellent": a grade inside a sentence. Staff read it the same way (TG-370); `staff` no longer changes it. */
+export function GradeText({ code }: { code: string | null | undefined; staff?: boolean }) {
   const grades = useGrades()
   if (!code) return <>—</>
-  const text = gradeText(code, grades)
-  return <>{staff && text !== code ? `${text} (${code})` : text}</>
+  return <>{gradeText(code, grades) || code}</>
 }
 
 /** Item state badge, coloured by whether the state is good news, a hold, or an end. */
