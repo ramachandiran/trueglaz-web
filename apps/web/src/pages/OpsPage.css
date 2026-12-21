@@ -326,3 +326,11 @@
 .money__bulk-list b { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .c-table th.ops__pick, .c-table td.ops__pick { width: 44px; padding-right: 0; }
 .c-table tr.ops__row--picked td { background: var(--tg-accent-soft); }
+
+/* TG-368: where and photos under a paint-chips or dents answer. */
+.insp__detail {
+  grid-column: 1 / -1; display: grid; gap: 12px; padding: 14px 16px;
+  border: 1px solid var(--tg-border); border-radius: 14px; background: var(--tg-bg-sunken);
+}
+.insp__detail-title { margin: 0; font-size: var(--tg-text-sm); font-weight: var(--tg-weight-semibold, 600); }
+.insp__detail-bad { margin: 0; color: var(--tg-bad); font-size: var(--tg-text-sm); }

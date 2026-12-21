@@ -30,6 +30,8 @@ export interface Defect {
   descriptionPublic: string
   displayOrder: number
   isDisclosed: boolean
+  /** TG-368: set when a checklist answer (paint chips, dents) keeps this defect. */
+  checklistItemId?: string | null
 }
 
 export interface ListingPriceChange {
@@ -422,6 +424,11 @@ export interface ChecklistItem {
   /** For a yes/no question, the answer that means nothing is wrong. */
   desirableBoolean: boolean | null
   displayOrder: number
+  /**
+   * TG-368: an answer that needs where and photos unless it is one of `unless`
+   * (paint chips, dents). `title` names its linked defect; `where` is the prompt.
+   */
+  requiresPhotoIf?: { unless?: string[]; functional?: string[]; title?: string; where?: string } | null
 }
 
 export interface InspectionAnswer {
@@ -883,6 +890,9 @@ export interface ReportAnswer {
   valueText: string | null
   valueOption: string | null
   answeredAt: string | null
+  /** TG-368: the disclosed defect this answer keeps (paint chips, dents), and where on the unit. */
+  defectId?: string | null
+  location?: string | null
 }
 
 export interface ReportSection {

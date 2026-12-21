@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, ApiError, dateTime, gradeStaffText, useGrades, money, relative, STATE_LABELS, useApi, isStaff, useSession, type ChecklistItem, type MediaView } from '@trueglaz/core'
+import { api, ApiError, dateTime, gradeStaffText, useGrades, money, relative, STATE_LABELS, useApi, isStaff, useSession, type ChecklistItem, type Defect, type MediaView } from '@trueglaz/core'
 import { ErrorNote, GradeBadge, Loading, SeverityBadge } from '../components/ui'
 import { PhotoUpload } from '../components/PhotoUpload'
 import { ListingPhotos } from '../components/ListingPhotos'
@@ -10,6 +10,17 @@ import { ActionDialog, Facts } from '../components/OpsDialogs'
 import './OpsPage.css'
 
 type Answer = { valueBoolean?: boolean | null; valueNumeric?: number | null; valueText?: string | null; valueOption?: string | null }
+
+/** TG-368: a question (paint chips, dents) whose answer, unless it is one of `unless`, needs where and photos. */
+type DetailRule = { unless: string[]; title: string; where: string }
+function detailRule(q: ChecklistItem): DetailRule | null {
+  const r = q.requiresPhotoIf
+  if (!r || q.answerType !== 'enum') return null
+  return { unless: r.unless ?? [], title: r.title || q.label, where: r.where || 'Where' }
+}
+/** Stored lower case; read with a capital. */
+const sentence = (o: string) => { const t = o.replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1) }
+const photoWord = (n: number) => `${n} photo${n === 1 ? '' : 's'}`
 
 /**
  * The inspection bench: answer the checklist, disclose what's wrong, propose a
@@ -95,6 +106,9 @@ export function InspectPage() {
     try {
       await api.saveAnswers(report.id, Object.entries(answers).map(([checklistItemCode, a]) => ({ checklistItemCode, ...a })))
       setSave({ state: 'saved', at: new Date() })
+      // An answer such as paint chips keeps a disclosed defect in step (TG-368);
+      // fetch it so its where and photos can be added under the question.
+      if ((questions.data ?? []).some((q) => detailRule(q))) { item.reload(); media.reload() }
       const s = await api.suggestedGrade(report.id)
       setSuggested(s.suggestedGradeCode)
       setProposed((p) => p || s.suggestedGradeCode || '')
@@ -102,7 +116,7 @@ export function InspectPage() {
       dirty.current = true
       setSave({ state: 'error' })
     }
-  }, [report, answers])
+  }, [report, answers, questions.data])
 
   useEffect(() => {
     if (!dirty.current || !report || report.submittedAt) return
@@ -130,7 +144,27 @@ export function InspectPage() {
     return questions.data.filter((q) => q.isMandatory && answers[q.code] === undefined)
   }, [questions.data, answers])
 
-  if (item.loading || reports.loading) return <Loading label="Loading inspection" />
+  // TG-368: paint chips or a dent goes on the listing, so the inspection cannot
+  // close until it says where and has a photo of it.
+  const details = useMemo(() => (questions.data ?? []).flatMap((q) => {
+    const rule = detailRule(q)
+    const option = answers[q.code]?.valueOption
+    if (!rule || !option || rule.unless.includes(option)) return []
+    const defect = (item.data?.defects ?? []).find((d) => d.checklistItemId === q.id) ?? null
+    const photos = defect ? (media.data ?? []).filter((m) => m.role === 'defect' && m.defectId === defect.id).length : 0
+    const needs = [
+      ...(!defect || !defect.descriptionPublic.trim() ? ['where'] : []),
+      ...(photos === 0 ? ['photo'] : []),
+    ]
+    return [{ q, rule, option, defect, photos, needs }]
+  }), [questions.data, answers, item.data, media.data])
+  const detailMissing = details.filter((d) => d.needs.length > 0)
+  const detailWhy = detailMissing.length === 1
+    ? `${detailMissing[0].rule.title}: ${detailMissing[0].needs.join(' and ')} needed`
+    : `${detailMissing.length} details needed`
+
+  // A reload in the background (after an autosave) keeps the page on screen.
+  if ((item.loading && !item.data) || (reports.loading && !reports.data)) return <Loading label="Loading inspection" />
   if (item.error) return <ErrorNote error={item.error} onRetry={item.reload} />
   if (!item.data) return null
   // Not an error: the unit simply has not reached the bench yet (TG-337).
@@ -214,8 +248,8 @@ export function InspectPage() {
           <button type="button" className="c-btn" disabled={busy || save.state === 'saving'} onClick={() => { void persist() }}>
             {save.state === 'saving' ? 'Saving…' : 'Save now'}
           </button>
-          <button type="button" className="c-btn c-btn--cta" disabled={busy || !proposed || mandatoryMissing.length > 0} onClick={() => setClosing(true)}
-            title={mandatoryMissing.length > 0 ? `${mandatoryMissing.length} required answers left` : !proposed ? 'Choose a grade first' : undefined}>
+          <button type="button" className="c-btn c-btn--cta" disabled={busy || !proposed || mandatoryMissing.length > 0 || detailMissing.length > 0} onClick={() => setClosing(true)}
+            title={mandatoryMissing.length > 0 ? `${mandatoryMissing.length} required answers left` : detailMissing.length > 0 ? detailWhy : !proposed ? 'Choose a grade first' : undefined}>
             <Icon d={ICONS.check} /> Close inspection
           </button>
         </> : undefined}
@@ -261,15 +295,34 @@ export function InspectPage() {
               <div key={section} className="ops__section">
                 <h3 className="ops__section-title">{section}</h3>
                 <div className="ops__questions">
-                  {qs.map((q) => (
-                    <Question
-                      key={q.id}
-                      q={q}
-                      value={answers[q.code]}
-                      disabled={submitted}
-                      onChange={(a) => { dirty.current = true; setAnswers((prev) => ({ ...prev, [q.code]: a })) }}
-                    />
-                  ))}
+                  {qs.map((q) => {
+                    const detail = details.find((d) => d.q.id === q.id)
+                    return [
+                      <Question
+                        key={q.id}
+                        q={q}
+                        value={answers[q.code]}
+                        disabled={submitted}
+                        onChange={(a) => { dirty.current = true; setAnswers((prev) => ({ ...prev, [q.code]: a })) }}
+                      />,
+                      detail && (
+                        <AnswerDetail
+                          key={`${q.id}-detail`}
+                          reportId={report.id}
+                          itemId={itemId}
+                          code={q.code}
+                          rule={detail.rule}
+                          option={detail.option}
+                          defect={detail.defect}
+                          shots={detail.defect ? (media.data ?? []).filter((m: MediaView) => m.role === 'defect' && m.defectId === detail.defect!.id) : []}
+                          locked={submitted}
+                          mediaLoading={media.loading && !media.data}
+                          onSaved={() => item.reload()}
+                          onUploaded={() => media.reload()}
+                        />
+                      ),
+                    ]
+                  })}
                 </div>
               </div>
             ))}
@@ -284,16 +337,27 @@ export function InspectPage() {
               <ul className="insp__defects">
                 {item.data.defects.map((d) => {
                   const shots = (media.data ?? []).filter((m: MediaView) => m.role === 'defect' && m.defectId === d.id)
+                  // TG-368: paint chips and dents are kept by their checklist answer;
+                  // where and photos are added under that question.
+                  const fromChecklist = d.checklistItemId != null && (questions.data ?? []).some((q) => q.id === d.checklistItemId && detailRule(q))
                   return (
                     <li key={d.id} className="insp__defect">
                       <div className="insp__defect-head">
                         <strong>{d.title}</strong>
                         <SeverityBadge severity={d.severity} />
+                        {fromChecklist && <span className="c-chip2">From the checklist</span>}
                       </div>
-                      <p className="tg-muted insp__defect-text">{d.descriptionPublic}</p>
+                      <p className="tg-muted insp__defect-text">{d.descriptionPublic || <em>Where not given yet</em>}</p>
+                      {fromChecklist && !qcDone ? (
+                        shots.length > 0 ? (
+                          <ul className="shots__grid" aria-label={`Photos of ${d.title}`}>
+                            {shots.map((m) => <li key={m.id} className="shots__item"><img src={m.sizes[400] ?? m.url} alt={`${d.title}, photo`} loading="lazy" /></li>)}
+                          </ul>
+                        ) : <p className="tg-muted ops__fineprint">Add its photo under the question in the checklist.</p>
+                      ) : null}
                       {/* The evidence behind the words (TG-167): up to five photos
                           each, until QC closes the report. */}
-                      {qcDone ? (
+                      {fromChecklist && !qcDone ? null : qcDone ? (
                         shots.length > 0 ? (
                           <ul className="shots__grid" aria-label={`Photos of ${d.title}`}>
                             {shots.map((m) => <li key={m.id} className="shots__item"><img src={m.sizes[400] ?? m.url} alt={`${d.title}, photo`} loading="lazy" /></li>)}
@@ -443,14 +507,14 @@ export function InspectPage() {
             {save.state === 'idle' && 'Answers save as you go'}
           </span>
           <span className="insp__bar-end">
-            {(mandatoryMissing.length > 0 || !proposed) && (
+            {(mandatoryMissing.length > 0 || detailMissing.length > 0 || !proposed) && (
               <span className="tg-muted insp__why">
-                {mandatoryMissing.length > 0 ? `${mandatoryMissing.length} required left` : 'Choose a grade'}
+                {mandatoryMissing.length > 0 ? `${mandatoryMissing.length} required left` : detailMissing.length > 0 ? detailWhy : 'Choose a grade'}
               </span>
             )}
             <button
               className="tg-button tg-button--primary"
-              disabled={busy || !proposed || mandatoryMissing.length > 0}
+              disabled={busy || !proposed || mandatoryMissing.length > 0 || detailMissing.length > 0}
               onClick={() => setClosing(true)}
             >
               Close inspection
@@ -466,6 +530,7 @@ export function InspectPage() {
             ['Unit', it.internalSku],
             ['Your grade', gradeStaffText(proposed)],
             ['Checklist', `${required - mandatoryMissing.length} of ${required} required answered`],
+            ...details.map((d): [string, string] => [d.rule.title, [sentence(d.option), d.defect?.descriptionPublic, photoWord(d.photos)].filter(Boolean).join(' · ')]),
             ['Defects disclosed', item.data.defects.length === 0 ? 'None' : String(item.data.defects.length)],
           ]} />
           <p className="opsd__hint">Closing locks your answers and sends the unit to staff as Waiting for listing. Staff confirm the grade and set the price.</p>
@@ -514,7 +579,7 @@ function Question({
           <option value="">—</option>
           {/* The stored value stays as it is; only the reading of it changes. */}
           {(q.options ?? []).map((o) => (
-            <option key={o} value={o}>{o.replace(/_/g, ' ')}</option>
+            <option key={o} value={o}>{detailRule(q) ? sentence(o) : o.replace(/_/g, ' ')}</option>
           ))}
         </select>
       ) : (
@@ -526,5 +591,76 @@ function Question({
       )}
 
     </label>
+  )
+}
+
+/**
+ * TG-368: under a paint-chips or dents answer other than none — where on the
+ * unit, and photos of it. Both go on the listing with the answer, and the
+ * inspection cannot close without them.
+ */
+function AnswerDetail({
+  reportId, itemId, code, rule, option, defect, shots, locked, mediaLoading, onSaved, onUploaded,
+}: {
+  reportId: string; itemId: string; code: string; rule: DetailRule; option: string
+  defect: Defect | null; shots: MediaView[]; locked: boolean; mediaLoading: boolean
+  onSaved: () => void; onUploaded: () => void
+}) {
+  const [where, setWhere] = useState<string | null>(null)
+  const [state, setState] = useState<{ saving?: boolean; error?: string }>({})
+  const value = where ?? defect?.descriptionPublic ?? ''
+
+  async function saveWhere() {
+    if (where === null || !defect || where.trim() === defect.descriptionPublic) return
+    if (!where.trim()) { setState({ error: 'Say where on the unit' }); return }
+    setState({ saving: true })
+    try {
+      await api.setAnswerWhere(reportId, code, where)
+      setState({}); onSaved()
+    } catch (e) {
+      setState({ error: e instanceof ApiError ? e.message : 'Could not save where' })
+    }
+  }
+
+  const noun = rule.title.toLowerCase().replace(/s$/, '')
+  return (
+    <div className="insp__detail" role="group" aria-label={`${rule.title}: where and photos`}>
+      <h4 className="insp__detail-title">{rule.title} · {sentence(option)}</h4>
+      {!defect ? (
+        <p className="tg-muted ops__fineprint">Saving the answer…</p>
+      ) : (
+        <>
+          <label className="opsd__field">
+            <span className="opsd__label">{rule.where}<span className="opsd__req"> *</span></span>
+            <input
+              className="tg-input" value={value} maxLength={200} disabled={locked}
+              placeholder={rule.where.includes('barrel') ? 'e.g. Near the zoom ring, by the distance scale' : 'e.g. Top plate, left of the hot shoe'}
+              onChange={(e) => setWhere(e.target.value)}
+              onBlur={() => { void saveWhere() }}
+            />
+          </label>
+          <div>
+            <span className="opsd__label">Photos<span className="opsd__req"> *</span></span>
+            {locked ? (
+              <ul className="shots__grid" aria-label={`Photos of ${rule.title}`}>
+                {shots.map((m) => <li key={m.id} className="shots__item"><img src={m.sizes[400] ?? m.url} alt={`${rule.title}, photo`} loading="lazy" /></li>)}
+              </ul>
+            ) : mediaLoading ? null : (
+              <PhotoUpload
+                key={`${defect.id}-${shots.length}`}
+                ownerType="item" ownerId={itemId} role="defect" defectId={defect.id}
+                max={5} existing={shots} onUploaded={onUploaded}
+              />
+            )}
+          </div>
+          {state.error && <p className="insp__detail-bad" role="alert">{state.error}</p>}
+          {!state.error && (shots.length === 0
+            ? <p className="insp__detail-bad">Add at least one photo of the {noun}. The inspection cannot be closed without it.</p>
+            : !value.trim()
+              ? <p className="insp__detail-bad">Say where on the unit. The inspection cannot be closed without it.</p>
+              : <p className="tg-muted ops__fineprint">{state.saving ? 'Saving…' : 'Shown to buyers on the listing, with the photos.'}</p>)}
+        </>
+      )}
+    </div>
   )
 }

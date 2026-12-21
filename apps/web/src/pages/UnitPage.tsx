@@ -63,6 +63,8 @@ export function UnitPage() {
   const detail = useApi(() => api.item(id), [id])
   const models = useApi(() => api.models(), [])
   const report = useApi(() => api.itemReport(id), [id])
+  // Paint chips and dents show their photos in the report (TG-368).
+  const media = useApi(() => api.itemMedia(id), [id])
   const reasons = useApi(() => api.reasonCodes('item_transition'), [])
   // Staff only: who sold it, and the order it became. A technician needs neither.
   const seller = useApi<StaffUserDetail | null>(
@@ -226,7 +228,7 @@ export function UnitPage() {
           <Card id="unit-report" title="Inspection report" blurb="Every check the technician recorded, in the sections they worked through. This is what the grade is an argument about.">
             {report.loading && <Loading label="Loading the report" />}
             {report.data
-              ? <InspectionReport report={report.data} audience="internal" />
+              ? <InspectionReport report={report.data} audience="internal" media={media.data} />
               : !report.loading && <p className="tg-muted">Not inspected yet.</p>}
             {inspections.length > 1 && (
               <>

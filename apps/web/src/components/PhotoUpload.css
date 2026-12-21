@@ -16,6 +16,22 @@
   max-width: 480px;
 }
 
+/* A plain thumbnail (no reorder controls): fills its grid cell. It had no
+   size of its own, so a defect photo showed at full width and pushed a phone
+   screen sideways (TG-368). */
+.shots__item {
+  min-width: 0;
+}
+
+.shots__item img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--tg-radius-md);
+  border: 1px solid var(--tg-border);
+}
+
 .shots__slot {
   position: relative;
   aspect-ratio: 1;

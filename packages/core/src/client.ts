@@ -885,6 +885,9 @@ export const api = {
       checklistItemCode?: string | null
     },
   ) => post<Defect>(`/inspections/${reportId}/defects`, body),
+  /** TG-368: where on the unit the paint chips or the dent are; the buyer reads it. */
+  setAnswerWhere: (reportId: string, code: string, where: string) =>
+    put<Defect>(`/inspections/${reportId}/answers/${encodeURIComponent(code)}/where`, { where }),
   suggestedGrade: (reportId: string) =>
     get<{ suggestedGradeCode: string | null }>(`/inspections/${reportId}/suggested-grade`),
   submitReport: (
