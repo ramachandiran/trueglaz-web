@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, ApiError, dateTime, gradeStaffText, useGrades, money, relative, STATE_LABELS, useApi, isStaff, useSession, type ChecklistItem, type Defect, type MediaView } from '@trueglaz/core'
+import { api, ApiError, dateTime, gradeStaffText, gradeText, useGrades, money, relative, STATE_LABELS, useApi, isStaff, useSession, type ChecklistItem, type Defect, type MediaView } from '@trueglaz/core'
 import { ErrorNote, GradeBadge, Loading, SeverityBadge } from '../components/ui'
 import { PhotoUpload } from '../components/PhotoUpload'
 import { ListingPhotos } from '../components/ListingPhotos'
@@ -426,8 +426,8 @@ export function InspectPage() {
             <dl className="insp__kv">
               <div><dt>Serial number</dt><dd className="tg-mono">{it.serialNumber ?? '—'}</dd></div>
               <div><dt>Declared grade</dt><dd><GradeBadge code={it.declaredGradeCode} staff /></dd></div>
-              {(mine || submitted) && <div><dt>{mine ? 'Your grade' : 'Proposed grade'}</dt><dd>{proposed ? <span className="c-chip2 c-chip2--warn">{proposed}</span> : <span className="tg-muted">not chosen</span>}</dd></div>}
-              {suggested && <div><dt>Rubric suggests</dt><dd><span className="c-chip2 c-chip2--navy">{suggested}</span></dd></div>}
+              {(mine || submitted) && <div><dt>{mine ? 'Your grade' : 'Proposed grade'}</dt><dd>{proposed ? <span className="c-chip2 c-chip2--warn">{gradeText(proposed)}</span> : <span className="tg-muted">not chosen</span>}</dd></div>}
+              {suggested && <div><dt>Rubric suggests</dt><dd><span className="c-chip2 c-chip2--navy">{gradeText(suggested)}</span></dd></div>}
               <div><dt>Defects</dt><dd>{item.data.defects.length || 'None'}</dd></div>
             </dl>
             {asking != null && (
@@ -438,7 +438,7 @@ export function InspectPage() {
           <section className="c-card insp__card">
             <div className="c-card__head"><h2>Grade</h2></div>
             {suggested && (
-              <p className="ops__result">The rubric suggests <strong>{suggested}</strong> from the defects disclosed.</p>
+              <p className="ops__result">The rubric suggests <strong>{gradeText(suggested)}</strong> from the defects disclosed.</p>
             )}
             {/* Until it is closed the grade is the technician's to propose (TG-369). */}
             {(mine || submitted) && <div className="ops__grade-row">
@@ -480,7 +480,7 @@ export function InspectPage() {
                       Confirm {gradeStaffText(report.proposedGradeCode)}
                     </button>
                     <button className="tg-button" disabled={busy || !proposed} onClick={() => signOff(false, 'graded')}>
-                      Override to {proposed || '…'}
+                      Override to {proposed ? gradeText(proposed) : '…'}
                     </button>
                     <button className="tg-button ops__reject" disabled={busy} onClick={() => signOff(false, 'quarantined')}>
                       Quarantine

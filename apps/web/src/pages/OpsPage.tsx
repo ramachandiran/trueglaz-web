@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { rowOpen } from '../components/rowOpen'
 import {
-  gradeStaffText, titleWithoutGrade,
+  gradeStaffText, gradeText, titleWithoutGrade,
   api, ApiError, dateOnly, dateTime, isStaff, money, relative, STATE_LABELS, useApi, useSession,
   type BenchReport, type ConsignmentItem, type InboundClock, type ManagedListing, type PriceDecision, type ReviewRequest, type Submission, type Technician,
 } from '@trueglaz/core'
@@ -232,9 +232,10 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     const hay = active === 'intake' ? [r.id, sellers.get(r.sellerUserId) ?? null]
       : active === 'shipping' || active === 'inbound' ? [r.id, sellers.get(r.items[0]?.sellerUserId) ?? null, ...r.items.map((i: ConsignmentItem) => i.internalSku)]
       : active === 'decision' ? [r.internalSku, r.serialNumber, sellers.get(r.sellerUserId) ?? null]
-      : active === 'wanted' ? [r.wanted, r.buyerName, r.note, r.minGradeCode]
-      : active === 'listed' ? [r.internalSku, r.title, r.brandName, r.modelName, r.gradeCode, r.sellerName]
-        : [r.internalSku, r.serialNumber, r.declaredGradeCode, r.assignedGradeCode]
+      // A grade is searched by what people read ("excellent", "A+"), not its code (TG-370).
+      : active === 'wanted' ? [r.wanted, r.buyerName, r.note, gradeText(r.minGradeCode)]
+      : active === 'listed' ? [r.internalSku, titleWithoutGrade(r.title), r.brandName, r.modelName, gradeText(r.gradeCode), r.sellerName]
+        : [r.internalSku, r.serialNumber, gradeText(r.declaredGradeCode), gradeText(r.assignedGradeCode)]
     return hay.some((v: string | null) => v?.toLowerCase().includes(t))
   }
   const filtered = rows.filter(matches)
@@ -491,16 +492,16 @@ function exportQueue(queue: Queue, rows: any[], c: OpsCtx) {
           title(r.items[0]), r.items[0]?.currentState, c.clock.get(r.id)?.shipBy, when(r)]))
     case 'closed':
       return downloadCsv('closed-inspections', ['SKU', 'Item', 'Grade', 'Closed', 'Status'],
-        rows.map((i) => [i.internalSku, title(i), c.reports.get(i.id)?.finalGradeCode ?? c.reports.get(i.id)?.proposedGradeCode,
+        rows.map((i) => [i.internalSku, title(i), gradeText(c.reports.get(i.id)?.finalGradeCode ?? c.reports.get(i.id)?.proposedGradeCode),
           c.reports.get(i.id)?.submittedAt, closedStatus(i, c.reports.get(i.id))]))
     case 'inspect':
     case 'waiting':
     case 'progress':
       return downloadCsv('inspection', ['SKU', 'Item', 'Declared grade', 'Status', 'Arrived', 'Last updated'],
-        rows.map((i) => [i.internalSku, title(i), i.declaredGradeCode, i.currentState, c.arrived.get(i.id), when(i)]))
+        rows.map((i) => [i.internalSku, title(i), gradeText(i.declaredGradeCode), i.currentState, c.arrived.get(i.id), when(i)]))
     case 'price':
       return downloadCsv('waiting-for-listing', ['SKU', 'Item', 'Grade', 'Status', 'Asking (INR)', 'Floor (INR)', 'Last updated'],
-        rows.map((i) => [i.internalSku, title(i), i.assignedGradeCode ?? c.reports.get(i.id)?.proposedGradeCode,
+        rows.map((i) => [i.internalSku, title(i), gradeText(i.assignedGradeCode ?? c.reports.get(i.id)?.proposedGradeCode),
           gradeToConfirm(c.reports.get(i.id)) ? 'Grade to confirm' : 'Ready to price', rupees(i.askingAmountMinor), rupees(i.floorAmountMinor), when(i)]))
     case 'decision':
       return downloadCsv('seller-price', ['SKU', 'Item', 'Seller', 'Why', 'Proposed (INR)', 'Floor (INR)', 'Decide by', 'Last updated'],
@@ -508,10 +509,10 @@ function exportQueue(queue: Queue, rows: any[], c: OpsCtx) {
           rupees(c.decisions.get(i.id)?.proposedAmountMinor), rupees(i.floorAmountMinor), c.decisions.get(i.id)?.expiresAt, when(i)]))
     case 'listed':
       return downloadCsv('listed', ['SKU', 'Item', 'Grade', 'Seller', 'Floor (INR)', 'Price (INR)', 'Listed', 'Last updated'],
-        rows.map((l) => [l.internalSku, titleWithoutGrade(l.title), l.gradeCode, l.sellerName, rupees(l.floorMinor), rupees(l.priceMinor), l.listedAt, when(l)]))
+        rows.map((l) => [l.internalSku, titleWithoutGrade(l.title), gradeText(l.gradeCode), l.sellerName, rupees(l.floorMinor), rupees(l.priceMinor), l.listedAt, when(l)]))
     case 'wanted':
       return downloadCsv('buyer-requests', ['Wanted', 'Buyer', 'Up to (INR)', 'Minimum grade', 'Note', 'Status', 'Asked', 'Last updated'],
-        rows.map((r) => [r.wanted, r.buyerName, rupees(r.maxPriceMinor), r.minGradeCode, r.note, REQUEST_STATE_LABEL[r.state] ?? r.state, r.createdAt, when(r)]))
+        rows.map((r) => [r.wanted, r.buyerName, rupees(r.maxPriceMinor), gradeText(r.minGradeCode), r.note, REQUEST_STATE_LABEL[r.state] ?? r.state, r.createdAt, when(r)]))
   }
 }
 

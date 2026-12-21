@@ -99,9 +99,12 @@ export function titleWithoutGrade(title: string): string {
   return title.split('·')[0].trim()
 }
 
-/** For the team: "A Excellent (TG-9)", the word people see plus the code they know. */
+/**
+ * For the team: "A Excellent", or a dash for none. It used to add the code
+ * ("A Excellent (TG-9)"); TG-370 took it out everywhere, as TG- also starts
+ * every SKU and the two were read as one.
+ */
 export function gradeStaffText(code: string | null | undefined, grades: GradeInfo[] = table): string {
   if (!code) return '—'
-  const text = gradeText(code, grades)
-  return text && text !== code ? `${text} (${code})` : code
+  return gradeText(code, grades) || code
 }

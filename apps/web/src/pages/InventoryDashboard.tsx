@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  gradeStaffText,
+  gradeStaffText, gradeText,
   api, money, useApi, useSession, isStaff,
   type ConsignmentItem, type NextState,
 } from '@trueglaz/core'
@@ -345,6 +345,6 @@ const ITEM_SORTS: Record<string, (i: ConsignmentItem) => string | number | null 
 function exportItems(items: ConsignmentItem[], modelName: (i: ConsignmentItem) => string | null) {
   downloadCsv('inventory',
     ['SKU', 'Model', 'Serial', 'State', 'Declared grade', 'Grade', 'Asking (INR)', 'Floor (INR)', 'Listed', 'Sold', 'Updated'],
-    items.map((i) => [i.internalSku, modelName(i), i.serialNumber, i.currentState, i.declaredGradeCode, i.assignedGradeCode,
+    items.map((i) => [i.internalSku, modelName(i), i.serialNumber, i.currentState, gradeText(i.declaredGradeCode), gradeText(i.assignedGradeCode),
       rupees(i.askingAmountMinor ?? 0), rupees(i.floorAmountMinor), i.listedAt, i.soldAt, i.updatedAt]))
 }
