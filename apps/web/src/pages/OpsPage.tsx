@@ -76,7 +76,6 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
   // Buyer requests: which outcome is on screen (TG-326). New requests first, because they are the ones waiting on a person.
   const [statusParam, setStatusParam] = useQueryState('status', 'submitted')
   // The outcome of a bulk action, kept here because the table reloads under it.
-  const [notice, setNotice] = useState<{ text: string; bad: boolean } | null>(null)
   const clearParams = useClearParams()
   const perPage = 25
 
@@ -321,14 +320,6 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
             </button>
           </div>
         ) : undefined}
-        summary={active === 'inspect' && notice ? <>
-          {notice && (
-            <div className={`ops__notice${notice.bad ? ' ops__notice--bad' : ''}`} role="status">
-              <span>{notice.text}</span>
-              <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss">✕</button>
-            </div>
-          )}
-        </> : undefined}
         filter={widget ? { label: widget.label, onClear: () => clearParams('state', 'overdue', 'page') } : null}
         tabs={tabs}
         active={mode === 'requests' ? requestStatus : active}
@@ -352,10 +343,10 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
         {active === 'shipping' && <ShippingTable rows={shown} names={names} sellers={sellers} phones={phones} clock={clock} sort={sort} reload={source.reload} />}
         {active === 'inbound' && <InboundTable rows={shown} names={names} sellers={sellers} phones={phones} clock={clock} sort={sort} reload={source.reload} />}
         {active === 'inspect' && (
-          <InspectTable rows={shown} names={names} roster={roster.data ?? []} staff={staff} reports={reportOf} onNotice={setNotice} arrived={arrived} windowHours={insights.data?.inspection.windowHours ?? 48} sort={sort} reload={source.reload} />
+          <InspectTable rows={shown} names={names} roster={roster.data ?? []} staff={staff} reports={reportOf} arrived={arrived} windowHours={insights.data?.inspection.windowHours ?? 48} sort={sort} reload={source.reload} />
         )}
         {(active === 'waiting' || active === 'progress') && (
-          <InspectTable rows={shown} names={names} roster={roster.data ?? []} staff={false} reports={reportOf} onNotice={setNotice} arrived={arrived} windowHours={insights.data?.inspection.windowHours ?? 48} sort={sort} reload={source.reload} />
+          <InspectTable rows={shown} names={names} roster={roster.data ?? []} staff={false} reports={reportOf} arrived={arrived} windowHours={insights.data?.inspection.windowHours ?? 48} sort={sort} reload={source.reload} />
         )}
         {active === 'closed' && <ClosedTable rows={shown} names={names} reports={reportOf} sort={sort} />}
         {active === 'price' && <PricingTable rows={shown} names={names} reports={reportOf} techs={techs} sort={sort} reload={source.reload} />}
@@ -885,7 +876,9 @@ function AssignSelect({ item, title, roster, report, reload, dialog }: { item: C
     <select
       className="tg-select"
       aria-label="Assign a technician"
-      value={item.assignedTechnicianUserId ?? ''}
+      // Mid-inspection the select shows who holds the report (TG-369: it showed a placeholder when the
+      // unit had been started without an assignment).
+      value={(started ? report?.technicianUserId : null) ?? item.assignedTechnicianUserId ?? ''}
       onChange={(e) => {
         const id = e.target.value
         const who = roster.find((t) => t.id === id)?.displayName
@@ -897,97 +890,57 @@ function AssignSelect({ item, title, roster, report, reload, dialog }: { item: C
             {id && (started
               ? <p className="opsd__hint">Answers, photos and defects stay with the unit. {who} carries on where {holder ?? 'the last technician'} stopped, and is told straight away.</p>
               : <p className="opsd__hint">{who} is told straight away.</p>)}
+            {!id && item.currentState === 'AWAITING_INSPECTION' && (
+              <p className="opsd__hint">It leaves the inspection queue and goes back to Received, ready to send to someone else.</p>
+            )}
           </ActionDialog>,
         )
       }}
     >
-      {started ? <option value="" disabled>Pick a technician…</option> : <option value="">{item.assignedTechnicianUserId ? 'Take off the bench' : 'Assign a technician…'}</option>}
+      {started ? <option value="" disabled>Assign a technician…</option> : <option value="">{item.assignedTechnicianUserId ? 'Take off the bench' : 'Assign a technician…'}</option>}
       {roster.map((t) => <option key={t.id} value={t.id}>{t.displayName}</option>)}
+      {/* A holder who is no longer on the technician roster still reads as someone, not as a blank. */}
+      {started && report?.technicianUserId && !roster.some((t) => t.id === report.technicianUserId) && (
+        <option value={report.technicianUserId} disabled>Current technician</option>
+      )}
     </select>
+  )
+}
+
+/** TG-369: send a received unit to a technician's bench, choosing the technician here if none is assigned yet. */
+function SendDialog({ item, title, roster, onClose, onDone }: { item: ConsignmentItem; title: string; roster: Technician[]; onClose: () => void; onDone: () => void }) {
+  const [tech, setTech] = useState(item.assignedTechnicianUserId ?? '')
+  const who = roster.find((t) => t.id === tech)?.displayName
+  return (
+    <ActionDialog title={`Send ${title} to inspection?`} confirmLabel="Send to inspection" ready={!!tech}
+      run={() => api.sendToInspection(item.id, tech)} onClose={onClose} onDone={onDone}>
+      <Facts rows={[['Unit', item.internalSku], ['Declared', gradeStaffText(item.declaredGradeCode)]]} />
+      <label className="opsd__field">
+        <span className="opsd__label">Technician<span className="opsd__req"> *</span></span>
+        <select className="tg-select" value={tech} onChange={(e) => setTech(e.target.value)} aria-label="Technician">
+          <option value="">Choose a technician…</option>
+          {roster.map((t) => <option key={t.id} value={t.id}>{t.displayName}</option>)}
+        </select>
+      </label>
+      <p className="opsd__hint">{who ? `It goes on ${who}'s bench as Waiting for inspection, and ${who} is told straight away.` : 'It goes on their bench as Waiting for inspection.'}</p>
+    </ActionDialog>
   )
 }
 
 /** Received and in progress in one list, because it is one bench. */
 function InspectTable({
-  rows, names, roster, staff, reports, onNotice, arrived, windowHours, sort, reload,
-}: { sort: SortState<any>; rows: ConsignmentItem[]; names: Map<string, string>; roster: Technician[]; staff: boolean; reports: Map<string, BenchReport>; onNotice: (n: { text: string; bad: boolean }) => void; arrived: Map<string, string | null>; windowHours: number; reload: () => void }) {
+  rows, names, roster, staff, reports, arrived, windowHours, sort, reload,
+}: { sort: SortState<any>; rows: ConsignmentItem[]; names: Map<string, string>; roster: Technician[]; staff: boolean; reports: Map<string, BenchReport>; arrived: Map<string, string | null>; windowHours: number; reload: () => void }) {
   const navigate = useNavigate()
   const d = useDialog()
-  // Bulk work (TG-203): pick several received units, assign them or send them to the bench in one go.
-  const [picked, setPicked] = useState<Set<string>>(new Set())
-  const [bulkTech, setBulkTech] = useState('')
-  const [bulk, setBulk] = useState<{ busy: boolean; done: number; total: number } | null>(null)
-  const selectable = rows.filter((i) => i.currentState === 'RECEIVED')
-  const chosen = selectable.filter((i) => picked.has(i.id))
-  const allOn = selectable.length > 0 && chosen.length === selectable.length
-  const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
-  async function runBulk(label: string, fn: (i: ConsignmentItem) => Promise<unknown>, items: ConsignmentItem[]) {
-    const failed: { id: string; why: string }[] = []
-    setBulk({ busy: true, done: 0, total: items.length })
-    for (const [n, i] of items.entries()) {
-      try { await fn(i) } catch (e) { failed.push({ id: i.id, why: e instanceof ApiError ? e.message : `${label} did not work` }) }
-      setBulk({ busy: true, done: n + 1, total: items.length })
-    }
-    setBulk(null)
-    // What failed stays picked, so it can be fixed and tried again.
-    setPicked(new Set(failed.map((f) => f.id)))
-    const ok = items.length - failed.length
-    onNotice(failed.length === 0
-      ? { text: `${label} done for all ${items.length} unit${items.length === 1 ? '' : 's'}.`, bad: false }
-      : { text: `${ok} done, ${failed.length} not: ${failed[0].why}${failed.length > 1 ? ` (and ${failed.length - 1} more)` : ''}. They are still selected.`, bad: true })
-    reload()
-  }
-  const sendable = chosen.filter((i) => i.assignedTechnicianUserId || bulkTech)
   const bench = (id?: string | null) => roster.find((t) => t.id === id)?.displayName ?? null
   const label = (i: ConsignmentItem) => itemTitle(i, names) ?? i.internalSku
-  const list = (xs: ConsignmentItem[]) => xs.map((i) => i.internalSku).join(', ')
 
   return (
     <>
-    {(chosen.length > 0 || bulk) && (
-      <div className="ops__bulk" role="region" aria-label="Bulk actions">
-        {chosen.length > 0 && <b>{chosen.length} selected</b>}
-        {staff && chosen.length > 0 && (
-          <>
-            <select className="tg-select" aria-label="Assign the selected units to" value={bulkTech} onChange={(e) => setBulkTech(e.target.value)} disabled={bulk?.busy}>
-              <option value="">Assign to…</option>
-              {roster.map((t) => <option key={t.id} value={t.id}>{t.displayName}</option>)}
-            </select>
-            <button type="button" className="c-btn c-btn--sm" disabled={!bulkTech || bulk?.busy} onClick={() => d.open(
-              <ActionDialog key="bulk-assign" title={`Assign ${chosen.length} unit${chosen.length === 1 ? '' : 's'} to ${bench(bulkTech)}?`} confirmLabel={`Assign ${chosen.length}`}
-                run={async () => { void runBulk('Assignment', (i) => api.assignTechnician(i.id, bulkTech), chosen) }} onClose={d.close}>
-                <Facts rows={[['Units', list(chosen)], ['Technician', bench(bulkTech)]]} />
-              </ActionDialog>,
-            )}>Assign {chosen.length}</button>
-            <button type="button" className="c-btn c-btn--sm c-btn--cta" disabled={sendable.length === 0 || bulk?.busy}
-              title={sendable.length === 0 ? 'Assign a technician first' : undefined} onClick={() => d.open(
-                <ActionDialog key="bulk-send" title={`Send ${sendable.length} unit${sendable.length === 1 ? '' : 's'} to inspection?`} confirmLabel={`Send ${sendable.length}`}
-                  run={async () => {
-                    void runBulk('Sending to inspection', async (i) => {
-                      const tech = i.assignedTechnicianUserId ?? bulkTech
-                      if (!i.assignedTechnicianUserId) await api.assignTechnician(i.id, tech)
-                      await api.sendToInspection(i.id, tech)
-                    }, sendable)
-                  }} onClose={d.close}>
-                  <Facts rows={[['Units', list(sendable)]]} />
-                  <p className="opsd__hint">Each goes to its technician's bench to be inspected.</p>
-                </ActionDialog>,
-              )}>Send {sendable.length} to inspection</button>
-          </>
-        )}
-        {bulk && <span className="ops__bulk-status" role="status">Working… {bulk.done} of {bulk.total}</span>}
-        <button type="button" className="ops__bulk-clear" onClick={() => { setPicked(new Set()); setBulk(null) }}>Clear</button>
-      </div>
-    )}
     <table className="q__table">
       <thead>
         <tr>
-          {staff && (
-            <th className="ops__pick">
-              <input type="checkbox" aria-label="Select every received unit" checked={allOn} disabled={selectable.length === 0}
-                onChange={() => setPicked(allOn ? new Set() : new Set(selectable.map((i) => i.id)))} />
-            </th>
-          )}
           <SortTh sort={sort} k="item">Item</SortTh>
           <SortTh sort={sort} k="declared">Declared</SortTh>
           {staff && <th>On the bench of</th>}
@@ -999,14 +952,7 @@ function InspectTable({
       </thead>
       <tbody>
         {rows.map((i) => (
-          <tr key={i.id} className={`q__row--click${picked.has(i.id) ? ' ops__row--picked' : ''}`} onClick={() => navigate(`/admin/units/${i.id}`)}>
-            {staff && (
-              <td className="ops__pick" onClick={(e) => e.stopPropagation()}>
-                {i.currentState === 'RECEIVED'
-                  ? <input type="checkbox" aria-label={`Select ${label(i)}`} checked={picked.has(i.id)} onChange={() => toggle(i.id)} />
-                  : null}
-              </td>
-            )}
+          <tr key={i.id} className="q__row--click" onClick={() => navigate(`/admin/units/${i.id}`)}>
             <ItemCell item={i} names={names}
               meta={reports.get(i.id) && !reports.get(i.id)!.submittedAt ? `${reports.get(i.id)!.answered} of ${reports.get(i.id)!.required} answers saved` : undefined} />
             <td><GradeBadge code={i.declaredGradeCode} staff /></td>
@@ -1023,25 +969,31 @@ function InspectTable({
             <UpdatedCell at={i.updatedAt} />
             <td onClick={(e) => e.stopPropagation()}>
               <span className="ops__inline">
-                {i.currentState === 'IN_INSPECTION' ? (
+                {/* TG-369: one action per state, and only the one that person can take. Staff queue the
+                    work; the technician starts and continues it. */}
+                {staff ? (
+                  i.currentState === 'RECEIVED' ? (
+                    <button className="tg-button tg-button--primary" onClick={() => d.open(
+                      <SendDialog key={i.id} item={i} title={label(i)} roster={roster} onClose={d.close} onDone={reload} />,
+                    )}>Send to inspection</button>
+                  ) : i.currentState === 'AWAITING_INSPECTION' ? (
+                    <span className="tg-muted ops__action-note">
+                      {bench(i.assignedTechnicianUserId) ? 'Not started yet' : 'Assign a technician'}
+                    </span>
+                  ) : (
+                    <Link className="tg-button" to={`/admin/operations/inspect/${i.id}`}>View progress</Link>
+                  )
+                ) : i.currentState === 'IN_INSPECTION' || i.currentState === 'RE_INSPECTION' ? (
                   // Already on the bench: the technician resumes their report.
                   <Link className="tg-button tg-button--primary" to={`/admin/operations/inspect/${i.id}`}>Continue →</Link>
-                ) : i.currentState === 'AWAITING_INSPECTION' ? (
+                ) : (
                   <button className="tg-button tg-button--primary" onClick={() => d.open(
                     <ActionDialog key={i.id} title={`Start inspecting ${label(i)}?`} confirmLabel="Start inspection"
                       run={() => api.startInspection(i.id)} onClose={d.close} onDone={() => navigate(`/admin/operations/inspect/${i.id}`)}>
-                      <Facts rows={[['Unit', i.internalSku], ['Declared', gradeStaffText(i.declaredGradeCode)], ['Bench', bench(i.assignedTechnicianUserId) ?? 'unassigned']]} />
+                      <Facts rows={[['Unit', i.internalSku], ['Declared', gradeStaffText(i.declaredGradeCode)]]} />
                       <p className="opsd__hint">Opens the inspection report. Answers save as you go.</p>
                     </ActionDialog>,
                   )}>Start inspection</button>
-                ) : (
-                  <button className="tg-button tg-button--primary" disabled={!i.assignedTechnicianUserId}
-                    title={i.assignedTechnicianUserId ? undefined : 'Assign a technician first'} onClick={() => d.open(
-                      <ActionDialog key={i.id} title={`Send ${label(i)} to inspection?`} confirmLabel="Send to inspection"
-                        run={() => api.sendToInspection(i.id, i.assignedTechnicianUserId!)} onClose={d.close} onDone={reload}>
-                        <Facts rows={[['Unit', i.internalSku], ['Technician', bench(i.assignedTechnicianUserId) ?? '—']]} />
-                      </ActionDialog>,
-                    )}>Send to inspection</button>
                 )}
               </span>
             </td>

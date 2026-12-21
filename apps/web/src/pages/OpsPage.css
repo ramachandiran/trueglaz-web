@@ -334,3 +334,6 @@
 }
 .insp__detail-title { margin: 0; font-size: var(--tg-text-sm); font-weight: var(--tg-weight-semibold, 600); }
 .insp__detail-bad { margin: 0; color: var(--tg-bad); font-size: var(--tg-text-sm); }
+
+/* TG-369: a row whose next step is someone else's. */
+.ops__action-note { font-size: 13.5px; white-space: nowrap; }
