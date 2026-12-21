@@ -1,4 +1,4 @@
-import { gradeStaffText, type RenderedReport, type ReportAnswer } from '@trueglaz/core'
+import { gradeStaffText, type MediaView, type RenderedReport, type ReportAnswer } from '@trueglaz/core'
 import { dateTime } from '@trueglaz/core'
 import { GradeBadge } from './ui'
 import './InspectionReport.css'
@@ -19,9 +19,12 @@ import './InspectionReport.css'
 export function InspectionReport({
   report,
   audience = 'internal',
+  media,
 }: {
   report: RenderedReport
   audience?: 'buyer' | 'internal'
+  /** The unit's photos; paint chips and dents show theirs beside the answer (TG-368). */
+  media?: MediaView[] | null
 }) {
   const grade = report.finalGradeCode ?? report.proposedGradeCode
   const shutter = report.verifiedShutterCount
@@ -84,6 +87,19 @@ export function InspectionReport({
                   <div className={`report__value${a.answerType === 'text' ? ' report__value--prose' : ''}${valueTone(a)}`}>
                     {displayOf(a) ?? <span className="tg-muted">not recorded</span>}
                     {a.displayValue && a.unit && <span className="report__unit"> {a.unit}</span>}
+                    {a.location && <span className="report__where">{a.location}</span>}
+                    {a.defectId && (() => {
+                      const shots = (media ?? []).filter((m) => m.role === 'defect' && m.defectId === a.defectId)
+                      return shots.length > 0 && (
+                        <span className="report__shots">
+                          {shots.map((m) => (
+                            <a key={m.id} href={m.url} target="_blank" rel="noreferrer">
+                              <img src={m.sizes[400] ?? m.url} alt={`${a.label}: ${a.displayValue ?? ''}${a.location ? `, ${a.location}` : ''}`} loading="lazy" />
+                            </a>
+                          ))}
+                        </span>
+                      )
+                    })()}
                   </div>
                 </div>
               ))}

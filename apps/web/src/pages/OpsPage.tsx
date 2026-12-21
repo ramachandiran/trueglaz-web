@@ -3,8 +3,8 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { rowOpen } from '../components/rowOpen'
 import {
   gradeStaffText, titleWithoutGrade,
-  api, ApiError, dateOnly, dateTime, isStaff, money, relative, useApi, useSession,
-  type ConsignmentItem, type InboundClock, type ManagedListing, type PriceDecision, type ReviewRequest, type Submission, type Technician,
+  api, ApiError, dateOnly, dateTime, isStaff, money, relative, STATE_LABELS, useApi, useSession,
+  type BenchReport, type ConsignmentItem, type InboundClock, type ManagedListing, type PriceDecision, type ReviewRequest, type Submission, type Technician,
 } from '@trueglaz/core'
 import { GradeBadge, StateBadge } from '../components/ui'
 import { QueueScreen } from '../components/QueueScreen'
@@ -14,7 +14,8 @@ import { downloadCsv, ExportButton, rupees } from '../components/csv'
 import { ActionDialog, Comment, Facts, Field, ReceiveDialog } from '../components/OpsDialogs'
 import './OpsPage.css'
 
-type Queue = 'intake' | 'shipping' | 'inbound' | 'inspect' | 'price' | 'decision' | 'listed' | 'wanted'
+// TG-367: a technician works three queues of their own (waiting, progress, closed); staff see the whole bench (inspect).
+type Queue = 'intake' | 'shipping' | 'inbound' | 'inspect' | 'waiting' | 'progress' | 'closed' | 'price' | 'decision' | 'listed' | 'wanted'
 
 /** How a widget's state filter reads in the "Showing …" line. */
 const STATE_NAMES: Record<string, string> = {
@@ -136,14 +137,36 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
   const shippingRows = useMemo(() => boxesOf(preApproved.data ?? []), [preApproved.data])
   const inboundRows = useMemo(() => boxesOf(inTransit.data ?? []), [inTransit.data])
 
+  // TG-367: each unit's report, with how many required answers are in and whether the technician has closed it.
+  // A technician gets their own (and what they closed lately); staff get everyone's open and waiting reports.
+  const benchList = useApi(() => api.inspectionBench(), [])
+  const reportOf = useMemo(() => new Map((benchList.data ?? []).map((b) => [b.itemId, b] as const)), [benchList.data])
+  const isClosed = (b: BenchReport | undefined) => !!b?.submittedAt
+  const techs = useMemo(() => new Map((roster.data ?? []).map((t) => [t.id, t.displayName] as const)), [roster.data])
+
+  // A closed inspection has left the bench: it waits for listing, where staff confirm the grade (TG-367).
   const inspectRows = useMemo(
-    () => [...(received.data ?? []), ...(awaitingInspection.data ?? []), ...(inInspection.data ?? [])],
-    [received.data, awaitingInspection.data, inInspection.data],
+    () => [...(received.data ?? []), ...(awaitingInspection.data ?? []), ...(inInspection.data ?? [])]
+      .filter((i) => !isClosed(reportOf.get(i.id))),
+    [received.data, awaitingInspection.data, inInspection.data, reportOf],
   )
+  // Waiting for listing: closed inspections whose grade staff have yet to confirm, then graded units to price.
+  const listingRows = useMemo(
+    () => [...(benchList.data ?? []).filter((b) => isClosed(b) && b.qcState === 'pending').map((b) => b.item), ...(graded.data ?? [])],
+    [benchList.data, graded.data],
+  )
+  // The technician's three tabs hold only their own units.
+  const me = session?.userId
+  const waitingRows = useMemo(
+    () => (awaitingInspection.data ?? []).filter((i) => i.assignedTechnicianUserId === me),
+    [awaitingInspection.data, me],
+  )
+  const progressRows = useMemo(() => (benchList.data ?? []).filter((b) => !isClosed(b)).map((b) => b.item), [benchList.data])
+  const closedRows = useMemo(() => (benchList.data ?? []).filter(isClosed).map((b) => b.item), [benchList.data])
 
   // The session arrives after the first render, so the open queue is derived
   // rather than stored — a technician must never land on a tab that is not there.
-  const allowed: Queue[] = mode === 'requests' ? ['wanted'] : staff ? ['intake', 'shipping', 'inbound', 'inspect', 'price', 'decision', 'listed'] : ['inspect']
+  const allowed: Queue[] = mode === 'requests' ? ['wanted'] : staff ? ['intake', 'shipping', 'inbound', 'inspect', 'price', 'decision', 'listed'] : ['waiting', 'progress', 'closed']
   const active = allowed.includes(queue) ? queue : allowed[0]
 
   const statusTabs = REQUEST_STATES.map((st) => ({
@@ -156,7 +179,10 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     staff && { key: 'shipping', label: 'Awaiting shipment', count: shippingRows.length },
     staff && { key: 'inbound', label: 'Inbound', count: inboundRows.length },
     { key: 'inspect', label: 'Inspection', count: inspectRows.length },
-    staff && { key: 'price', label: 'Pricing', count: graded.data?.length ?? 0 },
+    !staff && { key: 'waiting', label: 'Waiting for inspection', count: waitingRows.length },
+    !staff && { key: 'progress', label: 'In inspection', count: progressRows.length },
+    !staff && { key: 'closed', label: 'Closed', count: closedRows.length },
+    staff && { key: 'price', label: 'Waiting for listing', count: listingRows.length },
     staff && { key: 'decision', label: 'Seller price', count: awaitingPrice.data?.length ?? 0 },
     staff && { key: 'listed', label: 'On sale', count: listed.data?.length ?? 0 },
     staff && { key: 'wanted', label: 'Requests', count: wanted.data?.length ?? 0 },
@@ -174,8 +200,12 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
                reload: () => { inTransit.reload(); received.reload(); shipClock.reload() } },
     inspect: { ...received, data: inspectRows, error: received.error ?? awaitingInspection.error ?? inInspection.error,
                loading: received.loading || awaitingInspection.loading || inInspection.loading,
-               reload: () => { received.reload(); awaitingInspection.reload(); inInspection.reload(); insights.reload() } },
-    price: graded,
+               reload: () => { received.reload(); awaitingInspection.reload(); inInspection.reload(); insights.reload(); benchList.reload() } },
+    waiting: { ...awaitingInspection, data: waitingRows, reload: () => { awaitingInspection.reload(); benchList.reload() } },
+    progress: { ...benchList, data: progressRows },
+    closed: { ...benchList, data: closedRows },
+    price: { ...graded, data: listingRows, error: graded.error ?? benchList.error, loading: graded.loading || benchList.loading,
+             reload: () => { graded.reload(); benchList.reload(); inInspection.reload() } },
     decision: { ...awaitingPrice, reload: () => { awaitingPrice.reload(); decisionList.reload() } },
     listed,
     wanted,
@@ -188,7 +218,8 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     : active === 'shipping' && overdueParam
       ? { label: 'Boxes past their ship-by date', test: (r: any) => lateFor(r) > 0 }
       : null
-  const bench = benchParam || (staff ? 'all' : 'mine')
+  // My bench / Everyone is staff's: a technician's own tabs already hold only their units (TG-367).
+  const bench = staff ? (benchParam || 'all') : 'all'
   const mineOnly = active === 'inspect' && bench === 'mine'
   const rows: any[] = ((source.data as any[]) ?? [])
     .filter(widget?.test ?? (() => true))
@@ -221,13 +252,16 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
   const lateness = (r: any): number => (active === 'shipping' ? lateFor(r) : 0)
   // Seller price: the proposal that lapses soonest leads, because that is the seller to chase today.
   const deadline = (r: any): number => { const x = decisions.get(r.id)?.expiresAt; return x ? new Date(x).getTime() : Infinity }
+  // Closed: the inspection closed most recently leads.
+  const closedAt = (r: any): number => { const x = reportOf.get(r.id)?.submittedAt; return x ? new Date(x).getTime() : 0 }
   const byDefault = (rs: any[]) => [...rs].sort(active === 'decision'
     ? (a, b) => deadline(a) - deadline(b) || timeOf(b) - timeOf(a)
+    : active === 'closed' ? (a, b) => closedAt(b) - closedAt(a)
     : (a, b) => lateness(b) - lateness(a) || timeOf(b) - timeOf(a))
   // A column the person picked replaces that order; with none picked the queue keeps its own.
   const columns = useMemo(
-    () => opsColumns(active, { names, sellers, clock, arrived, decisions }),
-    [active, names, sellers, clock, arrived, decisions],
+    () => opsColumns(active, { names, sellers, clock, arrived, decisions, reports: reportOf, techs }),
+    [active, names, sellers, clock, arrived, decisions, reportOf, techs],
   )
   const sort = useSort<any>(columns, { key: '', dir: 'asc' })
   const sorted = sort.key ? sort.apply(filtered) : byDefault(filtered)
@@ -252,7 +286,10 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     shipping: 'No approved box is waiting on a seller',
     inbound: 'Nothing on its way in',
     inspect: 'Nothing to inspect',
-    price: 'Nothing waiting on a price',
+    waiting: 'Nothing is waiting for you to inspect',
+    progress: 'No inspection in progress',
+    closed: 'You have not closed an inspection in the last 14 days',
+    price: 'Nothing waiting for listing',
     decision: 'No price is waiting on a seller',
     listed: 'Nothing is on sale right now',
     wanted: requestStatus === 'submitted' ? 'Nothing waiting for review' : requestStatus === 'all' ? 'No buyer has asked for anything yet' : 'Nothing here',
@@ -272,9 +309,9 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
         headActions={<>
           {mode === 'requests' && <Link to="/wanted" className="c-btn">View the board</Link>}
           <ExportButton shown={filtered.length} total={rows.length}
-          onExport={() => exportQueue(active, sorted, { names, sellers, clock, arrived, decisions })} />
+          onExport={() => exportQueue(active, sorted, { names, sellers, clock, arrived, decisions, reports: reportOf, techs })} />
         </>}
-        actions={active === 'inspect' ? (
+        actions={active === 'inspect' && staff ? (
           <div className="ops__bench" role="group" aria-label="Whose units">
             <button type="button" aria-pressed={bench === 'mine'} onClick={() => setBenchParam(staff ? 'mine' : '', ['page'])}>
               My bench <span>{inspectRows.filter((i) => i.assignedTechnicianUserId === session?.userId).length}</span>
@@ -315,9 +352,13 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
         {active === 'shipping' && <ShippingTable rows={shown} names={names} sellers={sellers} phones={phones} clock={clock} sort={sort} reload={source.reload} />}
         {active === 'inbound' && <InboundTable rows={shown} names={names} sellers={sellers} phones={phones} clock={clock} sort={sort} reload={source.reload} />}
         {active === 'inspect' && (
-          <InspectTable rows={shown} names={names} roster={roster.data ?? []} staff={staff} onNotice={setNotice} arrived={arrived} windowHours={insights.data?.inspection.windowHours ?? 48} sort={sort} reload={source.reload} />
+          <InspectTable rows={shown} names={names} roster={roster.data ?? []} staff={staff} reports={reportOf} onNotice={setNotice} arrived={arrived} windowHours={insights.data?.inspection.windowHours ?? 48} sort={sort} reload={source.reload} />
         )}
-        {active === 'price' && <PricingTable rows={shown} names={names} sort={sort} reload={graded.reload} />}
+        {(active === 'waiting' || active === 'progress') && (
+          <InspectTable rows={shown} names={names} roster={roster.data ?? []} staff={false} reports={reportOf} onNotice={setNotice} arrived={arrived} windowHours={insights.data?.inspection.windowHours ?? 48} sort={sort} reload={source.reload} />
+        )}
+        {active === 'closed' && <ClosedTable rows={shown} names={names} reports={reportOf} sort={sort} />}
+        {active === 'price' && <PricingTable rows={shown} names={names} reports={reportOf} techs={techs} sort={sort} reload={source.reload} />}
         {active === 'decision' && <DecisionTable rows={shown} names={names} sellers={sellers} phones={phones} decisions={decisions} sort={sort} reload={source.reload} />}
         {active === 'listed' && <ListedTable rows={shown} sort={sort} reload={listed.reload} />}
         {active === 'wanted' && <RequestTable rows={shown} sort={sort} reload={wanted.reload} />}
@@ -333,7 +374,10 @@ const STAGE: Record<Queue, { title: string; line: string }> = {
   shipping: { title: 'Awaiting shipment', line: 'Approved boxes the seller has not posted yet. Remind them, give more time, or let the label lapse. The one most past its ship-by date leads.' },
   inbound: { title: 'Inbound', line: 'Boxes the seller has posted and that are on their way to the hub. Receive each one when it arrives.' },
   inspect: { title: 'Inspection', line: 'Units on the bench, oldest first. Assign, inspect, grade or log defects.' },
-  price: { title: 'Pricing', line: 'Graded units waiting on a price before they go on sale.' },
+  waiting: { title: 'Waiting for inspection', line: 'Units staff have sent to your bench. Start the inspection when you pick one up.' },
+  progress: { title: 'In inspection', line: 'Inspections you have started. Answers save as you go; close the inspection once every required answer is in.' },
+  closed: { title: 'Closed', line: 'Inspections you closed in the last 14 days, and where each unit is now.' },
+  price: { title: 'Waiting for listing', line: 'Inspections the technician has closed: confirm the grade, then set the price to list it.' },
   decision: { title: 'Seller price', line: 'Prices waiting on the seller: below their floor, a downgrade, or manual pricing. Remind them before the deadline, because when it passes the unit moves to Seller declined. The nearest deadline leads.' },
   listed: { title: 'Listed', line: 'Everything on sale now. Reprice without leaving Seller intake.' },
   wanted: { title: 'Requests', line: 'What buyers have asked for. Publish to the Wanted board or turn down.' },
@@ -388,7 +432,22 @@ function latest(...at: Array<string | null | undefined>): string | null {
  * Intake rows carry no item detail of their own (the table fetches it per row),
  * so that queue sorts and exports by seller and date only.
  */
-interface OpsCtx { names: Map<string, string>; sellers: Map<string, string>; clock: Map<string, InboundClock>; arrived: Map<string, string | null>; decisions: Map<string, PriceDecision> }
+interface OpsCtx {
+  names: Map<string, string>; sellers: Map<string, string>; clock: Map<string, InboundClock>; arrived: Map<string, string | null>; decisions: Map<string, PriceDecision>
+  /** TG-367: each unit's inspection report, and technicians' names. */
+  reports: Map<string, BenchReport>; techs: Map<string, string>
+}
+
+/** A closed inspection whose grade staff have yet to confirm (TG-367). */
+function gradeToConfirm(b: BenchReport | undefined): boolean {
+  return !!b?.submittedAt && b.qcState === 'pending'
+}
+
+/** Where a closed inspection's unit is now, in the technician's words. */
+function closedStatus(i: ConsignmentItem, b: BenchReport | undefined): string {
+  if (gradeToConfirm(b) || ['IN_INSPECTION', 'GRADED', 'PRICE_PROPOSED', 'AWAITING_SELLER_APPROVAL'].includes(i.currentState)) return 'Waiting for listing'
+  return STATE_LABELS[i.currentState] ?? i.currentState.replace(/_/g, ' ').toLowerCase()
+}
 
 function opsColumns(queue: Queue, c: OpsCtx): Record<string, (r: any) => SortValue> {
   const title = (i: ConsignmentItem) => itemTitle(i, c.names) ?? i.internalSku
@@ -400,10 +459,20 @@ function opsColumns(queue: Queue, c: OpsCtx): Record<string, (r: any) => SortVal
       item: (r) => title(r.items[0]), seller: (r) => c.sellers.get(r.items[0]?.sellerUserId),
       shipby: (r) => c.clock.get(r.id)?.shipBy, status: (r) => r.items[0]?.currentState, updated,
     }
-    case 'inspect': return {
+    case 'inspect':
+    case 'waiting':
+    case 'progress': return {
       item: title, declared: (i) => i.declaredGradeCode, waiting: (i) => c.arrived.get(i.id), status: (i) => i.currentState, updated,
     }
-    case 'price': return { item: title, grade: (i) => i.assignedGradeCode, asking: (i) => i.askingAmountMinor, floor: (i) => i.floorAmountMinor, updated }
+    case 'closed': return {
+      item: title, grade: (i) => c.reports.get(i.id)?.finalGradeCode ?? c.reports.get(i.id)?.proposedGradeCode,
+      closed: (i) => c.reports.get(i.id)?.submittedAt, status: (i) => closedStatus(i, c.reports.get(i.id)),
+    }
+    case 'price': return {
+      item: title, grade: (i) => i.assignedGradeCode ?? c.reports.get(i.id)?.proposedGradeCode,
+      closedby: (i) => c.techs.get(c.reports.get(i.id)?.technicianUserId ?? i.assignedTechnicianUserId ?? ''),
+      asking: (i) => i.askingAmountMinor, floor: (i) => i.floorAmountMinor, status: (i) => (gradeToConfirm(c.reports.get(i.id)) ? 0 : 1), updated,
+    }
     case 'decision': return {
       item: title, seller: (i) => c.sellers.get(i.sellerUserId), proposed: (i) => c.decisions.get(i.id)?.proposedAmountMinor,
       floor: (i) => i.floorAmountMinor, decideby: (i) => c.decisions.get(i.id)?.expiresAt, updated,
@@ -429,12 +498,19 @@ function exportQueue(queue: Queue, rows: any[], c: OpsCtx) {
       return downloadCsv(queue === 'shipping' ? 'awaiting-shipment' : 'inbound', ['Submission', 'Seller', 'Units', 'Item', 'Status', 'Ship by', 'Last updated'],
         rows.map((r) => [r.id, c.sellers.get(r.items[0]?.sellerUserId), r.items.map((i: ConsignmentItem) => i.internalSku).join(' '),
           title(r.items[0]), r.items[0]?.currentState, c.clock.get(r.id)?.shipBy, when(r)]))
+    case 'closed':
+      return downloadCsv('closed-inspections', ['SKU', 'Item', 'Grade', 'Closed', 'Status'],
+        rows.map((i) => [i.internalSku, title(i), c.reports.get(i.id)?.finalGradeCode ?? c.reports.get(i.id)?.proposedGradeCode,
+          c.reports.get(i.id)?.submittedAt, closedStatus(i, c.reports.get(i.id))]))
     case 'inspect':
+    case 'waiting':
+    case 'progress':
       return downloadCsv('inspection', ['SKU', 'Item', 'Declared grade', 'Status', 'Arrived', 'Last updated'],
         rows.map((i) => [i.internalSku, title(i), i.declaredGradeCode, i.currentState, c.arrived.get(i.id), when(i)]))
     case 'price':
-      return downloadCsv('pricing', ['SKU', 'Item', 'Grade', 'Asking (INR)', 'Floor (INR)', 'Last updated'],
-        rows.map((i) => [i.internalSku, title(i), i.assignedGradeCode, rupees(i.askingAmountMinor), rupees(i.floorAmountMinor), when(i)]))
+      return downloadCsv('waiting-for-listing', ['SKU', 'Item', 'Grade', 'Status', 'Asking (INR)', 'Floor (INR)', 'Last updated'],
+        rows.map((i) => [i.internalSku, title(i), i.assignedGradeCode ?? c.reports.get(i.id)?.proposedGradeCode,
+          gradeToConfirm(c.reports.get(i.id)) ? 'Grade to confirm' : 'Ready to price', rupees(i.askingAmountMinor), rupees(i.floorAmountMinor), when(i)]))
     case 'decision':
       return downloadCsv('seller-price', ['SKU', 'Item', 'Seller', 'Why', 'Proposed (INR)', 'Floor (INR)', 'Decide by', 'Last updated'],
         rows.map((i) => [i.internalSku, title(i), c.sellers.get(i.sellerUserId), DECISION_WHY[c.decisions.get(i.id)?.requiredReason ?? ''] ?? '',
@@ -792,9 +868,19 @@ function InboundTable({
   )
 }
 
-/** Staff pick who inspects a received unit; the choice is confirmed in a popup. */
-function AssignSelect({ item, title, roster, reload, dialog }: { item: ConsignmentItem; title: string; roster: Technician[]; reload: () => void; dialog: ReturnType<typeof useDialog> }) {
+/**
+ * Staff pick who inspects a unit; the choice is confirmed in a popup. TG-366: until the technician closes the
+ * inspection staff can move it to someone else, and a half-written report goes with it. A unit being inspected
+ * cannot be left with nobody, so taking it off the bench is only offered before the inspection starts.
+ */
+function AssignSelect({ item, title, roster, report, reload, dialog }: { item: ConsignmentItem; title: string; roster: Technician[]; report?: BenchReport; reload: () => void; dialog: ReturnType<typeof useDialog> }) {
   const current = roster.find((t) => t.id === item.assignedTechnicianUserId)?.displayName
+  const started = item.currentState === 'IN_INSPECTION' || item.currentState === 'RE_INSPECTION'
+  // Mid-inspection the report says who holds the unit, whoever it was first assigned to.
+  const holder = (started && report?.technicianUserId ? roster.find((t) => t.id === report.technicianUserId)?.displayName : null) ?? current
+  const status = started
+    ? `In inspection${report ? ` · ${report.answered} of ${report.required} answers saved` : ''}`
+    : STATE_NAMES[item.currentState] ?? item.currentState
   return (
     <select
       className="tg-select"
@@ -803,16 +889,19 @@ function AssignSelect({ item, title, roster, reload, dialog }: { item: Consignme
       onChange={(e) => {
         const id = e.target.value
         const who = roster.find((t) => t.id === id)?.displayName
+        const again = !!holder && !!id
         dialog.open(
-          <ActionDialog key={`${item.id}-${id}`} title={id ? `Assign ${title} to ${who}?` : `Take ${title} off ${current ?? 'the bench'}?`}
-            confirmLabel={id ? 'Assign' : 'Unassign'} run={() => api.assignTechnician(item.id, id || null)} onClose={dialog.close} onDone={reload}>
-            <Facts rows={[['Unit', item.internalSku], ['Now with', current ?? 'nobody'], ['Goes to', who ?? 'nobody']]} />
-            {id && <p className="opsd__hint">{who} is told straight away.</p>}
+          <ActionDialog key={`${item.id}-${id}`} title={!id ? `Take ${title} off ${holder ?? 'the bench'}?` : again ? `Reassign ${title} to ${who}?` : `Assign ${title} to ${who}?`}
+            confirmLabel={!id ? 'Unassign' : again ? 'Reassign' : 'Assign'} run={() => api.assignTechnician(item.id, id || null)} onClose={dialog.close} onDone={reload}>
+            <Facts rows={[['Unit', item.internalSku], ['Status', status], ['Now with', holder ?? 'nobody'], ['Goes to', who ?? 'nobody']]} />
+            {id && (started
+              ? <p className="opsd__hint">Answers, photos and defects stay with the unit. {who} carries on where {holder ?? 'the last technician'} stopped, and is told straight away.</p>
+              : <p className="opsd__hint">{who} is told straight away.</p>)}
           </ActionDialog>,
         )
       }}
     >
-      <option value="">Assign a technician…</option>
+      {started ? <option value="" disabled>Pick a technician…</option> : <option value="">{item.assignedTechnicianUserId ? 'Take off the bench' : 'Assign a technician…'}</option>}
       {roster.map((t) => <option key={t.id} value={t.id}>{t.displayName}</option>)}
     </select>
   )
@@ -820,8 +909,8 @@ function AssignSelect({ item, title, roster, reload, dialog }: { item: Consignme
 
 /** Received and in progress in one list, because it is one bench. */
 function InspectTable({
-  rows, names, roster, staff, onNotice, arrived, windowHours, sort, reload,
-}: { sort: SortState<any>; rows: ConsignmentItem[]; names: Map<string, string>; roster: Technician[]; staff: boolean; onNotice: (n: { text: string; bad: boolean }) => void; arrived: Map<string, string | null>; windowHours: number; reload: () => void }) {
+  rows, names, roster, staff, reports, onNotice, arrived, windowHours, sort, reload,
+}: { sort: SortState<any>; rows: ConsignmentItem[]; names: Map<string, string>; roster: Technician[]; staff: boolean; reports: Map<string, BenchReport>; onNotice: (n: { text: string; bad: boolean }) => void; arrived: Map<string, string | null>; windowHours: number; reload: () => void }) {
   const navigate = useNavigate()
   const d = useDialog()
   // Bulk work (TG-203): pick several received units, assign them or send them to the bench in one go.
@@ -901,7 +990,7 @@ function InspectTable({
           )}
           <SortTh sort={sort} k="item">Item</SortTh>
           <SortTh sort={sort} k="declared">Declared</SortTh>
-          <th>On the bench of</th>
+          {staff && <th>On the bench of</th>}
           <SortTh sort={sort} k="waiting">Waiting</SortTh>
           <SortTh sort={sort} k="status">Status</SortTh>
           <SortTh sort={sort} k="updated" first="desc">Last updated</SortTh>
@@ -918,13 +1007,17 @@ function InspectTable({
                   : null}
               </td>
             )}
-            <ItemCell item={i} names={names} />
+            <ItemCell item={i} names={names}
+              meta={reports.get(i.id) && !reports.get(i.id)!.submittedAt ? `${reports.get(i.id)!.answered} of ${reports.get(i.id)!.required} answers saved` : undefined} />
             <td><GradeBadge code={i.declaredGradeCode} staff /></td>
-            <td onClick={(e) => e.stopPropagation()}>
-              {i.currentState === 'RECEIVED' && staff
-                ? <AssignSelect item={i} title={label(i)} roster={roster} reload={reload} dialog={d} />
-                : (bench(i.assignedTechnicianUserId) ?? <span className="tg-muted">unassigned</span>)}
-            </td>
+            {staff && (
+              <td onClick={(e) => e.stopPropagation()}>
+                {/* TG-366: staff can move a unit to another technician until the inspection is closed. */}
+                {['RECEIVED', 'AWAITING_INSPECTION', 'IN_INSPECTION', 'RE_INSPECTION'].includes(i.currentState)
+                  ? <AssignSelect item={i} title={label(i)} roster={roster} report={reports.get(i.id)} reload={reload} dialog={d} />
+                  : (bench(i.assignedTechnicianUserId) ?? <span className="tg-muted">unassigned</span>)}
+              </td>
+            )}
             <WaitingCell at={arrived.get(i.id)} windowHours={windowHours} />
             <td><StateBadge state={i.currentState} /></td>
             <UpdatedCell at={i.updatedAt} />
@@ -961,8 +1054,11 @@ function InspectTable({
   )
 }
 
-/** Graded items waiting on a price: the guided price, or one set by hand with the reason. */
-function PricingTable({ rows, names, sort, reload }: { sort: SortState<any>; rows: ConsignmentItem[]; names: Map<string, string>; reload: () => void }) {
+/**
+ * Waiting for listing (TG-367): inspections the technician has closed, whose grade staff confirm on the report,
+ * then graded units waiting on a price: the guided price, or one set by hand with the reason.
+ */
+function PricingTable({ rows, names, reports, techs, sort, reload }: { sort: SortState<any>; rows: ConsignmentItem[]; names: Map<string, string>; reports: Map<string, BenchReport>; techs: Map<string, string>; reload: () => void }) {
   const navigate = useNavigate()
   const d = useDialog()
   const label = (i: ConsignmentItem) => itemTitle(i, names) ?? i.internalSku
@@ -977,22 +1073,38 @@ function PricingTable({ rows, names, sort, reload }: { sort: SortState<any>; row
           <tr>
             <SortTh sort={sort} k="item">Item</SortTh>
             <SortTh sort={sort} k="grade">Grade</SortTh>
+            <SortTh sort={sort} k="closedby">Closed by</SortTh>
             <SortTh sort={sort} k="asking" first="desc" className="q__num">Asking</SortTh>
             <SortTh sort={sort} k="floor" first="desc" className="q__num">Floor</SortTh>
-            <SortTh sort={sort} k="updated" first="desc">Last updated</SortTh>
+            <SortTh sort={sort} k="status">Status</SortTh>
             <th>Action</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((i) => (
+          {rows.map((i) => {
+            const r = reports.get(i.id)
+            const confirm = gradeToConfirm(r)
+            const by = techs.get(r?.technicianUserId ?? i.assignedTechnicianUserId ?? '')
+            return (
             <tr key={i.id} className="q__row--click" onClick={() => navigate(`/admin/units/${i.id}`)}>
               {/* Pricing takes the fee snapshot: it is what the payout will read, whatever the fee table says later. */}
-              <ItemCell item={i} names={names} meta={`declared ${gradeStaffText(i.declaredGradeCode)} · takes the fee snapshot`} />
-              <td><GradeBadge code={i.assignedGradeCode} staff /></td>
+              <ItemCell item={i} names={names} meta={confirm ? `declared ${gradeStaffText(i.declaredGradeCode)}` : `declared ${gradeStaffText(i.declaredGradeCode)} · takes the fee snapshot`} />
+              {/* Until staff confirm it, the grade is the technician's proposal. */}
+              <td><GradeBadge code={confirm ? r!.proposedGradeCode : i.assignedGradeCode} staff /></td>
+              <td>
+                {by ?? <span className="tg-muted">—</span>}
+                {confirm && r!.submittedAt && <span className="ops__gear">closed {relative(r!.submittedAt)}</span>}
+              </td>
               <td className="q__num">{money(i.askingAmountMinor)}</td>
               <td className="q__num">{i.floorAmountMinor != null ? money(i.floorAmountMinor) : '—'}</td>
-              <UpdatedCell at={i.updatedAt} />
+              <td><span className={`tg-badge${confirm ? ' tg-badge--warn' : ''}`}>{confirm ? 'Grade to confirm' : 'Ready to price'}</span></td>
               <td onClick={(e) => e.stopPropagation()}>
+                {confirm ? (
+                  // The grade is confirmed on the report itself, by someone other than the technician (TG-367).
+                  <span className="ops__inline">
+                    <Link className="tg-button tg-button--primary" to={`/admin/operations/inspect/${i.id}`}>Confirm grade</Link>
+                  </span>
+                ) : (
                 <span className="ops__inline">
                   <button className="tg-button tg-button--primary" onClick={() => d.open(
                     <ActionDialog key={i.id} title={`Use the guided price for ${label(i)}?`} confirmLabel="Use guided price"
@@ -1010,13 +1122,52 @@ function PricingTable({ rows, names, sort, reload }: { sort: SortState<any>; row
                     <PriceByHandDialog key={i.id} item={i} title={label(i)} facts={facts(i)} onClose={d.close} onDone={reload} />,
                   )}>By hand</button>
                 </span>
+                )}
               </td>
             </tr>
-          ))}
+            )
+          })}
         </tbody>
       </table>
       {d.dialog}
     </>
+  )
+}
+
+/** A technician's closed inspections (TG-367): the grade they gave, when, and where the unit is now. */
+function ClosedTable({ rows, names, reports, sort }: { sort: SortState<any>; rows: ConsignmentItem[]; names: Map<string, string>; reports: Map<string, BenchReport> }) {
+  const navigate = useNavigate()
+  return (
+    <table className="q__table">
+      <thead>
+        <tr>
+          <SortTh sort={sort} k="item">Item</SortTh>
+          <SortTh sort={sort} k="grade">Your grade</SortTh>
+          <SortTh sort={sort} k="closed" first="desc">Closed</SortTh>
+          <SortTh sort={sort} k="status">Status</SortTh>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((i) => {
+          const r = reports.get(i.id)
+          const status = closedStatus(i, r)
+          return (
+            <tr key={i.id} className="q__row--click" onClick={() => navigate(`/admin/operations/inspect/${i.id}`)}>
+              <ItemCell item={i} names={names} meta={`declared ${gradeStaffText(i.declaredGradeCode)}`} />
+              <td><GradeBadge code={r?.finalGradeCode ?? r?.proposedGradeCode ?? null} staff /></td>
+              <td>{r?.submittedAt ? <><span>{relative(r.submittedAt)}</span><span className="ops__gear">{dateTime(r.submittedAt)}</span></> : '—'}</td>
+              <td><span className={`tg-badge${status === 'Waiting for listing' ? ' tg-badge--warn' : ''}`}>{status}</span></td>
+              <td onClick={(e) => e.stopPropagation()}>
+                <span className="ops__inline">
+                  <Link className="tg-button" to={`/admin/operations/inspect/${i.id}`}>View report</Link>
+                </span>
+              </td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
   )
 }
 

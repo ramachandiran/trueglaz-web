@@ -150,3 +150,30 @@
     text-align: left;
   }
 }
+
+/* TG-368: where the paint chips or the dent are, with their photos. */
+.report__where {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+  font-size: var(--tg-text-sm);
+  color: var(--tg-text-muted);
+  white-space: normal;
+}
+
+.report__shots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.report__shots img {
+  display: block;
+  width: 84px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--tg-border);
+}

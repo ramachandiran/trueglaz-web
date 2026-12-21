@@ -178,7 +178,7 @@ export function ListingDetailPage() {
             second pair of eyes. Buying used online means trusting someone else's eyes —
             so here are all of them, not a summary.
           </p>
-          <InspectionReport report={d.inspectionReport} audience="buyer" />
+          <InspectionReport report={d.inspectionReport} audience="buyer" media={photos.data} />
         </section>
       ) : (
         <section className="tg-card detail__section">

@@ -19,7 +19,8 @@ import './DetailPage.css'
 import { ModelPhoto } from '../components/ModelPhoto'
 
 /** Where naming a technician is still a live question. */
-const BENCH_STATES = ['RECEIVED', 'IN_INSPECTION', 'RE_INSPECTION', 'RETURN_RECEIVED', 'INSPECTION_FAILED']
+// TG-366: a unit sent to a technician but not started can still be reassigned.
+const BENCH_STATES = ['RECEIVED', 'AWAITING_INSPECTION', 'IN_INSPECTION', 'RE_INSPECTION', 'RETURN_RECEIVED', 'INSPECTION_FAILED']
 
 export function ItemDetailPage() {
   const { id = '' } = useParams()
