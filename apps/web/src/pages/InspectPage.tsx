@@ -58,6 +58,8 @@ export function InspectPage() {
   // TG-367: closing asks first, with what is being handed over.
   const [closing, setClosing] = useState(false)
   const media = useApi(() => api.itemMedia(itemId), [itemId])
+  // Who holds an open report, for staff watching it (TG-369). Technicians may not read the roster.
+  const roster = useApi(() => (isStaff(session) ? api.technicians() : Promise.resolve([])).catch(() => []), [session?.userId])
   // The catalogue, for the model's name in the heading.
   const models = useApi(() => api.models(), [])
 
@@ -178,6 +180,11 @@ export function InspectPage() {
 
   const required = (questions.data ?? []).filter((q) => q.isMandatory).length
   const submitted = report.submittedAt != null
+  // TG-369: only the technician holding the report writes in it. Staff watching
+  // progress see it read-only; to hand it on they reassign it from the queue.
+  const mine = report.technicianUserId === session?.userId
+  const readOnly = submitted || !mine
+  const holder = (roster.data ?? []).find((t) => t.id === report.technicianUserId)?.displayName ?? null
   const qcDone = report.qcState === 'confirmed' || report.qcState === 'overridden'
   const sameTechnician = report.technicianUserId === session?.userId
 
@@ -244,7 +251,7 @@ export function InspectPage() {
         title={name}
         badge={status}
         subtitle={<>{it.internalSku} · seller declared <b>{gradeStaffText(it.declaredGradeCode)}</b>{report.startedAt ? ` · on the bench since ${dateTime(report.startedAt)}` : ''}</>}
-        actions={!submitted ? <>
+        actions={!readOnly ? <>
           <button type="button" className="c-btn" disabled={busy || save.state === 'saving'} onClick={() => { void persist() }}>
             {save.state === 'saving' ? 'Saving…' : 'Save now'}
           </button>
@@ -258,6 +265,12 @@ export function InspectPage() {
       {error && <p className="ops__error" role="alert">{error}</p>}
 
       {/* A finished report reads as finished (TG-164). */}
+      {!submitted && !mine && (
+        <p className="insp__state" role="status">
+          In inspection{holder ? <> with <strong>{holder}</strong></> : ''} · {required - mandatoryMissing.length} of {required} required answered.
+          You are viewing it read-only. To hand it to someone else, reassign it from the Inspection queue.
+        </p>
+      )}
       {submitted && (
         <p className={`insp__state${qcDone ? ' insp__state--done' : ''}`} role="status">
           {qcDone
@@ -302,7 +315,7 @@ export function InspectPage() {
                         key={q.id}
                         q={q}
                         value={answers[q.code]}
-                        disabled={submitted}
+                        disabled={readOnly}
                         onChange={(a) => { dirty.current = true; setAnswers((prev) => ({ ...prev, [q.code]: a })) }}
                       />,
                       detail && (
@@ -315,7 +328,7 @@ export function InspectPage() {
                           option={detail.option}
                           defect={detail.defect}
                           shots={detail.defect ? (media.data ?? []).filter((m: MediaView) => m.role === 'defect' && m.defectId === detail.defect!.id) : []}
-                          locked={submitted}
+                          locked={readOnly}
                           mediaLoading={media.loading && !media.data}
                           onSaved={() => item.reload()}
                           onUploaded={() => media.reload()}
@@ -357,7 +370,7 @@ export function InspectPage() {
                       ) : null}
                       {/* The evidence behind the words (TG-167): up to five photos
                           each, until QC closes the report. */}
-                      {fromChecklist && !qcDone ? null : qcDone ? (
+                      {fromChecklist && !qcDone ? null : qcDone || (!submitted && !mine) ? (
                         shots.length > 0 ? (
                           <ul className="shots__grid" aria-label={`Photos of ${d.title}`}>
                             {shots.map((m) => <li key={m.id} className="shots__item"><img src={m.sizes[400] ?? m.url} alt={`${d.title}, photo`} loading="lazy" /></li>)}
@@ -376,7 +389,7 @@ export function InspectPage() {
                 })}
               </ul>
             )}
-            {!submitted && (
+            {!readOnly && (
               <div className="ops__defect-form insp__defect-form">
                 <label className="insp__field">
                   <span className="insp__label">What is wrong</span>
@@ -413,7 +426,7 @@ export function InspectPage() {
             <dl className="insp__kv">
               <div><dt>Serial number</dt><dd className="tg-mono">{it.serialNumber ?? '—'}</dd></div>
               <div><dt>Declared grade</dt><dd><GradeBadge code={it.declaredGradeCode} staff /></dd></div>
-              <div><dt>Your grade</dt><dd>{proposed ? <span className="c-chip2 c-chip2--warn">{proposed}</span> : <span className="tg-muted">not chosen</span>}</dd></div>
+              {(mine || submitted) && <div><dt>{mine ? 'Your grade' : 'Proposed grade'}</dt><dd>{proposed ? <span className="c-chip2 c-chip2--warn">{proposed}</span> : <span className="tg-muted">not chosen</span>}</dd></div>}
               {suggested && <div><dt>Rubric suggests</dt><dd><span className="c-chip2 c-chip2--navy">{suggested}</span></dd></div>}
               <div><dt>Defects</dt><dd>{item.data.defects.length || 'None'}</dd></div>
             </dl>
@@ -427,8 +440,9 @@ export function InspectPage() {
             {suggested && (
               <p className="ops__result">The rubric suggests <strong>{suggested}</strong> from the defects disclosed.</p>
             )}
-            <div className="ops__grade-row">
-              <select className="tg-select" value={proposed} onChange={(e) => setProposed(e.target.value)} disabled={submitted && (qcDone || sameTechnician || !isStaff(session))} aria-label="Grade">
+            {/* Until it is closed the grade is the technician's to propose (TG-369). */}
+            {(mine || submitted) && <div className="ops__grade-row">
+              <select className="tg-select" value={proposed} onChange={(e) => setProposed(e.target.value)} disabled={submitted ? (qcDone || sameTechnician || !isStaff(session)) : !mine} aria-label="Grade">
                 <option value="">Choose a grade</option>
                 {grades.map((g) => (
                   <option key={g.code} value={g.code}>{gradeStaffText(g.code)}</option>
@@ -442,10 +456,12 @@ export function InspectPage() {
                   onChange={(e) => setOverrideReason(e.target.value)}
                 />
               )}
-            </div>
+            </div>}
     
             {!submitted ? (
-              <p className="tg-muted ops__fineprint">Close the inspection from the bar at the bottom of the page once every required answer is in.</p>
+              <p className="tg-muted ops__fineprint">{mine
+                ? 'Close the inspection from the bar at the bottom of the page once every required answer is in.'
+                : 'The technician proposes the grade when they close the inspection.'}</p>
             ) : !qcDone ? (
               <div className="ops__qc">
                 <p className="tg-muted ops__fineprint">
@@ -495,7 +511,7 @@ export function InspectPage() {
 
       {/* Always in view while the checklist is open (TG-166): how far along it
           is, whether it is saved, and the one action that ends the job. */}
-      {!submitted && (
+      {!readOnly && (
         <div className="insp__bar" role="region" aria-label="Inspection progress">
           <span className="insp__progress">
             <strong>{required - mandatoryMissing.length} of {required}</strong> required answered
