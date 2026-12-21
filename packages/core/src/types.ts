@@ -1043,6 +1043,19 @@ export interface ReviewRequest {
   updatedAt?: string | null
 }
 
+/** A price waiting on its seller (TG-365): what was proposed, why they must answer, and when it lapses. */
+export interface PriceDecision {
+  approvalId: string
+  itemId: string
+  /** below_floor | grade_downgrade | manual_mode */
+  requiredReason: string
+  proposedAmountMinor: number
+  presentedAt: string | null
+  /** After this the proposal lapses and the unit moves to Seller declined. */
+  expiresAt: string
+  remindedToday: boolean
+}
+
 /** The ship-by clock for one box the hub is waiting on. */
 export interface InboundClock {
   submissionId: string

@@ -4,7 +4,7 @@ import { rowOpen } from '../components/rowOpen'
 import {
   gradeStaffText, titleWithoutGrade,
   api, ApiError, dateOnly, dateTime, isStaff, money, relative, useApi, useSession,
-  type ConsignmentItem, type InboundClock, type ManagedListing, type ReviewRequest, type Submission, type Technician,
+  type ConsignmentItem, type InboundClock, type ManagedListing, type PriceDecision, type ReviewRequest, type Submission, type Technician,
 } from '@trueglaz/core'
 import { GradeBadge, StateBadge } from '../components/ui'
 import { QueueScreen } from '../components/QueueScreen'
@@ -14,7 +14,7 @@ import { downloadCsv, ExportButton, rupees } from '../components/csv'
 import { ActionDialog, Comment, Facts, Field, ReceiveDialog } from '../components/OpsDialogs'
 import './OpsPage.css'
 
-type Queue = 'intake' | 'shipping' | 'inbound' | 'inspect' | 'price' | 'listed' | 'wanted'
+type Queue = 'intake' | 'shipping' | 'inbound' | 'inspect' | 'price' | 'decision' | 'listed' | 'wanted'
 
 /** How a widget's state filter reads in the "Showing …" line. */
 const STATE_NAMES: Record<string, string> = {
@@ -108,6 +108,11 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     () => new Map((shipClock.data ?? []).map((c) => [c.submissionId, c] as const)),
     [shipClock.data],
   )
+  // Prices waiting on the seller (TG-365): the units, and the approval that says why and until when. As with the
+  // ship-by clock, an API without the second still shows the units, just without the dates.
+  const awaitingPrice = useApi(() => (staff ? api.itemQueue('AWAITING_SELLER_APPROVAL') : Promise.resolve([])), [staff])
+  const decisionList = useApi(() => (staff ? api.priceDecisions() : Promise.resolve([] as PriceDecision[])), [staff])
+  const decisions = useMemo(() => new Map((decisionList.data ?? []).map((x) => [x.itemId, x] as const)), [decisionList.data])
   // Live listings, so staff can reprice one without leaving Operations.
   const listed = useApi(() => (staff ? api.managedListings() : Promise.resolve([])), [staff])
   // The catalogue, to turn an item's productModelId into a readable model name.
@@ -138,7 +143,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
 
   // The session arrives after the first render, so the open queue is derived
   // rather than stored — a technician must never land on a tab that is not there.
-  const allowed: Queue[] = mode === 'requests' ? ['wanted'] : staff ? ['intake', 'shipping', 'inbound', 'inspect', 'price', 'listed'] : ['inspect']
+  const allowed: Queue[] = mode === 'requests' ? ['wanted'] : staff ? ['intake', 'shipping', 'inbound', 'inspect', 'price', 'decision', 'listed'] : ['inspect']
   const active = allowed.includes(queue) ? queue : allowed[0]
 
   const statusTabs = REQUEST_STATES.map((st) => ({
@@ -152,6 +157,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     staff && { key: 'inbound', label: 'Inbound', count: inboundRows.length },
     { key: 'inspect', label: 'Inspection', count: inspectRows.length },
     staff && { key: 'price', label: 'Pricing', count: graded.data?.length ?? 0 },
+    staff && { key: 'decision', label: 'Seller price', count: awaitingPrice.data?.length ?? 0 },
     staff && { key: 'listed', label: 'On sale', count: listed.data?.length ?? 0 },
     staff && { key: 'wanted', label: 'Requests', count: wanted.data?.length ?? 0 },
   ].filter(Boolean).filter((t) => allowed.includes((t as { key: Queue }).key)) as Array<{ key: string; label: string; count: number }>
@@ -170,6 +176,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
                loading: received.loading || awaitingInspection.loading || inInspection.loading,
                reload: () => { received.reload(); awaitingInspection.reload(); inInspection.reload(); insights.reload() } },
     price: graded,
+    decision: { ...awaitingPrice, reload: () => { awaitingPrice.reload(); decisionList.reload() } },
     listed,
     wanted,
   }[active]
@@ -194,6 +201,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     if (!t) return true
     const hay = active === 'intake' ? [r.id, sellers.get(r.sellerUserId) ?? null]
       : active === 'shipping' || active === 'inbound' ? [r.id, sellers.get(r.items[0]?.sellerUserId) ?? null, ...r.items.map((i: ConsignmentItem) => i.internalSku)]
+      : active === 'decision' ? [r.internalSku, r.serialNumber, sellers.get(r.sellerUserId) ?? null]
       : active === 'wanted' ? [r.wanted, r.buyerName, r.note, r.minGradeCode]
       : active === 'listed' ? [r.internalSku, r.title, r.brandName, r.modelName, r.gradeCode, r.sellerName]
         : [r.internalSku, r.serialNumber, r.declaredGradeCode, r.assignedGradeCode]
@@ -211,11 +219,15 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
   // Only a box still at the seller's is late in a way anyone can act on; one a
   // courier has picked up is coming regardless, so it sorts by time as usual.
   const lateness = (r: any): number => (active === 'shipping' ? lateFor(r) : 0)
-  const byDefault = (rs: any[]) => [...rs].sort((a, b) => lateness(b) - lateness(a) || timeOf(b) - timeOf(a))
+  // Seller price: the proposal that lapses soonest leads, because that is the seller to chase today.
+  const deadline = (r: any): number => { const x = decisions.get(r.id)?.expiresAt; return x ? new Date(x).getTime() : Infinity }
+  const byDefault = (rs: any[]) => [...rs].sort(active === 'decision'
+    ? (a, b) => deadline(a) - deadline(b) || timeOf(b) - timeOf(a)
+    : (a, b) => lateness(b) - lateness(a) || timeOf(b) - timeOf(a))
   // A column the person picked replaces that order; with none picked the queue keeps its own.
   const columns = useMemo(
-    () => opsColumns(active, { names, sellers, clock, arrived }),
-    [active, names, sellers, clock, arrived],
+    () => opsColumns(active, { names, sellers, clock, arrived, decisions }),
+    [active, names, sellers, clock, arrived, decisions],
   )
   const sort = useSort<any>(columns, { key: '', dir: 'asc' })
   const sorted = sort.key ? sort.apply(filtered) : byDefault(filtered)
@@ -231,6 +243,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     : active === 'wanted' ? 'requests' : active === 'listed' ? 'listings' : 'items'
   const placeholder = active === 'intake' ? 'Search by seller or submission id…'
     : active === 'shipping' || active === 'inbound' ? 'Search by seller, submission or SKU…'
+    : active === 'decision' ? 'Search by SKU, serial or seller…'
     : active === 'wanted' ? 'Search by buyer or what they asked for…'
     : active === 'listed' ? 'Search by item, SKU, grade or seller…'
       : 'Search by SKU, serial or grade…'
@@ -240,6 +253,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     inbound: 'Nothing on its way in',
     inspect: 'Nothing to inspect',
     price: 'Nothing waiting on a price',
+    decision: 'No price is waiting on a seller',
     listed: 'Nothing is on sale right now',
     wanted: requestStatus === 'submitted' ? 'Nothing waiting for review' : requestStatus === 'all' ? 'No buyer has asked for anything yet' : 'Nothing here',
   }[active]
@@ -258,7 +272,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
         headActions={<>
           {mode === 'requests' && <Link to="/wanted" className="c-btn">View the board</Link>}
           <ExportButton shown={filtered.length} total={rows.length}
-          onExport={() => exportQueue(active, sorted, { names, sellers, clock, arrived })} />
+          onExport={() => exportQueue(active, sorted, { names, sellers, clock, arrived, decisions })} />
         </>}
         actions={active === 'inspect' ? (
           <div className="ops__bench" role="group" aria-label="Whose units">
@@ -304,6 +318,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
           <InspectTable rows={shown} names={names} roster={roster.data ?? []} staff={staff} onNotice={setNotice} arrived={arrived} windowHours={insights.data?.inspection.windowHours ?? 48} sort={sort} reload={source.reload} />
         )}
         {active === 'price' && <PricingTable rows={shown} names={names} sort={sort} reload={graded.reload} />}
+        {active === 'decision' && <DecisionTable rows={shown} names={names} sellers={sellers} phones={phones} decisions={decisions} sort={sort} reload={source.reload} />}
         {active === 'listed' && <ListedTable rows={shown} sort={sort} reload={listed.reload} />}
         {active === 'wanted' && <RequestTable rows={shown} sort={sort} reload={wanted.reload} />}
       </QueueScreen>
@@ -319,6 +334,7 @@ const STAGE: Record<Queue, { title: string; line: string }> = {
   inbound: { title: 'Inbound', line: 'Boxes the seller has posted and that are on their way to the hub. Receive each one when it arrives.' },
   inspect: { title: 'Inspection', line: 'Units on the bench, oldest first. Assign, inspect, grade or log defects.' },
   price: { title: 'Pricing', line: 'Graded units waiting on a price before they go on sale.' },
+  decision: { title: 'Seller price', line: 'Prices waiting on the seller: below their floor, a downgrade, or manual pricing. Remind them before the deadline, because when it passes the unit moves to Seller declined. The nearest deadline leads.' },
   listed: { title: 'Listed', line: 'Everything on sale now. Reprice without leaving Seller intake.' },
   wanted: { title: 'Requests', line: 'What buyers have asked for. Publish to the Wanted board or turn down.' },
 }
@@ -372,7 +388,7 @@ function latest(...at: Array<string | null | undefined>): string | null {
  * Intake rows carry no item detail of their own (the table fetches it per row),
  * so that queue sorts and exports by seller and date only.
  */
-interface OpsCtx { names: Map<string, string>; sellers: Map<string, string>; clock: Map<string, InboundClock>; arrived: Map<string, string | null> }
+interface OpsCtx { names: Map<string, string>; sellers: Map<string, string>; clock: Map<string, InboundClock>; arrived: Map<string, string | null>; decisions: Map<string, PriceDecision> }
 
 function opsColumns(queue: Queue, c: OpsCtx): Record<string, (r: any) => SortValue> {
   const title = (i: ConsignmentItem) => itemTitle(i, c.names) ?? i.internalSku
@@ -388,6 +404,10 @@ function opsColumns(queue: Queue, c: OpsCtx): Record<string, (r: any) => SortVal
       item: title, declared: (i) => i.declaredGradeCode, waiting: (i) => c.arrived.get(i.id), status: (i) => i.currentState, updated,
     }
     case 'price': return { item: title, grade: (i) => i.assignedGradeCode, asking: (i) => i.askingAmountMinor, floor: (i) => i.floorAmountMinor, updated }
+    case 'decision': return {
+      item: title, seller: (i) => c.sellers.get(i.sellerUserId), proposed: (i) => c.decisions.get(i.id)?.proposedAmountMinor,
+      floor: (i) => i.floorAmountMinor, decideby: (i) => c.decisions.get(i.id)?.expiresAt, updated,
+    }
     case 'listed': return {
       item: (l) => titleWithoutGrade(l.title), grade: (l) => l.gradeCode, seller: (l) => l.sellerName,
       floor: (l) => l.floorMinor, price: (l) => l.priceMinor, updated,
@@ -415,6 +435,10 @@ function exportQueue(queue: Queue, rows: any[], c: OpsCtx) {
     case 'price':
       return downloadCsv('pricing', ['SKU', 'Item', 'Grade', 'Asking (INR)', 'Floor (INR)', 'Last updated'],
         rows.map((i) => [i.internalSku, title(i), i.assignedGradeCode, rupees(i.askingAmountMinor), rupees(i.floorAmountMinor), when(i)]))
+    case 'decision':
+      return downloadCsv('seller-price', ['SKU', 'Item', 'Seller', 'Why', 'Proposed (INR)', 'Floor (INR)', 'Decide by', 'Last updated'],
+        rows.map((i) => [i.internalSku, title(i), c.sellers.get(i.sellerUserId), DECISION_WHY[c.decisions.get(i.id)?.requiredReason ?? ''] ?? '',
+          rupees(c.decisions.get(i.id)?.proposedAmountMinor), rupees(i.floorAmountMinor), c.decisions.get(i.id)?.expiresAt, when(i)]))
     case 'listed':
       return downloadCsv('listed', ['SKU', 'Item', 'Grade', 'Seller', 'Floor (INR)', 'Price (INR)', 'Listed', 'Last updated'],
         rows.map((l) => [l.internalSku, titleWithoutGrade(l.title), l.gradeCode, l.sellerName, rupees(l.floorMinor), rupees(l.priceMinor), l.listedAt, when(l)]))
@@ -989,6 +1013,101 @@ function PricingTable({ rows, names, sort, reload }: { sort: SortState<any>; row
               </td>
             </tr>
           ))}
+        </tbody>
+      </table>
+      {d.dialog}
+    </>
+  )
+}
+
+/** Why a price needs the seller's yes, in staff's words (the seller reads their own wording). */
+const DECISION_WHY: Record<string, string> = {
+  below_floor: 'Below the seller\'s floor',
+  grade_downgrade: 'Graded lower than declared',
+  manual_mode: 'Seller prices by hand',
+}
+
+/** The deadline, and how close it is: within a day is flagged, because the seller is about to be declined for silence. */
+function DecideByCell({ expiresAt }: { expiresAt?: string }) {
+  if (!expiresAt) return <td className="tg-muted">—</td>
+  const left = new Date(expiresAt).getTime() - Date.now()
+  const days = Math.ceil(left / 86400000)
+  return (
+    <td>
+      <span>{dateOnly(expiresAt)}</span>
+      {left <= 86400000
+        ? <span className="tg-badge tg-badge--bad ops__late">{left <= 0 ? 'Lapsing now' : 'Under a day left'}</span>
+        : <span className="ops__gear">{days} day{days === 1 ? '' : 's'} left</span>}
+    </td>
+  )
+}
+
+/** Prices the seller has not answered (TG-365): chase them before the proposal lapses. */
+function DecisionTable({
+  rows, names, sellers, phones, decisions, sort, reload,
+}: {
+  sort: SortState<any>
+  rows: ConsignmentItem[]
+  names: Map<string, string>
+  sellers: Map<string, string>
+  phones: Map<string, string>
+  decisions: Map<string, PriceDecision>
+  reload: () => void
+}) {
+  const navigate = useNavigate()
+  const d = useDialog()
+  return (
+    <>
+      <table className="q__table">
+        <thead>
+          <tr>
+            <SortTh sort={sort} k="item">Item</SortTh>
+            <SortTh sort={sort} k="seller">Seller</SortTh>
+            <SortTh sort={sort} k="proposed" first="desc" className="q__num">We proposed</SortTh>
+            <SortTh sort={sort} k="floor" first="desc" className="q__num">Seller floor</SortTh>
+            <SortTh sort={sort} k="decideby">Decide by</SortTh>
+            <SortTh sort={sort} k="updated" first="desc">Last updated</SortTh>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((i) => {
+            const dec = decisions.get(i.id)
+            const seller = sellers.get(i.sellerUserId) ?? '—'
+            const title = itemTitle(i, names) ?? i.internalSku
+            const facts: Array<[string, ReactNode]> = [
+              ['Unit', i.internalSku], ['Seller', seller], ['We proposed', dec ? money(dec.proposedAmountMinor) : '—'],
+              ['Seller floor', i.floorAmountMinor != null ? money(i.floorAmountMinor) : '—'], ['Decide by', dec ? dateOnly(dec.expiresAt) : '—'],
+            ]
+            return (
+              <tr key={i.id} className="q__row--click" onClick={() => navigate(`/admin/units/${i.id}`)}>
+                <ItemCell item={i} names={names} meta={dec ? DECISION_WHY[dec.requiredReason] ?? dec.requiredReason : 'Waiting on the seller'} />
+                <SellerCell name={seller} phone={phones.get(i.sellerUserId)} />
+                <td className="q__num">
+                  {dec ? money(dec.proposedAmountMinor) : '—'}
+                  <span className="ops__gear">asked {money(i.askingAmountMinor)}</span>
+                </td>
+                <td className="q__num">{i.floorAmountMinor != null ? money(i.floorAmountMinor) : '—'}</td>
+                <DecideByCell expiresAt={dec?.expiresAt} />
+                <UpdatedCell at={i.updatedAt} />
+                <td onClick={(e) => e.stopPropagation()}>
+                  <span className="ops__inline">
+                    {dec && !dec.remindedToday && (
+                      <button className="tg-button tg-button--primary" onClick={() => d.open(
+                        <ActionDialog key={`${dec.approvalId}-remind`} title={`Remind ${seller} to answer the price for ${title}?`} confirmLabel="Send reminder"
+                          run={() => api.remindPriceDecision(dec.approvalId)} onClose={d.close} onDone={reload}>
+                          <Facts rows={facts} />
+                          <p className="opsd__hint">{seller} gets a reminder in the app now with the price and the deadline. You can send one a day.</p>
+                        </ActionDialog>,
+                      )}>Remind seller</button>
+                    )}
+                    {dec?.remindedToday && <button className="tg-button" disabled title="You can send one reminder a day">Reminded today</button>}
+                    <button className="tg-button" onClick={() => navigate(`/admin/units/${i.id}`)}>Open unit</button>
+                  </span>
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
       {d.dialog}

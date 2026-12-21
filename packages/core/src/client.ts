@@ -6,7 +6,7 @@ import type {
   FeeQuote, FeeRule, FeeSnapshot, Grade, InboundShipment, InspectionAnswer, InspectionReport,
   Intake, InventoryRow, Invoice, InvoiceDetail, ItemDetail, LedgerAccountBalance, LedgerTransactionView, LensRange, LensType, Listing, ListingDetail, ManagedListing, NewModel,
   AccountDeletionStatus, StaffAccountDeletion, StaffActivity, ReferencePage, PublicInvite, Address, AuthResult, CodeSent, KycReview, KycStatus, Order, OrderDetail, OrderLine, OrderSummary, Page, Payout, PayoutQueueRow, PayoutDestination, PayoutRecord, RefundRecord, RefundDue, SellerHome, BuyerHome, PaymentPreference, PaymentStatusView, PaymentMethods, ModelImageEntry, AdminModelList, ModelImageHistory, FeesView, CommissionBand, CompanyProfile, CompanyProfileView, StaffHome, StaffInsights, ConsoleSearch, ReturnCase, ReturnCaseView, ReturnForBuyer,
-  Meta, MyRequests, Notifications, PaymentSessionView, PayoutAccountView, PhotographyGenre, PlatformSetting, Profile, ReviewRequest, InboundClock, SessionInfo, SettingChange, SignUpDetails, WantedRequest, AuditPage, AuditQuery,
+  Meta, MyRequests, Notifications, PaymentSessionView, PayoutAccountView, PhotographyGenre, PlatformSetting, Profile, ReviewRequest, InboundClock, PriceDecision, SessionInfo, SettingChange, SignUpDetails, WantedRequest, AuditPage, AuditQuery,
   PriceProposal, ProductModel, ProposalOutcome, ReasonCode, Reconciliation, RenderedReport, Reservation, SellerApproval, SensorFormat,
   EkycStarted, HomeView, KycDocumentView, MediaView, Mount, SellerApprovalView, UploadIntent, ReceiveInput, IntakeEvidence, Session, ShipmentLeg, SoldListing, StorageBin, Submission, SubmissionView, TransitionRule,
   ShutterCheck, ShutterSupport, StaffBuyingRow, StaffSellingRow, StaffUserDetail, StaffUserRow, Technician,
@@ -819,6 +819,10 @@ export const api = {
   extendShipBy: (id: string, days: number) => post<Submission>(`/ops/submissions/${id}/extend`, { days }),
   /** Staff chasing a seller who has not posted an approved box (TG-361). Once a day per box. */
   remindSeller: (id: string) => post<Submission>(`/ops/submissions/${id}/remind`, {}),
+  /** Prices still waiting on a seller, soonest deadline first (TG-365). */
+  priceDecisions: () => get<PriceDecision[]>('/ops/price-decisions'),
+  /** Chase a seller who has not answered a price (TG-365). Once a day per item. */
+  remindPriceDecision: (approvalId: string) => post<PriceDecision>(`/ops/price-decisions/${approvalId}/remind`, {}),
   lapseSubmission: (id: string) => post<Submission>(`/ops/submissions/${id}/lapse`),
   /** Approve a submission and issue its inbound label; the comment is required and kept on the record (TG-210). */
   preApprove: (id: string, courierCode: string, note: string) =>
