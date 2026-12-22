@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { api, ApiError, COURIER_CHOICES, courierName, useApi, type ConsignmentItem } from '@trueglaz/core'
+import { api, ApiError, COURIER_CHOICES, courierName, money, sendHomeWhy, useApi, type ConsignmentItem, type SendHomeRow } from '@trueglaz/core'
 import { ConfirmDialog } from './ConfirmDialog'
 import { Icon, ICONS } from './StaffShell'
 import './OpsDialogs.css'
@@ -237,6 +237,70 @@ export function ReceiveDialog({ submissionId, title, seller, items, onClose, onD
       </fieldset>
 
       <Comment label="Note" value={notes} onChange={setNotes} placeholder="Anything about the condition of the box" />
+    </ActionDialog>
+  )
+}
+
+/** The seller's address as one line, for the dialog and the queue (TG-376). */
+export function sendHomeAddress(a: SendHomeRow['address']): string {
+  if (!a) return ''
+  return [a.line1, a.line2, a.city, [a.region, a.pincode].filter(Boolean).join(' ')].filter(Boolean).join(', ')
+}
+
+/**
+ * TG-376: pack a unit and send it home. The seller is told the courier and tracking number at once,
+ * the unit leaves its bin, and it shows as On the way until it is marked delivered.
+ */
+export function SendHomeDialog({ row, onClose, onDone }: { row: SendHomeRow; onClose: () => void; onDone: () => void }) {
+  const [courier, setCourier] = useState('')
+  const [awb, setAwb] = useState('')
+  const [note, setNote] = useState('')
+  const name = row.model ?? row.internalSku ?? 'this unit'
+  const why = sendHomeWhy(row.fromState)
+  return (
+    <ActionDialog wide title={`Send ${name} home?`} confirmLabel="Mark as shipped" ready={!!courier && awb.trim().length >= 4}
+      run={() => api.shipToSeller(row.itemId, { courierCode: courier, trackingNumber: awb.trim(), notes: note.trim() || null })}
+      onClose={onClose} onDone={onDone}>
+      <Facts rows={[
+        ['Unit', `${row.internalSku ?? '—'}${row.binCode ? ` · bin ${row.binCode}` : ''}`],
+        ['Why', row.note ? `${why}: “${row.note}”` : why],
+        ['Ship to', row.address
+          ? <>{row.address.name ?? row.sellerName}{(row.address.phone ?? row.sellerPhone) ? ` · ${row.address.phone ?? row.sellerPhone}` : ''}<br />{sendHomeAddress(row.address)}</>
+          : <span className="tg-error">The seller has no address on file. Call them{row.sellerPhone ? ` on ${row.sellerPhone}` : ''} before you ship.</span>],
+        row.insuredValueMinor != null && ['Insure at', `${money(row.insuredValueMinor)} (declared value)`],
+      ]} />
+      <div className="opsd__row">
+        <Field label="Courier" required>
+          <select className="tg-select" value={courier} onChange={(e) => setCourier(e.target.value)} aria-required>
+            <option value="">Choose…</option>
+            {COURIER_CHOICES.map((c) => <option key={c} value={c}>{courierName(c)}</option>)}
+          </select>
+        </Field>
+        <Field label="Tracking number" required>
+          <input className="tg-input" value={awb} maxLength={80} onChange={(e) => setAwb(e.target.value)} aria-required />
+        </Field>
+      </div>
+      <Field label="Note for the seller" hint="Optional. They see it with the tracking number.">
+        <textarea className="tg-input opsd__text" rows={2} maxLength={500} value={note} placeholder="e.g. Packed with the original box and lens caps"
+          onChange={(e) => setNote(e.target.value)} />
+      </Field>
+      <p className="opsd__hint">The seller is sent the courier and tracking number straight away. The unit leaves its bin and shows as On the way until you mark it delivered.</p>
+    </ActionDialog>
+  )
+}
+
+/** TG-376: the courier delivered it back. Custody ends and the seller is told. */
+export function SendHomeDeliveredDialog({ row, onClose, onDone }: { row: SendHomeRow; onClose: () => void; onDone: () => void }) {
+  const name = row.model ?? row.internalSku ?? 'this unit'
+  return (
+    <ActionDialog title={`Mark ${name} as delivered to the seller?`} confirmLabel="Mark delivered"
+      run={() => api.sendHomeDelivered(row.itemId)} onClose={onClose} onDone={onDone}>
+      <Facts rows={[
+        ['Unit', row.internalSku ?? '—'],
+        ['Seller', row.sellerName ?? '—'],
+        ['Sent', row.leg ? `${courierName(row.leg.courierCode) ?? '—'} · ${row.leg.trackingNumber ?? '—'}` : '—'],
+      ]} />
+      <p className="opsd__hint">Only once the courier shows it delivered. The unit moves to Returned, our custody ends, and the seller is told it is back with them.</p>
     </ActionDialog>
   )
 }

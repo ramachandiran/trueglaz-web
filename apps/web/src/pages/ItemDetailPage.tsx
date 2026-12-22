@@ -14,7 +14,8 @@ import { Timeline } from '../components/Timeline'
 import { SaleBadge, SaleCard } from '../components/SaleCard'
 import { ErrorNote, GradeBadge, GradeText, Loading, SeverityBadge, StateBadge } from '../components/ui'
 import { buildTimeline, progressOf, STATE_BLURBS, STATE_LABELS } from '@trueglaz/core'
-import { dateTime, money } from '@trueglaz/core'
+import { courierName, dateOnly, dateTime, money, type Address, type PriceCutView, type ShipmentLeg } from '@trueglaz/core'
+import { StatusNotice } from '../components/StatusNotice'
 import './DetailPage.css'
 import { ModelPhoto } from '../components/ModelPhoto'
 
@@ -41,6 +42,15 @@ export function ItemDetailPage() {
   // one of them, the accept/counter/decline lands right here — the place the
   // price-proposed notification points to — instead of a dead "nothing to do".
   const approvals = useApi(() => (session ? api.myApprovals() : Promise.resolve([])), [session?.userId])
+  // TG-375/376: what the owner needs on top of the record. While it is on sale, the price buyers see and when
+  // it can be lowered next; once it is going home, the courier leg and where it is going.
+  const st = data?.item.currentState
+  const owner = !!session && session.userId === data?.item.sellerUserId
+  const cutInfo = useApi(() => (owner && st === 'LISTED' ? api.priceCut(id) : Promise.resolve(null)), [id, owner, st])
+  const legs = useApi(() => (owner && (st === 'RETURN_TO_SELLER' || st === 'RETURNED') ? api.itemShipments(id) : Promise.resolve([] as ShipmentLeg[])), [id, owner, st])
+  const addresses = useApi(() => (owner && st === 'RETURN_TO_SELLER' ? api.myAddresses() : Promise.resolve([] as Address[])), [owner, st])
+  // The answer to the cut just made, shown once at the top (TG-375).
+  const [cutDone, setCutDone] = useState<PriceCutView | null>(null)
 
   const steps = useMemo(
     () => (data ? buildTimeline(data.history, data.item.currentState, data.nextLegalStates) : []),
@@ -64,6 +74,8 @@ export function ItemDetailPage() {
   const { item, history, nextLegalStates, defects, inspections, listings, currentBinCode } = data
   const progress = progressOf(steps)
   const mine = session?.userId === item.sellerUserId
+  // Set while the last cut is under a day old: the button waits until then (TG-375).
+  const nextCut = cutInfo.data?.nextCutAt && new Date(cutInfo.data.nextCutAt) > new Date() ? cutInfo.data.nextCutAt : null
 
   // A price waiting on this seller, for this item. Only the owner can answer it.
   const pendingApproval = session?.userId === item.sellerUserId
@@ -87,6 +99,18 @@ export function ItemDetailPage() {
         </button>
       </div>
 
+      {mine && cutDone && (
+        <StatusNotice icon="✓">
+          <p><strong>Price lowered to {money(cutDone.currentMinor)}.</strong> Buyers see the new price now, and anyone who saved this item has been told.</p>
+          <p className="tg-muted">
+            You would receive {money(cutDone.currentNetMinor)} if it sells at this price.
+            {cutDone.nextCutAt ? ` You can lower it again after ${dateTime(cutDone.nextCutAt)}.` : ''}
+          </p>
+        </StatusNotice>
+      )}
+      {mine && item.currentState === 'RETURN_TO_SELLER' && <GoingHomeNotice legs={legs.data ?? []} address={(addresses.data ?? []).find((a) => a.isDefault) ?? addresses.data?.[0]} />}
+      {mine && item.currentState === 'RETURNED' && <BackHomeNotice legs={legs.data ?? []} />}
+
       <header className="detail__head">
         <div className="detail__ident">
           <ModelPhoto modelId={item.productModelId} kind="gear" size="thumb" alt={modelName ?? 'Model picture'} />
@@ -105,7 +129,14 @@ export function ItemDetailPage() {
           </div>
         </div>
         <div className="detail__figures">
-          <Figure label="Asking" value={money(item.askingAmountMinor)} />
+          {/* TG-375: on sale, the price buyers see comes first; the asking price is the seller's own record. */}
+          {mine && item.currentState === 'LISTED' && cutInfo.data ? (
+            <>
+              <Figure label="On sale at" value={money(cutInfo.data.currentMinor)}
+                sub={cutInfo.data.beforeCutsMinor != null ? `Lowered from ${money(cutInfo.data.beforeCutsMinor)}` : undefined} />
+              <Figure label="Your asking" value={money(item.askingAmountMinor)} />
+            </>
+          ) : <Figure label="Asking" value={money(item.askingAmountMinor)} />}
           {item.floorAmountMinor != null && (
             <Figure label="Floor" value={money(item.floorAmountMinor)} />
           )}
@@ -175,11 +206,14 @@ export function ItemDetailPage() {
 
         {/* TG-227: the owner can lower the price to sell faster. */}
         {session?.userId === item.sellerUserId && item.currentState === 'LISTED' && (
-          <button className="tg-button tg-button--primary" onClick={() => setCutOpen(true)}>Lower the price</button>
+          <div className="detail__cut">
+            <button className="tg-button tg-button--primary" disabled={!!nextCut} onClick={() => setCutOpen(true)}>Lower the price</button>
+            {nextCut && <p className="tg-muted">You can lower it again after {dateTime(nextCut)}.</p>}
+          </div>
         )}
         {cutOpen && (
           <PriceCutDialog itemId={id} title={modelName ?? item.modelFreeText ?? item.internalSku} onClose={() => setCutOpen(false)}
-            onDone={() => { setCutOpen(false); reload() }} />
+            onDone={(v) => { setCutOpen(false); setCutDone(v); cutInfo.reload(); reload(); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
         )}
 
         {/* The owner's own exit, only while the item is simply on sale. */}
@@ -315,12 +349,54 @@ export function ItemDetailPage() {
   )
 }
 
-function Figure({ label, value }: { label: string; value: ReactNode }) {
+function Figure({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
   return (
     <div className="detail__figure">
       <span className="detail__figure-label tg-muted">{label}</span>
       <span className="detail__figure-value">{value}</span>
+      {sub && <span className="detail__figure-sub tg-muted">{sub}</span>}
     </div>
+  )
+}
+
+/** TG-376: an item the seller took back (or that failed or went unsold), while we pack it and once it has left. */
+function GoingHomeNotice({ legs, address }: { legs: ShipmentLeg[]; address?: Address }) {
+  const leg = [...legs].reverse().find((l) => l.direction === 'trueglaz_to_seller' && l.state !== 'delivered')
+  const to = address ? `${address.recipientName}, ${[address.line1, address.line2, address.city].filter(Boolean).join(', ')} ${address.pincode}` : null
+  if (leg) {
+    return (
+      <StatusNotice tone="warn" icon="↩">
+        <p><strong>On its way back to you.</strong> {courierName(leg.courierCode)} · tracking <span className="tg-mono">{leg.trackingNumber ?? '—'}</span>{leg.dispatchedAt ? ` · sent ${dateOnly(leg.dispatchedAt)}` : ''}</p>
+        <p className="tg-muted">
+          {to ? `To ${to}.` : ''}{leg.insuredValueMinor != null ? ` Insured at ${money(leg.insuredValueMinor)} until it is delivered.` : ''}{leg.notes ? ` ${sentence(leg.notes)}` : ''}
+        </p>
+      </StatusNotice>
+    )
+  }
+  return (
+    <StatusNotice tone="warn" icon="↩">
+      <p><strong>Coming back to you. We are packing it now.</strong></p>
+      <p className="tg-muted">
+        {to ? `It goes to ${to}. ` : 'Add an address under Your account so we know where to send it. '}
+        We will send you the courier and tracking number as soon as it leaves us.
+      </p>
+    </StatusNotice>
+  )
+}
+
+/** A staff note as a sentence: closing stop added when they left it off. */
+function sentence(t: string): string {
+  const x = t.trim()
+  return /[.!?…”"]$/.test(x) ? x : `${x}.`
+}
+
+/** TG-376: delivered back; our custody has ended. */
+function BackHomeNotice({ legs }: { legs: ShipmentLeg[] }) {
+  const leg = [...legs].reverse().find((l) => l.direction === 'trueglaz_to_seller' && l.state === 'delivered')
+  return (
+    <StatusNotice icon="✓">
+      <p><strong>Back with you.</strong>{leg?.deliveredAt ? ` Delivered ${dateOnly(leg.deliveredAt)}` : ''}{leg ? ` by ${courierName(leg.courierCode)}.` : ''}</p>
+    </StatusNotice>
   )
 }
 

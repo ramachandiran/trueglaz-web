@@ -165,7 +165,8 @@ function SellerDashboard({ navigation, insets }: { navigation: any; insets: { to
               <Txt style={{ color: look.fg, fontSize: 11, fontWeight: t.weight.bold as never }}>{look.label}</Txt>
             </View>
             <Muted size={t.size.xs}>
-              {money(i.askingAmountMinor)} asking{i.assignedGradeCode ? ` · graded ${gradeText(i.assignedGradeCode)}` : ''}{' · '}
+              {/* TG-375: on sale, the price buyers see, and what it was before the seller lowered it. */}
+              {i.onSale ? <>{money(i.onSale.priceMinor)} on sale{i.onSale.beforeCutsMinor != null ? ` (was ${money(i.onSale.beforeCutsMinor)})` : ''}</> : <>{money(i.askingAmountMinor)} asking</>}{i.assignedGradeCode ? ` · graded ${gradeText(i.assignedGradeCode)}` : ''}{' · '}
               <Txt style={{ color: t.colors.textMuted, fontFamily: t.font.mono, fontSize: 11 }}>{i.internalSku}</Txt>
             </Muted>
           </View>

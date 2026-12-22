@@ -311,3 +311,7 @@
 
 /* Where the model is made (TG-270): printed under the grade, as the e-commerce rules ask. */
 .product__origin { margin: var(--tg-space-2) 0 0; }
+/* TG-375: "Lowered from ₹1,79,000" under the live price; the next-cut time under the button. */
+.detail__figure-sub { font-size: var(--tg-text-xs); }
+.detail__cut { display: grid; gap: 6px; justify-items: start; }
+.detail__cut p { margin: 0; }

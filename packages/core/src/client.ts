@@ -6,7 +6,7 @@ import type {
   FeeQuote, FeeRule, FeeSnapshot, Grade, InboundShipment, BenchReport, InspectionAnswer, InspectionReport,
   Intake, InventoryRow, Invoice, InvoiceDetail, ItemDetail, LedgerAccountBalance, LedgerTransactionView, LensRange, LensType, Listing, ListingDetail, ManagedListing, NewModel,
   AccountDeletionStatus, StaffAccountDeletion, StaffActivity, ReferencePage, PublicInvite, Address, AuthResult, CodeSent, KycReview, KycStatus, Order, OrderDetail, OrderLine, OrderSummary, Page, Payout, PayoutQueueRow, PayoutDestination, PayoutRecord, RefundRecord, RefundDue, SellerHome, BuyerHome, PaymentPreference, PaymentStatusView, PaymentMethods, ModelImageEntry, AdminModelList, ModelImageHistory, FeesView, CommissionBand, CompanyProfile, CompanyProfileView, StaffHome, StaffInsights, ConsoleSearch, ReturnCase, ReturnCaseView, ReturnForBuyer,
-  Meta, MyRequests, Notifications, PaymentSessionView, PayoutAccountView, PhotographyGenre, PlatformSetting, Profile, ReviewRequest, InboundClock, PriceDecision, SessionInfo, SettingChange, SignUpDetails, WantedRequest, AuditPage, AuditQuery,
+  Meta, MyRequests, Notifications, PaymentSessionView, PayoutAccountView, PhotographyGenre, PlatformSetting, Profile, ReviewRequest, InboundClock, PriceDecision, SendHomeRow, SessionInfo, SettingChange, SignUpDetails, WantedRequest, AuditPage, AuditQuery,
   PriceProposal, ProductModel, ProposalOutcome, ReasonCode, Reconciliation, RenderedReport, Reservation, SellerApproval, SensorFormat,
   EkycStarted, HomeView, KycDocumentView, MediaView, Mount, SellerApprovalView, UploadIntent, ReceiveInput, IntakeEvidence, Session, ShipmentLeg, SoldListing, StorageBin, Submission, SubmissionView, TransitionRule,
   ShutterCheck, ShutterSupport, StaffBuyingRow, StaffSellingRow, StaffUserDetail, StaffUserRow, Technician,
@@ -824,6 +824,8 @@ export const api = {
   remindSeller: (id: string) => post<Submission>(`/ops/submissions/${id}/remind`, {}),
   /** Prices still waiting on a seller, soonest deadline first (TG-365). */
   priceDecisions: () => get<PriceDecision[]>('/ops/price-decisions'),
+  sendHomeList: () => get<SendHomeRow[]>('/ops/send-home'),
+  sendHomeDelivered: (itemId: string) => post<void>(`/ops/send-home/${itemId}/delivered`, {}),
   /** Chase a seller who has not answered a price (TG-365). Once a day per item. */
   remindPriceDecision: (approvalId: string) => post<PriceDecision>(`/ops/price-decisions/${approvalId}/remind`, {}),
   lapseSubmission: (id: string) => post<Submission>(`/ops/submissions/${id}/lapse`),
