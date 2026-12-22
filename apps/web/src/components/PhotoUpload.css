@@ -20,7 +20,17 @@
    size of its own, so a defect photo showed at full width and pushed a phone
    screen sideways (TG-368). */
 .shots__item {
+  position: relative;
   min-width: 0;
+}
+
+/* What is about to be removed, in the confirm (TG-372). */
+.shots__preview {
+  display: block;
+  max-width: 100%;
+  max-height: 240px;
+  margin-bottom: var(--tg-space-3);
+  border-radius: var(--tg-radius-md);
 }
 
 .shots__item img {
@@ -180,8 +190,9 @@
   position: absolute;
   top: 4px;
   right: 4px;
-  width: 22px;
-  height: 22px;
+  /* 24px is the smallest target WCAG 2.2 allows. */
+  width: 24px;
+  height: 24px;
   display: grid;
   place-items: center;
   border: none;
