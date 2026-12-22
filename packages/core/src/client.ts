@@ -438,6 +438,9 @@ export const api = {
   /** Staff and technicians: take a listing photograph off a unit (TG-329). */
   removeListingPhoto: (itemId: string, mediaId: string) =>
     del<void>(`/items/${itemId}/media/listing/${mediaId}`),
+  /** Take a photograph off a defect, while photos can still change (TG-372). */
+  removeDefectPhoto: (defectId: string, mediaId: string) =>
+    del<void>(`/defects/${defectId}/photos/${mediaId}`),
   /** Staff and technicians: set the order buyers see the listing photographs in (TG-329). */
   reorderListingPhotos: (itemId: string, mediaIds: string[]) =>
     put<MediaView[]>(`/items/${itemId}/media/listing/order`, { mediaIds }),

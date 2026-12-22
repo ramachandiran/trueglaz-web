@@ -381,6 +381,11 @@ export function InspectPage() {
                           key={`${d.id}-${shots.length}`}
                           ownerType="item" ownerId={itemId} role="defect" defectId={d.id}
                           max={5} existing={shots}
+                          // Only this report's defects: one from an earlier
+                          // inspection was settled by its QC (TG-372).
+                          onRemove={d.inspectionReportId === report.id
+                            ? async (m) => { await api.removeDefectPhoto(d.id, m.id); media.reload() }
+                            : undefined}
                           hint={shots.length === 0 ? 'Add a photo of this defect: it goes on the listing with the words above. Up to 5, JPEG or PNG.' : undefined}
                         />
                       )}
@@ -666,6 +671,7 @@ function AnswerDetail({
                 key={`${defect.id}-${shots.length}`}
                 ownerType="item" ownerId={itemId} role="defect" defectId={defect.id}
                 max={5} existing={shots} onUploaded={onUploaded}
+                onRemove={async (m) => { await api.removeDefectPhoto(defect.id, m.id); onUploaded() }}
               />
             )}
           </div>

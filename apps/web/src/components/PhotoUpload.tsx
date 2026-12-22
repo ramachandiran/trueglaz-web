@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { api, ApiError } from '@trueglaz/core'
 import type { MediaView } from '@trueglaz/core'
+import { ConfirmDialog } from './ConfirmDialog'
 import './PhotoUpload.css'
 
 /**
@@ -15,7 +16,7 @@ import './PhotoUpload.css'
  * from a phone on mobile data is how you turn a slow upload into a failed one.
  */
 export function PhotoUpload({
-  ownerType, ownerId, role, defectId, max = 12, existing = [], onUploaded, hint, showGrid = true, held,
+  ownerType, ownerId, role, defectId, max = 12, existing = [], onUploaded, hint, showGrid = true, held, onRemove,
 }: {
   ownerType: 'item' | 'order' | 'kyc'
   ownerId: string
@@ -29,12 +30,16 @@ export function PhotoUpload({
   showGrid?: boolean
   /** How many the owner already has, when the caller manages the list (so a delete frees a place). */
   held?: number
+  /** Given, each photograph gets a remove (TG-372). It should throw if the server refused. */
+  onRemove?: (m: MediaView) => Promise<void>
 }) {
   const [done, setDone] = useState<MediaView[]>(existing)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<{ name: string; index: number; of: number } | null>(null)
   const [errors, setErrors] = useState<{ name: string; message: string }[]>([])
   const input = useRef<HTMLInputElement>(null)
+  const [removing, setRemoving] = useState<MediaView | null>(null)
+  const [removeError, setRemoveError] = useState<string | null>(null)
 
   const room = max - (held ?? done.length)
 
@@ -67,13 +72,32 @@ export function PhotoUpload({
     if (input.current) input.current.value = ''
   }
 
+  async function remove() {
+    if (!removing || !onRemove) return
+    setBusy(true); setRemoveError(null)
+    try {
+      await onRemove(removing)
+      setDone((d) => d.filter((x) => x.id !== removing.id))
+      setRemoving(null)
+    } catch (e) {
+      setRemoveError(e instanceof ApiError ? e.message : 'That photo could not be removed')
+    } finally { setBusy(false) }
+  }
+
   return (
     <div className="shots">
       {showGrid && done.length > 0 && (
         <ul className="shots__grid">
-          {done.map((m) => (
+          {done.map((m, i) => (
             <li key={m.id} className="shots__item">
               <img src={m.sizes[400] ?? m.url} alt="" loading="lazy" />
+              {onRemove && (
+                <button
+                  type="button" className="shots__remove" disabled={busy}
+                  aria-label={`Remove photo ${i + 1}`} title="Remove this photo"
+                  onClick={() => { setRemoveError(null); setRemoving(m) }}
+                >×</button>
+              )}
             </li>
           ))}
         </ul>
@@ -126,6 +150,22 @@ export function PhotoUpload({
             </li>
           ))}
         </ul>
+            )}
+
+      {onRemove && (
+        <ConfirmDialog
+          open={!!removing}
+          title="Remove this photo?"
+          confirmLabel="Remove photo"
+          destructive
+          busy={busy}
+          error={removeError}
+          onCancel={() => { setRemoving(null); setRemoveError(null) }}
+          onConfirm={() => { void remove() }}
+        >
+          {removing && <img className="shots__preview" src={removing.sizes[400] ?? removing.url} alt="" />}
+          <p>It comes off this defect and the listing. You can add another.</p>
+        </ConfirmDialog>
       )}
     </div>
   )

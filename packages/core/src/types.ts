@@ -32,6 +32,8 @@ export interface Defect {
   isDisclosed: boolean
   /** TG-368: set when a checklist answer (paint chips, dents) keeps this defect. */
   checklistItemId?: string | null
+  /** The report it was disclosed on; a unit inspected again keeps older ones (TG-372). */
+  inspectionReportId?: string | null
 }
 
 export interface ListingPriceChange {
