@@ -455,10 +455,19 @@ function MyItems() {
                     <span className="tg-muted">Declared</span>
                     <strong><GradeText code={item.declaredGradeCode} /></strong>
                   </div>
-                  <div className="sell__widget-price-item">
-                    <span className="tg-muted">Asking</span>
-                    <strong>{money(item.askingAmountMinor)}</strong>
-                  </div>
+                  {/* TG-375: on sale, the price buyers see; struck through, what it was before the seller lowered it. */}
+                  {item.onSale ? (
+                    <div className="sell__widget-price-item">
+                      <span className="tg-muted">On sale</span>
+                      <strong>{money(item.onSale.priceMinor)}</strong>
+                      {item.onSale.beforeCutsMinor != null && <s className="tg-muted sell__widget-was">{money(item.onSale.beforeCutsMinor)}</s>}
+                    </div>
+                  ) : (
+                    <div className="sell__widget-price-item">
+                      <span className="tg-muted">Asking</span>
+                      <strong>{money(item.askingAmountMinor)}</strong>
+                    </div>
+                  )}
                   {item.floorAmountMinor != null && (
                     <div className="sell__widget-price-item">
                       <span className="tg-muted">Floor</span>

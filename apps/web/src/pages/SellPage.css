@@ -681,3 +681,4 @@
   .sellgate__title { font-size: var(--tg-text-xl); }
   .sellgate__steps { grid-template-columns: 1fr 1fr; }
 }
+.sell__widget-was { font-size: var(--tg-text-xs); }

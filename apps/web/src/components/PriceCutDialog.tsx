@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { api, ApiError, dateTime, money, useApi } from '@trueglaz/core'
+import { api, ApiError, dateTime, money, useApi, type PriceCutView } from '@trueglaz/core'
 import { useEscape } from './useEscape'
 import './PriceCutDialog.css'
 
@@ -9,7 +9,7 @@ import './PriceCutDialog.css'
  * before they confirm. The price goes live at once; one cut in 24 hours.
  */
 export function PriceCutDialog({ itemId, title, onClose, onDone }: {
-  itemId: string; title: string; onClose: () => void; onDone: () => void
+  itemId: string; title: string; onClose: () => void; onDone: (v: PriceCutView) => void
 }) {
   const info = useApi(() => api.priceCut(itemId), [itemId])
   const [amount, setAmount] = useState<number | null>(null)
@@ -49,7 +49,7 @@ export function PriceCutDialog({ itemId, title, onClose, onDone }: {
   async function save() {
     if (!d || amount === null || problem) return
     setBusy(true); setErr(null)
-    try { await api.lowerPrice(itemId, amount, tell); onDone() }
+    try { onDone(await api.lowerPrice(itemId, amount, tell)) }
     catch (e) { setErr(e instanceof ApiError ? e.message : 'We could not lower the price. Please try again.') }
     finally { setBusy(false) }
   }

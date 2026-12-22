@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { api, ApiError, dateTime, money, useApi } from '@trueglaz/core'
+import { api, ApiError, dateTime, money, useApi, type PriceCutView } from '@trueglaz/core'
 import { BottomSheet } from './BottomSheet'
 import { Txt } from './Txt'
 import { Button, Field } from './form'
@@ -14,7 +14,7 @@ import { useTheme } from '../theme/ThemeContext'
  * would receive before they confirm. Live at once; one cut in 24 hours.
  */
 export function PriceCutSheet({ itemId, title, visible, onClose, onDone }: {
-  itemId: string; title: string; visible: boolean; onClose: () => void; onDone: () => void
+  itemId: string; title: string; visible: boolean; onClose: () => void; onDone: (v: PriceCutView) => void
 }) {
   const t = useTheme()
   const info = useApi(() => (visible ? api.priceCut(itemId) : Promise.resolve(null)), [itemId, visible])
@@ -54,7 +54,7 @@ export function PriceCutSheet({ itemId, title, visible, onClose, onDone }: {
   async function save() {
     if (!d || amount === null || problem) return
     setBusy(true); setErr(null)
-    try { await api.lowerPrice(itemId, amount, tell); onDone() }
+    try { onDone(await api.lowerPrice(itemId, amount, tell)) }
     catch (e) { setErr(e instanceof ApiError ? e.message : 'We could not lower the price. Please try again.') }
     finally { setBusy(false) }
   }

@@ -90,3 +90,4 @@
   .unit__actions .desk__close { margin-left: 0; }
   .unit__actions .pv__note { max-width: none; flex-basis: 100%; }
 }
+.unit__notice .snotice { margin: 0; }

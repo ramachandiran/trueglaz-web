@@ -6,8 +6,8 @@ import type * as ImagePicker from 'expo-image-picker'
 import { pickPhotos, type PhotoSource } from '../media/pickPhotos'
 import { PhotoTile, type UploadStatus } from '../components/PhotoUpload'
 import {
-  api, dateOnly, dateTime, gradeText, HAPPY_PATH, money, OFF_PATH_TERMINALS, saleChip, saleSteps, STATE_LABELS, useApi,
-  type ItemSale, type ItemStateTransition, type SaleAction, type SellerApprovalView,
+  api, courierName, dateOnly, dateTime, gradeText, HAPPY_PATH, money, OFF_PATH_TERMINALS, saleChip, saleSteps, STATE_LABELS, useApi,
+  type Address, type ItemSale, type ItemStateTransition, type PriceCutView, type SaleAction, type SellerApprovalView, type ShipmentLeg,
 } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
@@ -43,6 +43,13 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [cutOpen, setCutOpen] = useState(false)
+  // TG-375: the price buyers see and when it can be lowered next; the answer to a cut just made.
+  const st = item.data?.item.currentState
+  const cutInfo = useApi(() => (st === 'LISTED' ? api.priceCut(id) : Promise.resolve(null)), [id, st])
+  const [cutDone, setCutDone] = useState<PriceCutView | null>(null)
+  // TG-376: on its way home, the courier leg and where it is going.
+  const legs = useApi(() => (st === 'RETURN_TO_SELLER' || st === 'RETURNED' ? api.itemShipments(id) : Promise.resolve([] as ShipmentLeg[])), [id, st])
+  const addresses = useApi(() => (st === 'RETURN_TO_SELLER' ? api.myAddresses() : Promise.resolve([] as Address[])), [st])
   
   // Back from Edit: read the draft again.
   useEffect(() => navigation.addListener('focus', () => { item.reload(); photos.reload() }), [navigation]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -77,6 +84,11 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
   const categoryName = categories.data?.find((c) => c.id === it.categoryId)?.name
   const pic = pictures.byId(it.productModelId)
   const live = listings.find((l) => l.state === 'published')
+  const onSaleMinor = cutInfo.data?.currentMinor ?? live?.priceMinor
+  const beforeCuts = cutInfo.data?.beforeCutsMinor ?? null
+  const nextCut = cutInfo.data?.nextCutAt && new Date(cutInfo.data.nextCutAt) > new Date() ? cutInfo.data.nextCutAt : null
+  const homeLeg = [...(legs.data ?? [])].reverse().find((l) => l.direction === 'trueglaz_to_seller')
+  const homeAddress = (addresses.data ?? []).find((a) => a.isDefault) ?? addresses.data?.[0]
   const sale = item.data.sale
   const included = [it.hasBill && 'Bill', it.hasBox && 'Box', it.hasAccessories && 'Accessories'].filter(Boolean).join(' · ') || 'None'
   const canWithdraw = WITHDRAW_BOX.includes(state) || WITHDRAW_LISTED.includes(state)
@@ -119,12 +131,14 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
           { label: statusLabel, tone: withdrawn ? 'neutral' as const : 'accent' as const },
         ],
         sub: [brandName, categoryName].filter(Boolean).join(' · ') || undefined,
-        price: money(it.askingAmountMinor),
+        // TG-375: on sale, the price buyers see leads; the asking price is the seller's own record.
+        price: money(live && onSaleMinor != null ? onSaleMinor : it.askingAmountMinor),
       }]}
       rows={[
-        { label: 'Asking price', value: money(it.askingAmountMinor) },
+        ...(live && onSaleMinor != null ? [{ label: 'On sale at', value: money(onSaleMinor), tone: 'good' as const }] : []),
+        ...(live && beforeCuts != null ? [{ label: 'Lowered from', value: money(beforeCuts) }] : []),
+        { label: live ? 'Your asking price' : 'Asking price', value: money(it.askingAmountMinor) },
         { label: 'Lowest you’d take', value: it.floorAmountMinor != null ? money(it.floorAmountMinor) : '—' },
-        ...(live ? [{ label: 'Listed at', value: money(live.priceMinor), tone: 'good' as const }] : []),
         ...(pending ? [{ label: 'You’d receive', value: money(pending.expectedNetMinor), tone: 'good' as const }] : []),
         ...(sale?.payout ? [{ label: sale.payout.state === 'paid' ? 'Paid to you' : 'Your payout', value: money(sale.payout.netMinor), tone: 'good' as const }] : []),
         ...(sale?.payout?.state === 'paid' && sale.payout.transferRef ? [{ label: 'Transfer reference', value: sale.payout.transferRef }] : []),
@@ -257,6 +271,24 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
 
         {state === 'PRE_APPROVED' && <ShipToUs submissionId={it.submissionId} itemId={it.id} onDone={reloadAll} />}
         {pending && <PriceDecision a={pending} onDone={reloadAll} />}
+        {cutDone && (
+          <Notice tone="good" icon="checkmark-circle" title={`Price lowered to ${money(cutDone.currentMinor)}`}
+            body={`Buyers see the new price now, and anyone who saved this item has been told. You would receive ${money(cutDone.currentNetMinor)} if it sells at this price.${cutDone.nextCutAt ? ` You can lower it again after ${dateTime(cutDone.nextCutAt)}.` : ''}`} />
+        )}
+        {!cutDone && nextCut && state === 'LISTED' && (
+          <Notice tone="good" icon="pricetag-outline" title={onSaleMinor != null ? `On sale at ${money(onSaleMinor)}` : "Price lowered"} body={`You can lower the price again after ${dateTime(nextCut)}.`} />
+        )}
+        {state === 'RETURN_TO_SELLER' && (homeLeg && homeLeg.state !== 'delivered' ? (
+          <Notice tone="warn" icon="arrow-undo-outline" title="On its way back to you"
+            body={`${courierName(homeLeg.courierCode)} · tracking ${homeLeg.trackingNumber ?? '—'}${homeLeg.dispatchedAt ? ` · sent ${dateOnly(homeLeg.dispatchedAt)}` : ''}.${homeAddress ? ` To ${homeAddress.recipientName}, ${homeAddress.city} ${homeAddress.pincode}.` : ''}${homeLeg.insuredValueMinor != null ? ` Insured at ${money(homeLeg.insuredValueMinor)} until it is delivered.` : ''}${homeLeg.notes ? ` ${homeLeg.notes.trim()}${/[.!?…”"]$/.test(homeLeg.notes.trim()) ? '' : '.'}` : ''}`} />
+        ) : (
+          <Notice tone="warn" icon="arrow-undo-outline" title="Coming back to you. We are packing it now."
+            body={`${homeAddress ? `It goes to ${homeAddress.recipientName}, ${[homeAddress.line1, homeAddress.city].filter(Boolean).join(', ')} ${homeAddress.pincode}. ` : 'Add an address under Profile so we know where to send it. '}We will send you the courier and tracking number as soon as it leaves us.`} />
+        ))}
+        {state === 'RETURNED' && homeLeg?.state === 'delivered' && (
+          <Notice tone="good" icon="checkmark-circle" title="Back with you"
+            body={`Delivered${homeLeg.deliveredAt ? ` ${dateOnly(homeLeg.deliveredAt)}` : ''} by ${courierName(homeLeg.courierCode)}.`} />
+        )}
 
         <ProgressSection steps={track} label="ITEM STATUS" />
 
@@ -306,7 +338,7 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
       {canWithdraw ? (
         <StickyFooter>
           {state === 'LISTED' && live && (
-            <Button label="Lower the price" onPress={() => setCutOpen(true)} disabled={!!busy} style={{ flex: 1 }} />
+            <Button label="Lower the price" onPress={() => setCutOpen(true)} disabled={!!busy || !!nextCut} style={{ flex: 1 }} />
           )}
           <Button label={WITHDRAW_LISTED.includes(state) ? 'Take it off sale' : 'Withdraw item'} variant={state === 'LISTED' && live ? 'ghost' : 'danger'}
             onPress={withdraw} loading={busy === 'withdraw'} disabled={!!busy} style={{ flex: 1 }} />
@@ -314,8 +346,23 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
       ) : null}
       {state === 'LISTED' && live && (
         <PriceCutSheet itemId={id} title={title} visible={cutOpen} onClose={() => setCutOpen(false)}
-          onDone={() => { setCutOpen(false); item.reload() }} />
+          onDone={(v) => { setCutOpen(false); setCutDone(v); cutInfo.reload(); item.reload() }} />
       )}
+    </View>
+  )
+}
+
+/** TG-375/376: an outcome or what happens next, at the top of the item. */
+function Notice({ tone, icon, title, body }: { tone: 'good' | 'warn'; icon: React.ComponentProps<typeof Ionicons>['name']; title: string; body: string }) {
+  const t = useTheme()
+  const fg = tone === 'good' ? t.colors.good : t.colors.warn
+  return (
+    <View accessibilityRole="summary" style={{ flexDirection: 'row', gap: t.space.x3, alignItems: 'flex-start', backgroundColor: tone === 'good' ? t.colors.goodSoft : t.colors.warnSoft, borderRadius: 14, padding: t.space.x3 }}>
+      <Ionicons name={icon} size={20} color={fg} />
+      <View style={{ flex: 1, gap: 4 }}>
+        <Txt style={{ color: t.colors.text, fontWeight: t.weight.bold as never }}>{title}</Txt>
+        <Txt style={{ color: t.colors.text, fontSize: t.size.sm, lineHeight: 20 }}>{body}</Txt>
+      </View>
     </View>
   )
 }

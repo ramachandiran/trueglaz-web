@@ -1,0 +1,18 @@
+/* A one-line outcome or next step at the top of a record (TG-375, TG-376). */
+.snotice {
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 14px 16px; margin: 0 0 16px;
+  border: 1px solid var(--tg-good); border-radius: var(--tg-radius-lg);
+  background: var(--tg-good-soft);
+}
+.snotice--warn { border-color: var(--tg-warn); background: var(--tg-warn-soft); }
+.snotice__icon { flex: none; font-size: 18px; line-height: 1.4; }
+.snotice__body { flex: 1; min-width: 0; }
+.snotice__body p { margin: 0; }
+.snotice__body p + p { margin-top: 2px; }
+.snotice__action { flex: none; align-self: center; }
+@media (max-width: 560px) {
+  .snotice { flex-wrap: wrap; }
+  .snotice__action { flex-basis: 100%; }
+  .snotice__action .tg-button { width: 100%; }
+}

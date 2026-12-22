@@ -102,6 +102,16 @@ export interface ConsignmentItem {
   withdrawnBySeller?: boolean
   /** Only in the seller's own list: the sale and its payout, once it has sold (TG-319). */
   sale?: ItemSale | null
+  /** Only in the seller's own list, while it is on sale: the price buyers see (TG-375). */
+  onSale?: OnSale | null
+}
+
+/** TG-375: an item's live price, and what it was before the seller first lowered it. */
+export interface OnSale {
+  priceMinor: number
+  /** Null when the seller has never lowered it. */
+  beforeCutsMinor: number | null
+  lastCutAt: string | null
 }
 
 /** The buyer's side of a sale, and the seller's money for it. Absent until the item sells. */
@@ -1073,6 +1083,37 @@ export interface ReviewRequest {
 }
 
 /** A price waiting on its seller (TG-365): what was proposed, why they must answer, and when it lapses. */
+/** TG-376: a unit going back to its seller, as the "Send home" tab shows it. */
+export interface SendHomeRow {
+  itemId: string
+  internalSku: string | null
+  model: string | null
+  sellerName: string | null
+  sellerPhone: string | null
+  /** LISTED or UNSOLD_REVIEW (the seller), INSPECTION_FAILED, SELLER_DECLINED, RETURN_REJECTED */
+  fromState: string | null
+  reasonCode: string | null
+  note: string | null
+  since: string | null
+  binCode: string | null
+  insuredValueMinor: number | null
+  address: { name: string | null; line1: string; line2: string | null; city: string | null; region: string | null; pincode: string | null; phone: string | null } | null
+  /** Set once it has left the hub, until it is delivered. */
+  leg: { id: string; courierCode: string | null; trackingNumber: string | null; dispatchedAt: string | null; note: string | null } | null
+}
+
+/** Why a unit is going home, in a sentence (TG-376). */
+export function sendHomeWhy(fromState: string | null | undefined): string {
+  switch (fromState) {
+    case 'LISTED': return 'Seller took it off sale'
+    case 'UNSOLD_REVIEW': return 'Unsold, reclaimed by the seller'
+    case 'INSPECTION_FAILED': return 'Failed inspection'
+    case 'SELLER_DECLINED': return 'Seller declined the price'
+    case 'RETURN_REJECTED': return 'Return refused; buyer refunded'
+    default: return 'Going back to the seller'
+  }
+}
+
 export interface PriceDecision {
   approvalId: string
   itemId: string
@@ -2580,6 +2621,9 @@ export interface PriceCutView {
   buyersAsking: number
   options: PriceCutOption[]
   quote: PriceCutOption | null
+  /** TG-375: the price before the seller first lowered it; null when they never have. */
+  beforeCutsMinor?: number | null
+  lastCutAt?: string | null
 }
 
 /** TG-228: suggestions while a shopper types. */

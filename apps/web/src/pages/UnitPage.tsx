@@ -1,7 +1,7 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  api, buildTimeline, dateOnly, dateTime, HAPPY_PATH, isOps, isStaff, money, STATE_BLURBS, STATE_LABELS, useApi, useSession,
+  api, buildTimeline, courierName, dateOnly, dateTime, relative, sendHomeWhy, HAPPY_PATH, isOps, isStaff, money, STATE_BLURBS, STATE_LABELS, useApi, useSession,
   type ItemDetail, type RenderedReport, type StaffOrderLine, type StaffUserDetail,
 } from '@trueglaz/core'
 import { InspectionReport } from '../components/InspectionReport'
@@ -16,6 +16,8 @@ import { ErrorNote, GradeBadge, GradeText, Loading, SeverityBadge } from '../com
 import { ModelPhoto } from '../components/ModelPhoto'
 import { ListingPhotos } from '../components/ListingPhotos'
 import { useQueryState } from '../components/useQueryState'
+import { StatusNotice } from '../components/StatusNotice'
+import { SendHomeDeliveredDialog, SendHomeDialog } from '../components/OpsDialogs'
 import './UnitPage.css'
 
 /**
@@ -145,6 +147,9 @@ export function UnitPage() {
         </dl>
       </section>
 
+      {/* TG-376: a unit going back to its seller says why and how, with the step that sends it. */}
+      {staff && item.currentState === 'RETURN_TO_SELLER' && <SendHomePanel itemId={id} onDone={reload} />}
+
       <section className="c-card unit__card" aria-labelledby="unit-where">
         <h2 id="unit-where">Where this unit is</h2>
         <p className="tg-muted unit__blurb">
@@ -177,7 +182,8 @@ export function UnitPage() {
           {BENCH_STATES.includes(item.currentState) && (
             <AssignTechnician itemId={id} assignedTo={item.assignedTechnicianUserId} onDone={reload} />
           )}
-          <NextActions itemId={id} currentState={item.currentState} nextLegalStates={d.nextLegalStates} onDone={reload} />
+          <NextActions itemId={id} currentState={item.currentState} nextLegalStates={d.nextLegalStates} onDone={reload}
+            suppressEmptyNote={staff && item.currentState === 'RETURN_TO_SELLER'} />
           {staff && line && (
             <Link className="c-btn" to={`/admin/fulfilment/${line.id}`}>Open the order {line.orderNumber ?? ''}</Link>
           )}
@@ -406,5 +412,38 @@ function SellerCard({ seller, sellerId, state, submissionId }: { seller: StaffUs
         { label: 'Submission', value: <span className="tg-mono">{submissionId.slice(0, 8)}</span>, wide: true },
       ]} />
     </Card>
+  )
+}
+
+/** TG-376: why this unit is going home, and the next step: pack and ship it, or mark it delivered. */
+function SendHomePanel({ itemId, onDone }: { itemId: string; onDone: () => void }) {
+  const list = useApi(() => api.sendHomeList(), [itemId])
+  const [open, setOpen] = useState<'ship' | 'delivered' | null>(null)
+  const row = (list.data ?? []).find((r) => r.itemId === itemId)
+  if (!row) return null
+  const done = () => { list.reload(); onDone() }
+  const who = row.fromState === 'LISTED' || row.fromState === 'UNSOLD_REVIEW' ? 'The seller took this off sale' : sendHomeWhy(row.fromState)
+  return (
+    <div className="unit__notice">
+      <StatusNotice tone="warn" icon="↩" action={row.leg
+        ? <button className="tg-button tg-button--primary" onClick={() => setOpen('delivered')}>Mark delivered</button>
+        : <button className="tg-button tg-button--primary" onClick={() => setOpen('ship')}>Send it home</button>}>
+        {row.leg ? (
+          <>
+            <p><strong>On its way back to the seller.</strong> {courierName(row.leg.courierCode)} · tracking <span className="tg-mono">{row.leg.trackingNumber}</span>{row.leg.dispatchedAt ? ` · sent ${dateOnly(row.leg.dispatchedAt)}` : ''}</p>
+            <p className="tg-muted">Mark it delivered once the courier shows it delivered; that ends our custody.</p>
+          </>
+        ) : (
+          <>
+            <p><strong>{who}{row.since ? `, ${relative(row.since)}` : ''}.</strong>{row.note ? <> Note: “{row.note}”.</> : null}</p>
+            <p className="tg-muted">
+              Pack it{row.binCode ? ` from bin ${row.binCode}` : ''} and send it to {row.address ? `${row.address.name ?? row.sellerName}, ${[row.address.city, row.address.pincode].filter(Boolean).join(' ')}` : `${row.sellerName ?? 'the seller'} (no address on file: call them first)`}.
+            </p>
+          </>
+        )}
+      </StatusNotice>
+      {open === 'ship' && <SendHomeDialog row={row} onClose={() => setOpen(null)} onDone={done} />}
+      {open === 'delivered' && <SendHomeDeliveredDialog row={row} onClose={() => setOpen(null)} onDone={done} />}
+    </div>
   )
 }
