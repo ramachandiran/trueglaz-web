@@ -73,6 +73,9 @@ type NavItem = {
  * stock with the money it turns into, and the system's own records.
  */
 function sections(staff: boolean, admin: boolean, n: (key: string) => number, unread: number) {
+  // A technician's only part in Buyer orders is the bench check of a returned
+  // unit (TG-169), so that is what their entry is called and counts (TG-374).
+  const bench = !staff && !admin
   return [
     {
       label: 'Overview',
@@ -87,7 +90,9 @@ function sections(staff: boolean, admin: boolean, n: (key: string) => number, un
         // Each count is the one the page opens on, so the badge and the first
         // tab you see always say the same number.
         { to: '/admin/operations', label: 'Seller intake', hint: 'Gear coming in, until it is on sale', icon: ICONS.operations, count: n('submissions') },
-        { to: '/admin/orders', also: ['/admin/returns', '/admin/fulfilment'], label: 'Buyer orders', hint: 'From payment to a closed sale', icon: ICONS.fulfilment, count: n('to_dispatch') + n('returns_new'), hot: n('returns_new') > 0 },
+        bench
+          ? { to: '/admin/orders', also: ['/admin/returns'], label: 'Returns', hint: 'Returned units to check', icon: ICONS.fulfilment, count: n('returns_bench') }
+          : { to: '/admin/orders', also: ['/admin/returns', '/admin/fulfilment'], label: 'Buyer orders', hint: 'From payment to a closed sale', icon: ICONS.fulfilment, count: n('to_dispatch') + n('returns_new'), hot: n('returns_new') > 0 },
         staff && { to: '/admin/people', label: 'People', icon: ICONS.people, count: n('selling') },
       ].filter(Boolean) as NavItem[],
     },
@@ -117,7 +122,8 @@ function sections(staff: boolean, admin: boolean, n: (key: string) => number, un
 }
 
 /** The current section's name, for a screen that does not name itself. */
-function titleFor(pathname: string): string {
+function titleFor(pathname: string, bench = false): string {
+  if (bench && (pathname.startsWith('/admin/orders') || pathname.startsWith('/admin/returns'))) return 'Returns'
   const map: [string, string][] = [
     ['/admin/inventory', 'Inventory'], ['/admin/units', 'Inventory'], ['/admin/operations/inspect', 'Inspection'], ['/admin/operations', 'Seller intake'], ['/admin/requests', 'Buyer requests'], ['/admin/returns', 'Buyer orders'],
     ['/admin/orders', 'Buyer orders'], ['/admin/fulfilment', 'Buyer orders'], ['/admin/notifications', 'Notifications'], ['/admin/insurance', 'Insurance desk'], ['/admin/people', 'People'], ['/admin/money', 'Money'],
@@ -154,7 +160,8 @@ export function StaffShell() {
   const { pathname } = useLocation()
   const staff = isStaff(session)
   const admin = isAdmin(session)
-  const home = useStaffHome(staff || admin)
+  // Technicians too (TG-374): their Returns count is in it. The API gives each role only its own figures.
+  const home = useStaffHome(staff || admin || isTechnician(session))
   // The menu counts follow you round the console: re-read (from the shared,
   // half-minute answer) whenever the screen changes.
   const reloadHome = home.reload
@@ -229,7 +236,7 @@ export function StaffShell() {
   useEscape(() => setDrawer(false), drawer)
 
   const n = (key: string) => home.data?.actions.find((a) => a.key === key)?.count ?? 0
-  const section = titleFor(pathname)
+  const section = titleFor(pathname, !staff && !admin)
   const urgent = home.data?.actions.find((a) => a.tone === 'urgent' && a.count > 0 && (admin || !a.href.includes('/money')))
   const toggleGroup = (label: string) =>
     setClosedGroups((g) => (g.includes(label) ? g.filter((x) => x !== label) : [...g, label]))

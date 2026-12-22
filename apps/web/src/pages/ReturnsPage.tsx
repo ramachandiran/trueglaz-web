@@ -20,6 +20,7 @@ import { COURIER_CHOICES, courierName } from '../components/couriers'
 import { useOrderTabs } from '../components/orderFlow'
 import './OpsPage.css'
 import './FulfilmentPage.css'
+import { usePageTitle } from '../state/usePageTitle'
 
 const REASON_LABELS: Record<string, string> = {
   not_as_described: 'Not as described',
@@ -54,6 +55,8 @@ export function ReturnsPage() {
   // A technician's only part in a return is the bench check (TG-169), so that
   // is all they see; staff and admins keep every stage.
   const benchOnly = tech && !staff
+  // The route's tab title is staff's (Buyer orders); a technician's is Returns, as their sidebar says (TG-374).
+  usePageTitle(benchOnly ? 'Returns · Console' : null)
   const [tabParam, setTabParam] = useQueryState('stage', benchOnly ? 'received' : 'requested')
   const tab = tabParam as Tab
   const setTab = (t: Tab) => setTabParam(t)
@@ -127,8 +130,9 @@ export function ReturnsPage() {
     const r = rows.find((x) => x.orderLineId === lineId)
     const crumbs = [
       { label: 'Control room', to: '/admin' },
-      // Returns is a tab of Buyer orders, which is what the sidebar and the tab title say (TG-337).
-      { label: 'Buyer orders', to: r ? `/admin/orders?tab=returns&stage=${SETTLED.includes(r.case.state) ? 'settled' : r.case.state}` : '/admin/orders?tab=returns' },
+      // Returns is a tab of Buyer orders, which is what the sidebar and the tab title say (TG-337);
+      // a technician's sidebar calls it Returns (TG-374).
+      { label: benchOnly ? 'Returns' : 'Buyer orders', to: r ? `/admin/orders?tab=returns&stage=${SETTLED.includes(r.case.state) ? 'settled' : r.case.state}` : '/admin/orders?tab=returns' },
       { label: r ? `Order ${r.orderNumber}` : 'Return' },
     ]
     if (all.loading && !all.data) return <><PageCrumbs crumbs={crumbs} named /><Loading label="Loading the return" /></>
@@ -226,9 +230,11 @@ export function ReturnsPage() {
   return (
     <>
       <QueueScreen
-        title="Buyer orders"
-        subtitle="Every order from payment to a closed sale, including returns and cancellations. A return runs from the buyer’s request to the refund, with the unboxing video and a full history."
-        tabs={orderTabs}
+        title={benchOnly ? 'Returns' : 'Buyer orders'}
+        subtitle={benchOnly
+          ? 'Units buyers sent back. Check each is the same unit, in the condition it left in, with what it left with. Staff then decide the refund.'
+          : 'Every order from payment to a closed sale, including returns and cancellations. A return runs from the buyer’s request to the refund, with the unboxing video and a full history.'}
+        tabs={benchOnly ? [] : orderTabs}
         active="returns"
         onTab={(k) => nav(`/admin/orders?tab=${k}`)}
         subTabs={{ label: 'Return stage', tabs: visible.map((s) => ({ key: s.key, label: s.label, count: inState(s.key).length })), active: tab,
@@ -247,8 +253,8 @@ export function ReturnsPage() {
         page={p}
         pages={pages}
         onPage={setPage}
-        crumbs={[{ label: 'Control room', to: '/admin' }, { label: 'Buyer orders' }]}
-        headActions={<ExportButton shown={filtered.length} total={inTab.length} onExport={() => exportReturns(ordered, tab)} />}
+        crumbs={benchOnly ? undefined : [{ label: 'Control room', to: '/admin' }, { label: 'Buyer orders' }]}
+        headActions={benchOnly ? undefined : <ExportButton shown={filtered.length} total={inTab.length} onExport={() => exportReturns(ordered, tab)} />}
         summary={(
           <>
             {error && <p className="ops__error" role="alert">{error}</p>}
