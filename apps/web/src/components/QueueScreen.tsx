@@ -110,7 +110,8 @@ export function QueueScreen({
         <div className="q__toolbar c-tbar">
           {/* The counts are the point of a tab row on a work screen: an empty
               queue should read as empty before it is opened, not after. */}
-          <nav className="c-tabs" aria-label={`${title} views`}>
+          {/* No row for a single view (a technician's Returns, TG-374). */}
+          {tabs.length > 0 && <nav className="c-tabs" aria-label={`${title} views`}>
             {tabs.map((t) => (
               <button
                 key={t.key}
@@ -123,7 +124,7 @@ export function QueueScreen({
                 <span className="c-tabs__n">{t.count}</span>
               </button>
             ))}
-          </nav>
+          </nav>}
           <label className="c-tbar__search q__search-box">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5" /></svg>
             <input

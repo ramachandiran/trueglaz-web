@@ -72,6 +72,30 @@ export function Comment({ value, onChange, label, placeholder, required, min = 3
   )
 }
 
+/**
+ * Takes a closed inspection back to the bench (TG-373): for the technician who
+ * closed it and missed something, until staff confirm the grade.
+ */
+export function ReopenDialog({ reportId, name, sku, grade, onClose, onDone }: {
+  reportId: string; name: string; sku: string; grade: string; onClose: () => void; onDone?: () => void
+}) {
+  const [note, setNote] = useState('')
+  return (
+    <ActionDialog title={`Reopen the inspection of ${name}?`} confirmLabel="Reopen inspection"
+      run={() => api.reopenInspection(reportId, note.trim())} onClose={onClose} onDone={onDone}>
+      <Facts rows={[['Unit', sku], ['Your grade', grade]]} />
+      <Field label="What do you need to change?" hint="Optional. Kept with the record.">
+        <textarea className="tg-input opsd__text" rows={3} maxLength={300} value={note}
+          placeholder="e.g. Missed a scratch on the rear element" onChange={(e) => setNote(e.target.value)} />
+      </Field>
+      <p className="opsd__hint">
+        It leaves Waiting for listing and goes back to In inspection. Staff cannot confirm the grade until you
+        close it again. Your answers, defects, photos and grade stay.
+      </p>
+    </ActionDialog>
+  )
+}
+
 const digits = (s: string) => {
   const d = s.replace(/\D/g, '')
   return d.length === 12 && d.startsWith('91') ? d.slice(2) : d
