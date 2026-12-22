@@ -11,7 +11,7 @@ import { QueueScreen } from '../components/QueueScreen'
 import { pageOf, useClearParams, useQueryState } from '../components/useQueryState'
 import { useSort, SortTh, type SortState, type SortValue } from '../components/useSort'
 import { downloadCsv, ExportButton, rupees } from '../components/csv'
-import { ActionDialog, Comment, Facts, Field, ReceiveDialog } from '../components/OpsDialogs'
+import { ActionDialog, Comment, Facts, Field, ReceiveDialog, ReopenDialog } from '../components/OpsDialogs'
 import './OpsPage.css'
 
 // TG-367: a technician works three queues of their own (waiting, progress, closed); staff see the whole bench (inspect).
@@ -1090,7 +1090,10 @@ function PricingTable({ rows, names, reports, techs, sort, reload }: { sort: Sor
 /** A technician's closed inspections (TG-367): the grade they gave, when, and where the unit is now. */
 function ClosedTable({ rows, names, reports, sort }: { sort: SortState<any>; rows: ConsignmentItem[]; names: Map<string, string>; reports: Map<string, BenchReport> }) {
   const navigate = useNavigate()
+  // TG-373: reopen goes straight to the page, which is editable again.
+  const [reopen, setReopen] = useState<{ item: ConsignmentItem; report: BenchReport } | null>(null)
   return (
+    <>
     <table className="q__table">
       <thead>
         <tr>
@@ -1114,6 +1117,9 @@ function ClosedTable({ rows, names, reports, sort }: { sort: SortState<any>; row
               <td onClick={(e) => e.stopPropagation()}>
                 <span className="ops__inline">
                   <Link className="tg-button" to={`/admin/operations/inspect/${i.id}`}>View report</Link>
+                  {r && gradeToConfirm(r) && ['IN_INSPECTION', 'RE_INSPECTION'].includes(i.currentState) && (
+                    <button type="button" className="tg-button" onClick={() => setReopen({ item: i, report: r })}>Reopen</button>
+                  )}
                 </span>
               </td>
             </tr>
@@ -1121,6 +1127,12 @@ function ClosedTable({ rows, names, reports, sort }: { sort: SortState<any>; row
         })}
       </tbody>
     </table>
+    {reopen && (
+      <ReopenDialog reportId={reopen.report.reportId} name={itemTitle(reopen.item, names) ?? reopen.item.internalSku}
+        sku={reopen.item.internalSku} grade={gradeStaffText(reopen.report.proposedGradeCode)}
+        onClose={() => setReopen(null)} onDone={() => navigate(`/admin/operations/inspect/${reopen.item.id}`)} />
+    )}
+    </>
   )
 }
 

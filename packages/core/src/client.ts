@@ -897,6 +897,9 @@ export const api = {
     reportId: string,
     body: { proposedGradeCode: string; overrideReason?: string | null; verifiedShutterCount?: number | null },
   ) => post<InspectionReport>(`/inspections/${reportId}/submit`, body),
+  /** The technician takes a closed inspection back before staff confirm the grade (TG-373). */
+  reopenInspection: (reportId: string, note?: string | null) =>
+    post<InspectionReport>(`/inspections/${reportId}/reopen`, { note: note || null }),
   qc: (
     reportId: string,
     body: { confirm: boolean; finalGradeCode?: string | null; overrideReason?: string | null; outcome: string },

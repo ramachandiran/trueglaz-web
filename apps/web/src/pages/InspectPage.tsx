@@ -6,7 +6,7 @@ import { PhotoUpload } from '../components/PhotoUpload'
 import { ListingPhotos } from '../components/ListingPhotos'
 import { PageHead } from '../components/PageHead'
 import { Icon, ICONS } from '../components/StaffShell'
-import { ActionDialog, Facts } from '../components/OpsDialogs'
+import { ActionDialog, Facts, ReopenDialog } from '../components/OpsDialogs'
 import './OpsPage.css'
 
 type Answer = { valueBoolean?: boolean | null; valueNumeric?: number | null; valueText?: string | null; valueOption?: string | null }
@@ -57,6 +57,8 @@ export function InspectPage() {
   const [suggested, setSuggested] = useState<string | null>(null)
   // TG-367: closing asks first, with what is being handed over.
   const [closing, setClosing] = useState(false)
+  // TG-373: the technician takes a closed one back, until staff confirm the grade.
+  const [reopening, setReopening] = useState(false)
   const media = useApi(() => api.itemMedia(itemId), [itemId])
   // Who holds an open report, for staff watching it (TG-369). Technicians may not read the roster.
   const roster = useApi(() => (isStaff(session) ? api.technicians() : Promise.resolve([])).catch(() => []), [session?.userId])
@@ -259,7 +261,9 @@ export function InspectPage() {
             title={mandatoryMissing.length > 0 ? `${mandatoryMissing.length} required answers left` : detailMissing.length > 0 ? detailWhy : !proposed ? 'Choose a grade first' : undefined}>
             <Icon d={ICONS.check} /> Close inspection
           </button>
-        </> : undefined}
+        </> : submitted && !qcDone && mine ? (
+          <button type="button" className="c-btn" onClick={() => setReopening(true)}>Reopen inspection</button>
+        ) : undefined}
       />
 
       {error && <p className="ops__error" role="alert">{error}</p>}
@@ -275,7 +279,7 @@ export function InspectPage() {
         <p className={`insp__state${qcDone ? ' insp__state--done' : ''}`} role="status">
           {qcDone
             ? <>QC {report.qcState} · final grade <strong>{gradeStaffText(report.finalGradeCode)}</strong>. This report is closed; answers and defects are read-only.</>
-            : <>Inspection closed{report.submittedAt ? ` on ${dateTime(report.submittedAt)}` : ''} · proposed <strong>{gradeStaffText(report.proposedGradeCode)}</strong>. Answers are locked. Waiting for listing: staff confirm the grade, then set the price.</>}
+            : <>Inspection closed{report.submittedAt ? ` on ${dateTime(report.submittedAt)}` : ''} · proposed <strong>{gradeStaffText(report.proposedGradeCode)}</strong>. Answers are locked. Waiting for listing: staff confirm the grade, then set the price.{mine ? ' Missed something? Reopen it until staff confirm the grade.' : ''}</>}
         </p>
       )}
 
@@ -542,6 +546,12 @@ export function InspectPage() {
             </button>
           </span>
         </div>
+      )}
+
+      {reopening && (
+        <ReopenDialog reportId={report.id} name={name} sku={it.internalSku}
+          grade={gradeStaffText(report.proposedGradeCode)}
+          onClose={() => setReopening(false)} onDone={() => { reports.reload(); item.reload() }} />
       )}
 
       {closing && (
