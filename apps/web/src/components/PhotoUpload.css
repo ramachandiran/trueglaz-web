@@ -89,6 +89,16 @@
   cursor: default;
 }
 
+/* What opens the picker (TG-371). */
+.shots__add {
+  justify-self: start;
+}
+
+.shots__add span[aria-hidden] {
+  font-size: var(--tg-text-lg);
+  line-height: 1;
+}
+
 .shots__input {
   position: absolute;
   width: 1px;

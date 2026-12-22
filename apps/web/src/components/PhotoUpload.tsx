@@ -79,11 +79,24 @@ export function PhotoUpload({
         </ul>
       )}
 
+      {/* The input itself is visually hidden (it cannot be styled), so this is
+          the control people see and reach with the keyboard. Without it the
+          picker could not be opened at all (TG-371). */}
+      <button
+        type="button"
+        className="tg-button shots__add"
+        disabled={busy || room <= 0}
+        onClick={() => input.current?.click()}
+      >
+        <span aria-hidden="true">+</span> {busy ? 'Uploading…' : room === 1 ? 'Add a photo' : 'Add photos'}
+      </button>
+
       <input
         ref={input}
         type="file"
         className="shots__input"
-        aria-label="Add photos"
+        tabIndex={-1}
+        aria-hidden="true"
         /* JPEG and PNG only, and stated rather than left to `image/*`: on iOS
            an unrestricted picker hands over HEIC, which we cannot read, while
            naming the types here makes the phone convert on the way out. */
