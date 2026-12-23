@@ -99,7 +99,8 @@ function SellerDashboard({ navigation, insets }: { navigation: any; insets: { to
   const [scrolled, setScrolled] = useState(false)
   const large = useLargeText()
   const home = useApi(() => api.sellerHome(), [])
-  // TG-225: a seller with no PAN on file keeps selling; payouts wait for it.
+  // TG-225: a seller with no PAN on file keeps selling; payouts wait for it. One that staff
+  // turned down stops new items and accepting a price until it is uploaded again (TG-410).
   const pan = useApi(() => api.pan(), [])
   const panMissing = pan.data ? pan.data.status === 'none' || pan.data.status === 'rejected' : false
   const items = useApi(() => api.myItems(), [])
@@ -203,12 +204,12 @@ function SellerDashboard({ navigation, insets }: { navigation: any; insets: { to
 
       {panMissing && (
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('AddPan')}
-          accessibilityLabel={`${pan.data?.status === 'rejected' ? 'Please upload your PAN card again' : 'Add your PAN card'}. Payouts wait until you add it.`}
+          accessibilityLabel={`${pan.data?.status === 'rejected' ? 'Please upload your PAN card again' : 'Add your PAN card'}. ${pan.data?.status === 'rejected' ? 'You cannot send in items or accept a price until you do.' : 'Payouts wait until you add it.'}`}
           style={{ backgroundColor: t.colors.warnSoft, borderWidth: 1, borderColor: t.colors.warn, borderRadius: 16, padding: 14, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
           <Ionicons name="card-outline" size={24} color={t.colors.warn} />
           <View style={{ flex: 1, gap: 2 }}>
             <Txt style={{ color: t.colors.text, fontWeight: t.weight.bold as never }}>{pan.data?.status === 'rejected' ? 'Please upload your PAN card again' : 'Add your PAN card'}</Txt>
-            <Muted size={t.size.xs}>{pan.data?.status === 'rejected' && pan.data.rejectedReason ? `${pan.data.rejectedReason} Payouts wait until then.` : 'We report tax on what you earn against your PAN. Payouts wait until you add it.'}</Muted>
+            <Muted size={t.size.xs}>{pan.data?.status === 'rejected' ? `${pan.data.rejectedReason ?? ''} You cannot send in items or accept a price until then, and payouts wait.`.trim() : 'We report tax on what you earn against your PAN. Payouts wait until you add it.'}</Muted>
           </View>
           <Ionicons name="chevron-forward" size={18} color={t.colors.textMuted} />
         </Pressable>

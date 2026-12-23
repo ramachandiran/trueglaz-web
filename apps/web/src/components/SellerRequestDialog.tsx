@@ -22,9 +22,9 @@ const KINDS: Record<SellerRequestKind, {
 }> = {
   pan: {
     title: (n) => `Ask ${n} for a new PAN upload`, landing: 'Profile → PAN card', heading: 'Please upload your PAN card again',
-    preview: 'Tap to upload it again. Payouts wait until then.',
+    preview: 'Tap to upload it again. Until then you cannot send in items or accept a price, and payouts wait.',
     reasons: PAN_REUPLOAD_REASONS.map((r) => ({ ...r, text: PAN_TEXT[r.code] ?? '' })),
-    effects: ['Payouts wait until the new card is uploaded and approved.'],
+    effects: ['They cannot send in items or accept a price until the new card is uploaded.', 'Payouts wait until it is uploaded and approved.'],
   },
   kyc: {
     title: (n) => `Ask ${n} to redo the identity check`, landing: 'Profile → Identity check', heading: 'Please redo your identity check',

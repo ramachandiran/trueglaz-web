@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { api, ApiError, money, useCounterOffer, type SellerApprovalView } from '@trueglaz/core'
+import { Link } from 'react-router-dom'
+import { api, ApiError, money, useApi, useCounterOffer, type SellerApprovalView } from '@trueglaz/core'
 import { GradeText } from './ui'
 import './SellerPriceDecision.css'
 
@@ -16,6 +17,9 @@ export function SellerPriceDecision({ a, onDone }: { a: SellerApprovalView; onDo
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const counter = useCounterOffer(a)
+  // Staff turned the PAN down: only declining is open until it is uploaded again (TG-410).
+  const pan = useApi(() => api.pan(), [])
+  const panBlocked = pan.data?.status === 'rejected'
   // Declining sends the unit home, and return shipping and handling are
   // charged — too much to commit to on one stray tap.
   const [confirmDecline, setConfirmDecline] = useState(false)
@@ -50,10 +54,16 @@ export function SellerPriceDecision({ a, onDone }: { a: SellerApprovalView; onDo
         These figures are locked in — changing our fee table later cannot alter them.
       </p>
 
+      {panBlocked && (
+        <p className="spd__pan" role="status">
+          <strong>Upload your PAN card again to accept or counter.</strong>{' '}
+          {pan.data?.rejectedReason} <Link to="/profile#pan">Upload PAN card</Link>
+        </p>
+      )}
       {error && <p className="spd__error" role="alert">{error}</p>}
 
       <div className="spd__decide">
-        <button className="tg-button tg-button--primary" disabled={busy} onClick={() => decide('accepted')}>
+        <button className="tg-button tg-button--primary" disabled={busy || panBlocked} onClick={() => decide('accepted')}>
           Accept and list
         </button>
 
@@ -66,12 +76,13 @@ export function SellerPriceDecision({ a, onDone }: { a: SellerApprovalView; onDo
               aria-label="Your price in rupees"
               aria-describedby={`spd-counter-${id}`}
               aria-invalid={counter.amount !== null && !counter.allowed ? true : undefined}
+              disabled={panBlocked}
               value={counter.text}
               onChange={(e) => counter.setText(e.target.value)}
             />
             <button
               className="tg-button"
-              disabled={busy || !counter.allowed}
+              disabled={busy || panBlocked || !counter.allowed}
               onClick={() => counter.amount && decide('countered', counter.amount)}
             >
               Counter once

@@ -200,7 +200,7 @@ export function StaffUsersPage() {
 }
 
 const ASK_KINDS: { kind: SellerRequestKind; label: string; reasons: { code: string; label: string }[]; effect: string }[] = [
-  { kind: 'pan', label: 'A new PAN upload', reasons: PAN_REUPLOAD_REASONS, effect: 'Their payouts wait until the new card is uploaded and approved.' },
+  { kind: 'pan', label: 'A new PAN upload', reasons: PAN_REUPLOAD_REASONS, effect: 'They cannot send in items or accept a price until the new card is uploaded. Payouts wait until it is approved.' },
   { kind: 'kyc', label: 'To redo the identity check', reasons: KYC_REDO_REASONS, effect: 'They cannot send in new items, and their payouts wait, until they redo it.' },
   { kind: 'payout_account', label: 'To update the payout account', reasons: PAYOUT_UPDATE_REASONS, effect: 'Their payouts wait until a new account is added and verified.' },
 ]

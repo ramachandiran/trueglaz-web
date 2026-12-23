@@ -166,7 +166,7 @@ function RequestNote({ requests, kind }: { requests: SellerRequestView[]; kind: 
   return (
     <div className="panprof__ask" role="alert">
       <strong>{REQUEST_HEADING[kind]}</strong>
-      <p>Our team said: “{r.message}” Payouts wait until then.</p>
+      <p>Our team said: “{r.message}” {r.kind === 'pan' ? 'Until then you cannot send in items or accept a price, and payouts wait.' : 'Payouts wait until then.'}</p>
     </div>
   )
 }
@@ -318,6 +318,7 @@ function PanSection({ pan, defaultName }: { pan: ReturnType<typeof useApi<PanVie
         <div className="panprof__ask" role="alert">
           <strong>Please upload your PAN card again</strong>
           {v.rejectedReason && <p>Our team said: “{v.rejectedReason}”</p>}
+          <p>Until then you cannot send in items or accept a price, and payouts wait.</p>
         </div>
       )}
       {v.status !== 'none' && (

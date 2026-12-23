@@ -47,6 +47,7 @@ export function AddPanScreen({ navigation }: { navigation: any }) {
             <View style={{ backgroundColor: t.colors.warnSoft, borderRadius: t.radius.md, padding: t.space.x3, gap: 4 }}>
               <Txt style={{ color: t.colors.text, fontWeight: t.weight.bold as never }}>Our team asked for a new upload</Txt>
               <Txt style={{ color: t.colors.text, fontSize: t.size.sm }}>{p.rejectedReason ?? 'Please upload a clear photo of the front of the card.'}</Txt>
+              <Txt style={{ color: t.colors.text, fontSize: t.size.sm }}>Until then you cannot send in items or accept a price, and payouts wait.</Txt>
             </View>
           )}
           <Fact label="PAN" value={p.masked ?? '—'} mono />

@@ -96,7 +96,9 @@ export function SellPage() {
               <div className="panbanner__head">
                 <div>
                   <strong>{pan.data?.status === 'rejected' ? 'Please add your PAN card again' : 'Add your PAN card'}</strong>
-                  <p>We report tax on what you earn against your PAN. Payouts wait until you add it.</p>
+                  <p>{pan.data?.status === 'rejected'
+                    ? 'You cannot send in items or accept a price until you upload it again. Payouts wait too.'
+                    : 'We report tax on what you earn against your PAN. Payouts wait until you add it.'}</p>
                 </div>
                 {!panOpen && <button className="tg-button tg-button--primary" onClick={() => setPanOpen(true)}>Add PAN</button>}
               </div>
@@ -130,7 +132,7 @@ export function SellPage() {
           </nav>
 
           {tab === 'items' && <MyItems />}
-          {tab === 'approvals' && <Approvals state={approvals} />}
+          {tab === 'approvals' && <Approvals key={pan.data?.status} state={approvals} />}
           {tab === 'payouts' && <Payouts />}
         </section>
       </div>

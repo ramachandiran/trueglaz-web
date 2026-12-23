@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, ApiError, singularCategory, useApi, useSession } from '@trueglaz/core'
 import { ModelPicker } from '../components/ModelPicker'
 import { PhotoPicker } from '../components/PhotoPicker'
@@ -14,12 +14,29 @@ import './SellPage.css'
 export function NewSubmissionPage() {
   const { session } = useSession()
   const home = useApi(() => api.sellerHome(), [])
-  if (home.data?.status.canSell) return <ConsignForm />
+  if (home.data?.status.canSell) return home.data.status.panStatus === 'rejected' ? <PanFirst /> : <ConsignForm />
   if (home.data) {
     return <Setup d={home.data} first={(session?.displayName ?? '').split(' ')[0]} note="You can send in an item once your account is approved for selling. Here is what is left to do." />
   }
   if (home.error) return <ErrorNote error={home.error} onRetry={home.reload} />
   return <Loading label="Opening the form" />
+}
+
+/** Staff turned the PAN down: nothing new can be sent in until it is uploaded again (TG-410). */
+function PanFirst() {
+  const pan = useApi(() => api.pan(), [])
+  return (
+    <div className="consign">
+      <h1 className="sell__title">Upload your PAN card again first</h1>
+      <section className="tg-card sell__panel">
+        {pan.data?.rejectedReason && <p>Our team said: “{pan.data.rejectedReason}”</p>}
+        <p className="tg-muted">
+          You can send in an item as soon as the new card is uploaded. Items already with us or on sale carry on as they are.
+        </p>
+        <p><Link className="tg-button tg-button--primary" to="/profile#pan">Upload PAN card</Link></p>
+      </section>
+    </div>
+  )
 }
 
 /**
