@@ -75,6 +75,9 @@ export function Field({ label, hint, style, onFocus, oneParagraph, fieldRef, onC
         onFocus={(e) => { reveal?.(input.current as never); onFocus?.(e) }}
         placeholderTextColor={t.colors.textMuted}
         maxFontSizeMultiplier={MAX_FONT_SCALE}
+        // The label above is separate text, so a screen reader needs it here as well (TG-400).
+        accessibilityLabel={label}
+        accessibilityHint={hint}
         style={[
           {
             color: t.colors.text, fontFamily: mobileFontFamily.regular, fontSize: t.size.md,

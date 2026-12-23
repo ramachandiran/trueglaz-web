@@ -5,6 +5,8 @@
 .sl__eyebrow { margin: 0 0 2px; font-size: var(--tg-text-xs); text-transform: uppercase; letter-spacing: 0.09em; color: var(--tg-accent-text); font-weight: var(--tg-weight-bold); }
 .sl__title { margin: 0; font-size: var(--tg-text-xl); letter-spacing: -0.01em; line-height: 1.2; }
 .sl__sub { margin: 6px 0 0; color: var(--tg-text-muted); max-width: 60ch; }
+/* Said above the steps when the person asked to send in an item (TG-396). */
+.sl__need { margin: var(--tg-space-3) 0 0; padding: var(--tg-space-3); border-radius: var(--tg-radius-md); background: var(--tg-accent-soft); font-weight: var(--tg-weight-medium); }
 .sl__go { display: flex; gap: var(--tg-space-2); flex-wrap: wrap; }
 .sl__go .tg-button { text-decoration: none; }
 .sl__h2 { margin: 0 0 var(--tg-space-3); font-size: var(--tg-text-xs); text-transform: uppercase; letter-spacing: 0.08em; color: var(--tg-text-muted); font-weight: var(--tg-weight-bold); }

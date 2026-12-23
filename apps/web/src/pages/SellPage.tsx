@@ -160,13 +160,14 @@ function SellGate({
     return <div className="sell sell--gate"><div className="sellgate"><Loading label="Loading your selling status" /></div></div>
   }
 
+  // The same four steps, in the same order, as the seller's home page and the app (TG-406).
   const steps = [
-    { key: 'verify', label: 'Verify identity' },
-    { key: 'pan', label: 'Add PAN' },
-    { key: 'review', label: 'TrueGlaz reviews' },
-    { key: 'consign', label: 'Consign your gear' },
+    { key: 'who', label: 'Identity and PAN' },
+    { key: 'review', label: 'TrueGlaz approves' },
+    { key: 'payout', label: 'Payout account' },
+    { key: 'consign', label: 'First item' },
   ]
-  const activeIndex = phase === 'identity' ? 0 : phase === 'pan' ? 1 : 2 // declined also sits at review
+  const activeIndex = phase === 'identity' || phase === 'pan' ? 0 : 1 // declined also sits at review
 
   return (
     <div className="sell sell--gate">
@@ -174,7 +175,7 @@ function SellGate({
         <div className="tg-card sellgate__hero">
           {phase === 'identity' && (
             <>
-              <span className="tg-badge tg-badge--accent sellgate__badge">Step 1 of 3 to start selling</span>
+              <span className="tg-badge tg-badge--accent sellgate__badge">Step 1 of 4 · Identity</span>
               <h1 className="sellgate__title">Verify your identity to start selling</h1>
               <p className="tg-muted sellgate__lede">
                 We take custody of your gear and send you the money when it sells, so we confirm who we’re dealing with first.
@@ -188,7 +189,7 @@ function SellGate({
 
           {phase === 'pan' && (
             <>
-              <span className="tg-badge tg-badge--accent sellgate__badge">Step 2 of 3 to start selling</span>
+              <span className="tg-badge tg-badge--accent sellgate__badge">Step 1 of 4 · PAN</span>
               <h1 className="sellgate__title">Add your PAN card</h1>
               <p className="tg-muted sellgate__lede">
                 We need your PAN to report tax on what you earn from sales, as the law requires. You do this once.
@@ -237,7 +238,7 @@ function SellGate({
 
         <ol className="sellgate__steps" aria-label="How selling works">
           {steps.map((s, i) => {
-            const state = phase === 'declined' && i === 2 ? 'error'
+            const state = phase === 'declined' && i === 1 ? 'error'
               : i < activeIndex ? 'done'
                 : i === activeIndex ? 'current'
                   : 'upcoming'

@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { FormScroll } from '../components/FormScroll'
 import { confirm, notify } from '../components/Confirm'
 import { Switch, View } from 'react-native'
-import { api, useApi, type Address } from '@trueglaz/core'
+import { addressProblem, api, INDIAN_STATES, useApi, type Address } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
 import { Button, Field } from '../components/form'
+import { SelectField } from '../components/SelectField'
 import { Badge, Card, Muted, SectionTitle } from '../components/ui'
 import { EmptyState, LoadError, SkeletonList } from '../components/States'
 
@@ -83,10 +84,9 @@ function AddressForm({ firstOne, onDone, onCancel }: { firstOne: boolean; onDone
   const [error, setError] = useState<string | null>(null)
 
   const save = async () => {
-    if (!recipientName.trim()) { setError("Who is this addressed to?"); return }
-    if (!line1.trim()) { setError('Add the street address.'); return }
-    if (!city.trim()) { setError('Which city?'); return }
-    if (pincode.replace(/\D/g, '').length !== 6) { setError('A pincode is 6 digits.'); return }
+    // The same rules as the website and the server (TG-388).
+    const problem = addressProblem({ label, recipientName, line1, line2, city, state: stateName, pincode, phone })
+    if (problem) { setError(problem); return }
     setError(null); setBusy(true)
     try {
       await api.addAddress({
@@ -96,7 +96,7 @@ function AddressForm({ firstOne, onDone, onCancel }: { firstOne: boolean; onDone
         line2: line2.trim() || null,
         city: city.trim(),
         state: stateName.trim(),
-        pincode: pincode.replace(/\D/g, ''),
+        pincode: pincode.replace(/\s/g, ''),
         phone: phone.trim() || null,
         isDefault,
       })
@@ -113,7 +113,7 @@ function AddressForm({ firstOne, onDone, onCancel }: { firstOne: boolean; onDone
       <Field label="Address line 2 (optional)" value={line2} onChangeText={setLine2} placeholder="Area, landmark" />
       <View style={{ flexDirection: 'row', gap: t.space.x2 }}>
         <View style={{ flex: 1 }}><Field label="City" value={city} onChangeText={setCity} /></View>
-        <View style={{ flex: 1 }}><Field label="State" value={stateName} onChangeText={setStateName} /></View>
+        <View style={{ flex: 1 }}><SelectField label="State" value={stateName || null} options={INDIAN_STATES.map((s) => ({ value: s, label: s }))} onChange={setStateName} /></View>
       </View>
       <View style={{ flexDirection: 'row', gap: t.space.x2 }}>
         <View style={{ flex: 1 }}><Field label="Pincode" value={pincode} onChangeText={setPincode} keyboardType="number-pad" /></View>

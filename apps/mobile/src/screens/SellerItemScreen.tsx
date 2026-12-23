@@ -6,7 +6,7 @@ import type * as ImagePicker from 'expo-image-picker'
 import { pickPhotos, type PhotoSource } from '../media/pickPhotos'
 import { PhotoTile, type UploadStatus } from '../components/PhotoUpload'
 import {
-  api, courierName, dateOnly, dateTime, gradeText, HAPPY_PATH, money, OFF_PATH_TERMINALS, saleChip, saleSteps, STATE_LABELS, useApi, useCounterOffer,
+  api, courierName, dateOnly, dateTime, gradeText, HAPPY_PATH, money, istDay, OFF_PATH_TERMINALS, parcelWeightProblem, saleChip, saleSteps, STATE_LABELS, useApi, useCounterOffer,
   type Address, type ItemSale, type ItemStateTransition, type PriceCutView, type SaleAction, type SellerApprovalView, type ShipmentLeg,
 } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
@@ -157,6 +157,21 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
     </ScrollView>
   )
 
+  // On an unsent item each photo can still be taken off (TG-395).
+  const removePhoto = async (mediaId: string) => {
+    if (!(await confirm({ title: 'Remove this photo?', message: 'It comes off this item. The rest of the item stays as it is.', confirmLabel: 'Remove', destructive: true }))) return
+    setBusy('photo'); setError(null)
+    try { await api.removeSubmissionPhoto(id, mediaId); photos.reload() }
+    catch (e) { setError((e as Error).message) } finally { setBusy(null) }
+  }
+  const draftPhotos = (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.x2 }}>
+      {(photos.data ?? []).map((m, i) => (
+        <PhotoTile key={m.id} uri={sizedUri(m, 200)} removeLabel={`Remove photo ${i + 1}`} onRemove={busy ? undefined : () => removePhoto(m.id)} />
+      ))}
+    </View>
+  )
+
   if (isDraft) {
     const photoCount = photos.data?.length ?? 0
     return (
@@ -209,7 +224,7 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
           </ReviewSection>
 
           <ReviewSection title={`Photos · ${photoCount}`} onEdit={edit}>
-            {photoCount > 0 ? photoStrip : <Muted size={t.size.sm}>None added.</Muted>}
+            {photoCount > 0 ? draftPhotos : <Muted size={t.size.sm}>None added.</Muted>}
           </ReviewSection>
 
           <ReviewSection title="Price" onEdit={edit}>
@@ -435,6 +450,9 @@ function ShipToUs({ submissionId, itemId, onDone }: { submissionId: string; item
   const t = useTheme()
   // Today in India, not in UTC: before 5:30 am the UTC date is still yesterday.
   const today = todayIso()
+  // Nor before the day we approved it, when the label was issued (TG-392).
+  const box = useApi(() => api.submission(submissionId), [submissionId])
+  const approvedOn = box.data?.submission.preApprovedAt ? istDay(box.data.submission.preApprovedAt) : undefined
   const [arrangedBy, setArrangedBy] = useState<Arranged>('third_party')
   const [courierName, setCourierName] = useState('')
   const [consignmentId, setConsignmentId] = useState('')
@@ -458,7 +476,8 @@ function ShipToUs({ submissionId, itemId, onDone }: { submissionId: string; item
       if (!courierName.trim()) { setError('Which courier did you use?'); return }
       if (!consignmentId.trim()) { setError('Enter the consignment / tracking id.'); return }
     }
-    if (weightKg && !(Number(weightKg) > 0)) { setError('Weight must be a positive number.'); return }
+    const heavy = parcelWeightProblem(weightKg)
+    if (heavy) { setError(heavy); return }
     if (!photo) { setError('A photo of the handed-over parcel is required.'); return }
     setError(null); setBusy(true)
     try {
@@ -488,7 +507,7 @@ function ShipToUs({ submissionId, itemId, onDone }: { submissionId: string; item
       <Muted>You're pre-approved. Hand the parcel to a courier, then record it here so we know it's on the way.</Muted>
 
       <View style={{ flexDirection: 'row', gap: t.space.x2 }}>
-        {([['third_party', 'Courier by third party'], ['trueglaz', 'Courier by TG']] as [Arranged, string][]).map(([v, label]) => {
+        {([['third_party', 'Courier by third party'], ['trueglaz', 'Courier by TrueGlaz']] as [Arranged, string][]).map(([v, label]) => {
           const on = arrangedBy === v
           return (
             <Pressable accessibilityRole="radio" accessibilityState={{ checked: !!on }} key={v} onPress={() => { setArrangedBy(v); setError(null) }}
@@ -501,9 +520,9 @@ function ShipToUs({ submissionId, itemId, onDone }: { submissionId: string; item
 
       {arrangedBy === 'third_party' ? (
         <>
-          <Field label="Courier vendor" value={courierName} onChangeText={setCourierName} placeholder="e.g. Blue Dart, DTDC" />
-          <Field label="Consignment id" value={consignmentId} onChangeText={setConsignmentId} placeholder="Tracking number from the courier" autoCapitalize="characters" />
-          <DateField label="Date of shipment" value={shippedDate} onChange={setShippedDate} maximumDate={today} optional />
+          <Field label="Courier vendor" value={courierName} maxLength={80} onChangeText={setCourierName} placeholder="e.g. Blue Dart, DTDC" />
+          <Field label="Consignment id" value={consignmentId} maxLength={80} onChangeText={setConsignmentId} placeholder="Tracking number from the courier" autoCapitalize="characters" />
+          <DateField label="Date of shipment" value={shippedDate} onChange={setShippedDate} minimumDate={approvedOn} maximumDate={today} optional />
         </>
       ) : (
         <Muted size={t.size.xs}>TrueGlaz's courier collects using the label we sent you. We'll mark it on its way.</Muted>

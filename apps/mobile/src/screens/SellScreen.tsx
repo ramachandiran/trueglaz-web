@@ -43,7 +43,7 @@ function SellerGate({ navigation, insets }: { navigation: any; insets: { top: nu
       {(verified || kyc.data?.status === 'in_review') && panMissing ? (
         <StatusHero
           tone="warn"
-          badge="Step 2 of 3"
+          badge="Step 1 of 4 · PAN"
           title="Add your PAN card"
           body="We need your PAN to report tax on what you earn from sales, as the law requires. You do this once."
         >

@@ -151,7 +151,9 @@ export function SignInPage() {
     })
     // Signing in during the 30 days cancelled a deletion (TG-125): show them where it says so.
     if (res.deletionCancelled) { nav('/profile?deletion=cancelled#your-data', { replace: true }); return false }
-    nav(res.user.sellerActivatedAt ? '/' : from, { replace: true })
+    // A saved link wins for sellers too (TG-387). With none, `from` is '/', which already
+    // sends a seller to their selling home.
+    nav(from, { replace: true })
     return false
   }
 

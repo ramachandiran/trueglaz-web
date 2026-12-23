@@ -33,7 +33,7 @@ export function SellerHomePage() {
 type StepState = 'done' | 'on' | 'later'
 
 /** The setup page: the next step is open, the rest wait their turn. */
-function Setup({ d, first }: { d: SellerHome; first: string }) {
+export function Setup({ d, first, note }: { d: SellerHome; first: string; /** Why they are seeing this, when they asked for another page. */ note?: string }) {
   const kyc = d.status.kycStatus
   const pan = d.status.panStatus ?? 'none'
   const idDone = kyc === 'verified'
@@ -49,6 +49,7 @@ function Setup({ d, first }: { d: SellerHome; first: string }) {
         <div>
           <p className="sl__eyebrow">Sell on TrueGlaz</p>
           <h1 className="sl__title">Let’s get you set up{first ? `, ${first}` : ''}</h1>
+          {note && <p className="sl__need" role="status">{note}</p>}
           <p className="sl__sub">Four quick steps, once. After that, sending in a camera or lens takes about two minutes.</p>
           <div className="sl__progress" role="img" aria-label={`${finished} of 4 steps done`}>
             <span className="sl__bar"><i style={{ width: `${Math.max(finished, current === 0 ? 0.4 : 0) * 25}%` }} /></span>

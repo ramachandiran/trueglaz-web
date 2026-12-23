@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { FormScroll } from '../components/FormScroll'
 import { Pressable, View } from 'react-native'
-import { api, dateOnly, useApi, type PayoutAccountView } from '@trueglaz/core'
+import { api, dateOnly, payoutProblem, useApi, type PayoutAccountView } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
 import { OtpBoxes } from '../components/OtpBoxes'
 import { CodeTimer } from '../components/CodeTimer'
@@ -120,10 +120,10 @@ function PayoutForm({ current, onDone, onCancel }: { current: PayoutAccountView 
   const [error, setError] = useState<string | null>(null)
 
   const detailsOk = () => {
-    if (!accountHolderName.trim()) { setError("The account holder's name is required."); return false }
-    if (method === 'upi' && !upiVpa.trim()) { setError('Enter your UPI id (looks like name@bank).'); return false }
-    if (method === 'bank' && ((!accountNumber.trim() && !savedLast4) || !ifsc.trim())) { setError('Enter the account number and IFSC.'); return false }
-    return true
+    // Before the code goes out, so a typo does not cost one (TG-399).
+    const problem = payoutProblem({ method, accountHolderName, upiVpa, accountNumber, ifsc }, !!savedLast4)
+    setError(problem)
+    return !problem
   }
 
   const sendCode = async () => {

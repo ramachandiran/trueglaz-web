@@ -160,6 +160,11 @@ input[type='checkbox'] { accent-color: var(--tg-cta); }
   color: var(--tg-text-muted);
 }
 
+/* What went wrong with a form, next to its button. */
+.tg-error {
+  color: var(--tg-bad);
+}
+
 .tg-mono {
   font-family: var(--tg-font-mono);
   font-size: var(--tg-text-sm);
