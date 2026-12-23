@@ -8,6 +8,7 @@ import { ConsoleTitleContext, invalidateStaffHome, useStaffHome, type ConsoleTit
 import { PageHeadView } from './PageHead'
 import { addBanner, bannerFor, LiveBanners, type LiveBanner } from './LiveBanners'
 import { useLiveLine } from './useLiveLine'
+import { announceStaffNotice } from './staffNotice'
 import { useEscape } from './useEscape'
 import './StaffShell.css'
 import './console.css'
@@ -89,7 +90,7 @@ function sections(staff: boolean, admin: boolean, n: (key: string) => number, un
       items: [
         // Each count is the one the page opens on, so the badge and the first
         // tab you see always say the same number.
-        { to: '/admin/operations', label: 'Seller intake', hint: 'Gear coming in, until it is on sale', icon: ICONS.operations, count: n('submissions') },
+        { to: '/admin/operations', label: 'Seller intake', hint: 'Gear coming in, and going back to sellers', icon: ICONS.operations, count: n('submissions') },
         bench
           ? { to: '/admin/orders', also: ['/admin/returns'], label: 'Returns', hint: 'Returned units to check', icon: ICONS.fulfilment, count: n('returns_bench') }
           : { to: '/admin/orders', also: ['/admin/returns', '/admin/fulfilment'], label: 'Buyer orders', hint: 'From payment to a closed sale', icon: ICONS.fulfilment, count: n('to_dispatch') + n('returns_new'), hot: n('returns_new') > 0 },
@@ -178,6 +179,7 @@ export function StaffShell() {
   const onNotice = useCallback((n: LiveNotice) => {
     setBanners((b) => addBanner(b, bannerFor(n)))
     catchUp()
+    announceStaffNotice(n.code)
     // In another tab or minimised: the browser says so too, if allowed.
     if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
       try {
@@ -190,6 +192,7 @@ export function StaffShell() {
   // up, and team work that arrived while the line was down shows as banners.
   const onReconnect = useCallback((downSince: number) => {
     catchUp()
+    announceStaffNotice(null)
     const since = downSince - 5_000
     api.notifications().then((r) => {
       const missed = r.items.filter((x) => !x.readAt && x.category === 'operations' && x.at && Date.parse(x.at) >= since)

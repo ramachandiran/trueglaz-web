@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import './StatusNotice.css'
 
-/** A short outcome ("Price lowered…") or next step ("Send it home") at the top of a record. */
+/** A short outcome ("Price lowered…") or next step ("Plan return") at the top of a record. */
 export function StatusNotice({ tone = 'good', icon, children, action }: {
   tone?: 'good' | 'warn'; icon?: ReactNode; children: ReactNode; action?: ReactNode
 }) {

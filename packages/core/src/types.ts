@@ -1086,7 +1086,7 @@ export interface ReviewRequest {
 }
 
 /** A price waiting on its seller (TG-365): what was proposed, why they must answer, and when it lapses. */
-/** TG-376: a unit going back to its seller, as the "Send home" tab shows it. */
+/** TG-376: a unit going back to its seller, as the "Return to seller" tab shows it. */
 export interface SendHomeRow {
   itemId: string
   internalSku: string | null
