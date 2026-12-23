@@ -44,6 +44,12 @@ export function KycPanel({ kyc, onChanged }: {
   // they attach to already exists — the API creates the check on first upload.
   const docs = useApi(() => api.myKycDocuments(), [])
 
+  // TG-230: staff asked for a redo; say so, with their reason, rather than "did not pass".
+  // Asked for up here, with the other hooks: below the early returns it blanked the page as soon as the
+  // check went into review (TG-377).
+  const redo = kyc.data?.status === 'rejected' && kyc.data.rejectedReasonCode === 'kyc_redo_requested'
+  const ask = useApi(() => (redo ? api.mySellerRequests() : Promise.resolve([])), [redo])
+
   // Only while there is nothing to show. A reload sets `loading` without
   // clearing `data`, and swapping the form out mid-flow would discard whatever
   // the seller had already typed.
@@ -104,9 +110,6 @@ export function KycPanel({ kyc, onChanged }: {
 
   const rejected = status === 'rejected'
   const expired = status === 'expired'
-  // TG-230: staff asked for a redo; say so, with their reason, rather than "did not pass".
-  const redo = rejected && kyc.data?.rejectedReasonCode === 'kyc_redo_requested'
-  const ask = useApi(() => (redo ? api.mySellerRequests() : Promise.resolve([])), [redo])
   const redoMessage = (ask.data ?? []).find((r) => r.kind === 'kyc')?.message
   // An older API sends no list and still offers only the OTP route.
   const methods = kyc.data?.methods ?? ['aadhaar_otp', 'documents']
@@ -177,7 +180,7 @@ export function KycPanel({ kyc, onChanged }: {
 
         <label className="kyc__field">
           <span className="kyc__label">Date of birth</span>
-          <DateField aria-label="Date of birth" value={form.dob} onChange={(v) => setForm({ ...form, dob: v })} />
+          <DateField aria-label="Date of birth" required value={form.dob} onChange={(v) => setForm({ ...form, dob: v })} />
         </label>
 
         <label className="kyc__field">
@@ -236,11 +239,14 @@ export function KycPanel({ kyc, onChanged }: {
 
       <button
         className="tg-button tg-button--primary"
-        disabled={busy || !form.legalName.trim() || form.idNumber.trim().length < 4 || !ready}
+        disabled={busy || !form.legalName.trim() || !form.dob || form.idNumber.trim().length < 4 || !ready}
         onClick={submit}
       >
         {busy ? 'Submitting…' : rejected || expired ? 'Submit again' : 'Submit for verification'}
       </button>
+
+      {/* TG-383: the 18+ rule needs a date of birth, so say why the button waits for it. */}
+      {!form.dob && <p className="tg-muted kyc__hint">Your date of birth is needed: you must be 18 or over to sell.</p>}
 
       {error && <p className="kyc__error" role="alert">{error}</p>}
       </>

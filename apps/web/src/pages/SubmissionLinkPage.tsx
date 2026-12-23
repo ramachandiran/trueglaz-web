@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, money, useApi } from '@trueglaz/core'
+import { useConfirm } from '../components/ConfirmDialog'
 import { ErrorNote, Loading } from '../components/ui'
+import '../components/PhotoUpload.css'
 import './DetailPage.css'
 
 /**
@@ -76,6 +78,7 @@ export function SubmissionLinkPage() {
             <li key={i.id}>
               <Link to={`/items/${i.id}`}><strong>{i.modelFreeText || i.internalSku}</strong></Link>
               {' · '}{money(i.askingAmountMinor)} asked
+              <DraftPhotos itemId={i.id} />
             </li>
           ))}
         </ul>
@@ -88,5 +91,41 @@ export function SubmissionLinkPage() {
         </div>
       </section>
     </article>
+  )
+}
+
+/** The photos already on an unsent item, each of which can still be taken off (TG-395). */
+function DraftPhotos({ itemId }: { itemId: string }) {
+  const { ask, dialog } = useConfirm()
+  const media = useApi(() => api.itemMedia(itemId), [itemId])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const photos = (media.data ?? []).filter((m) => m.role === 'seller_submission')
+  if (photos.length === 0) return null
+
+  async function remove(mediaId: string) {
+    if (!(await ask({ title: 'Remove this photo?', body: 'It comes off this item. The rest of the item stays as it is.', confirmLabel: 'Remove', destructive: true }))) return
+    setBusy(true); setError(null)
+    try {
+      await api.removeSubmissionPhoto(itemId, mediaId)
+      media.reload()
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not remove it')
+    } finally { setBusy(false) }
+  }
+
+  return (
+    <>
+      {dialog}
+      <ul className="shots__grid" style={{ marginTop: 'var(--tg-space-3)' }} aria-label="Photos of this item">
+        {photos.map((m, n) => (
+          <li key={m.id} className="shots__slot">
+            <img src={m.sizes[320] ?? Object.values(m.sizes)[0] ?? m.url} alt={`Item, ${n + 1} of ${photos.length}`} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+            <button type="button" className="shots__remove" disabled={busy} aria-label={`Remove photo ${n + 1}`} onClick={() => remove(m.id)}>×</button>
+          </li>
+        ))}
+      </ul>
+      {error && <p className="ops__error" role="alert">{error}</p>}
+    </>
   )
 }

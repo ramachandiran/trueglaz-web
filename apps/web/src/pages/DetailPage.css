@@ -48,9 +48,11 @@
   flex-wrap: wrap;
 }
 
+/* Wraps on a phone: four prices on one line pushed the page sideways (TG-397). */
 .detail__figures {
   display: flex;
-  gap: var(--tg-space-5);
+  flex-wrap: wrap;
+  gap: var(--tg-space-3) var(--tg-space-5);
 }
 
 .detail__figure { display: flex; flex-direction: column; }

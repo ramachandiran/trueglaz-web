@@ -2,7 +2,7 @@ import { ConfirmDialog, useConfirm } from '../components/ConfirmDialog'
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import {
-  api, ApiError, dateOnly, dateTime, isOps, panStatusLabel, useApi, useSession, type PanView,
+  addressProblem, api, ApiError, dateOnly, dateTime, INDIAN_STATES, isOps, payoutProblem, panStatusLabel, useApi, useSession, type PanView,
   type Address, type CodeSent, type Profile, type SellerRequestView, type SessionInfo,
 } from '@trueglaz/core'
 import { KycPanel } from '../components/KycPanel'
@@ -447,45 +447,6 @@ const EMPTY_ADDRESS = {
   label: '', recipientName: '', line1: '', line2: '', city: '', state: '', pincode: '', phone: '',
 }
 
-const INDIAN_STATES = [
-  'Andhra Pradesh',
-  'Arunachal Pradesh',
-  'Assam',
-  'Bihar',
-  'Chhattisgarh',
-  'Goa',
-  'Gujarat',
-  'Haryana',
-  'Himachal Pradesh',
-  'Jharkhand',
-  'Karnataka',
-  'Kerala',
-  'Madhya Pradesh',
-  'Maharashtra',
-  'Manipur',
-  'Meghalaya',
-  'Mizoram',
-  'Nagaland',
-  'Odisha',
-  'Punjab',
-  'Rajasthan',
-  'Sikkim',
-  'Tamil Nadu',
-  'Telangana',
-  'Tripura',
-  'Uttar Pradesh',
-  'Uttarakhand',
-  'West Bengal',
-  'Andaman and Nicobar Islands',
-  'Chandigarh',
-  'Dadra and Nagar Haveli and Daman and Diu',
-  'Delhi',
-  'Jammu and Kashmir',
-  'Ladakh',
-  'Lakshadweep',
-  'Puducherry',
-] as const
-
 /** Matches the API's cap (ProfileService.MAX_ADDRESSES). */
 const MAX_ADDRESSES = 10
 
@@ -508,7 +469,10 @@ function Addresses() {
   // The default first, then the rest in the order they were saved.
   const sorted = [...rows].sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
   const formOpen = editing !== null || (!list.loading && rows.length === 0)
-  const validationError = validateAddressForm(form)
+  // What is wrong with the form, shown beside Save once Save has been pressed and kept
+  // up to date after that. It used to disable the button without saying why (TG-389).
+  const [tried, setTried] = useState(false)
+  const problem = tried ? addressProblem(form) : null
 
   async function act(fn: () => Promise<Address[]>) {
     setBusy(true); setError(null)
@@ -520,17 +484,17 @@ function Addresses() {
     } finally { setBusy(false) }
   }
 
-  function close() { setEditing(null); setForm(EMPTY_ADDRESS); setMakeDefault(false); setError(null) }
+  function close() { setTried(false); setEditing(null); setForm(EMPTY_ADDRESS); setMakeDefault(false); setError(null) }
 
   function startAdd() {
-    setError(null)
+    setError(null); setTried(false)
     setForm(EMPTY_ADDRESS)
     setMakeDefault(false)
     setEditing('new')
   }
 
   function startEdit(a: Address) {
-    setError(null)
+    setError(null); setTried(false)
     setEditing(a.id)
     setMakeDefault(a.isDefault)
     setForm({
@@ -546,7 +510,8 @@ function Addresses() {
   }
 
   async function save() {
-    if (validationError) { setError(validationError); return }
+    setTried(true); setError(null)
+    if (addressProblem(form)) return
     const body = {
       ...form,
       label: form.label.trim() || null,
@@ -588,7 +553,7 @@ function Addresses() {
       </p>
 
       {list.loading && <Loading label="Loading addresses" />}
-      {error && <p className="profile__error" role="alert">{error}</p>}
+      {error && !formOpen && <p className="profile__error" role="alert">{error}</p>}
 
       {sorted.length > 0 && (
         <ul className="profile__addresses">
@@ -643,8 +608,9 @@ function Addresses() {
               Use this as my default address
             </label>
           )}
+          {(problem ?? error) && <p className="profile__error" role="alert">{problem ?? error}</p>}
           <div className="profile__actions">
-            <button className="tg-button tg-button--primary" disabled={busy || !!validationError} onClick={save}>
+            <button className="tg-button tg-button--primary" disabled={busy} onClick={save}>
               {busy ? 'Saving…' : editing && editing !== 'new' ? 'Save changes' : 'Save address'}
             </button>
             {rows.length > 0 && <button className="tg-button" onClick={close}>Cancel</button>}
@@ -731,6 +697,9 @@ function BankDetails({ me, onSaved }: { me: Profile; onSaved: () => void }) {
   }
 
   async function requestCode() {
+    // Before the code goes out, so a typo does not cost one (TG-399).
+    const problem = payoutProblem(form, !!savedLast4 && form.method === 'bank')
+    if (problem) { setError(problem); return }
     setBusy(true); setError(null)
     try {
       const res = await api.requestPayoutCode()
@@ -1040,40 +1009,4 @@ function SelectField({
       </select>
     </label>
   )
-}
-
-function validateAddressForm(form: typeof EMPTY_ADDRESS): string | null {
-  if (!form.recipientName.trim() || !form.line1.trim() || !form.city.trim() || !form.state.trim() || !form.pincode.trim()) {
-    return 'Recipient, address line 1, city, state, and PIN code are required.'
-  }
-
-  if (!/^[A-Za-z0-9 .,'&()/-]*$/.test(form.label)) {
-    return 'Label has unsupported special characters.'
-  }
-
-  if (!/^[A-Za-z .'-]+$/.test(form.recipientName.trim())) {
-    return 'Recipient name can only contain letters, spaces, apostrophes, periods, and hyphens.'
-  }
-
-  if (!/^[A-Za-z0-9 ,./#'()-]+$/.test(form.line1.trim())) {
-    return 'Address line 1 has unsupported special characters.'
-  }
-
-  if (form.line2.trim() && !/^[A-Za-z0-9 ,./#'()-]+$/.test(form.line2.trim())) {
-    return 'Address line 2 has unsupported special characters.'
-  }
-
-  if (!/^[A-Za-z .'-]+$/.test(form.city.trim())) {
-    return 'City can only contain letters, spaces, apostrophes, periods, and hyphens.'
-  }
-
-  if (!/^\d{6}$/.test(form.pincode.trim())) {
-    return 'PIN code must be exactly 6 digits.'
-  }
-
-  if (form.phone.trim() && !/^\+?[0-9 ]{10,15}$/.test(form.phone.trim())) {
-    return 'Phone must be 10 to 15 digits, with an optional leading +.'
-  }
-
-  return null
 }

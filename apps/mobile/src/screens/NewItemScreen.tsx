@@ -33,6 +33,8 @@ export function NewItemScreen({ route, navigation }: { route: any; navigation: a
   const editItemId: string | null = route.params?.editItemId ?? null
   const editing = useApi(() => (editItemId ? api.item(editItemId) : Promise.resolve(null)), [editItemId])
   const editPhotos = useApi(() => (editItemId ? api.itemMedia(editItemId) : Promise.resolve([])), [editItemId])
+  // Photos already on the draft count towards the limit too.
+  const onItem = editPhotos.data?.length ?? 0
   const filled = useRef(false)
 
   const categories = useApi(() => api.categories(), [])
@@ -115,11 +117,11 @@ export function NewItemScreen({ route, navigation }: { route: any; navigation: a
   // Camera or library (TG-187): the iPhone library picker has no camera in it.
   const addPhotos = async (source: PhotoSource) => {
     setPhotoError(null)
-    const room = MAX_PHOTOS - photos.length
+    const room = MAX_PHOTOS - photos.length - onItem
     if (room <= 0) return
     const got = await pickPhotos(source, { multiple: true, limit: room })
     if (got.error) { setPhotoError({ text: got.error, settings: got.needsSettings }); return }
-    if (got.assets.length) setPhotos((prev) => [...prev, ...got.assets].slice(0, MAX_PHOTOS))
+    if (got.assets.length) setPhotos((prev) => [...prev, ...got.assets].slice(0, MAX_PHOTOS - onItem))
   }
 
   const save = async () => {
@@ -266,13 +268,13 @@ export function NewItemScreen({ route, navigation }: { route: any; navigation: a
             ))}
           </View>
         )}
-        {photos.length < MAX_PHOTOS ? (
+        {photos.length + onItem < MAX_PHOTOS ? (
           <View style={{ flexDirection: 'row', gap: t.space.x2 }}>
             <PhotoButton icon="camera-outline" label="Take photo" onPress={() => addPhotos('camera')} />
             <PhotoButton icon="images-outline" label="From library" onPress={() => addPhotos('library')} />
           </View>
         ) : <Muted size={t.size.xs}>That's the maximum of {MAX_PHOTOS} photos.</Muted>}
-        {photos.length > 0 && <Muted size={t.size.xs}>{photos.length} of {MAX_PHOTOS} photos added</Muted>}
+        {photos.length > 0 && <Muted size={t.size.xs}>{photos.length + onItem} of {MAX_PHOTOS} photos added</Muted>}
         {photoError && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.x2, flexWrap: 'wrap' }}>
             <Txt style={{ color: t.colors.bad, fontSize: t.size.sm, flexShrink: 1 }}>{photoError.text}</Txt>

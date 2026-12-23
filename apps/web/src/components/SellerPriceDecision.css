@@ -8,7 +8,8 @@
 .spd__fineprint { font-size: var(--tg-text-xs); margin: 0; }
 .spd__decide { display: flex; gap: var(--tg-space-2); flex-wrap: wrap; align-items: center; }
 .spd__counter { display: flex; gap: var(--tg-space-2); flex-wrap: wrap; }
-.spd__counter-input { width: 150px; }
+/* Two classes, so the full width every .tg-input takes does not push the button to a second line. */
+.spd__counter .spd__counter-input { width: 150px; }
 .spd__decline { color: var(--tg-bad); }
 .spd__error { color: var(--tg-bad); font-size: var(--tg-text-sm); margin: 0; }
 

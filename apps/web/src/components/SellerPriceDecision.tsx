@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api, ApiError, money, type SellerApprovalView } from '@trueglaz/core'
+import { api, ApiError, money, useCounterOffer, type SellerApprovalView } from '@trueglaz/core'
 import { GradeText } from './ui'
 import './SellerPriceDecision.css'
 
@@ -15,13 +15,12 @@ import './SellerPriceDecision.css'
 export function SellerPriceDecision({ a, onDone }: { a: SellerApprovalView; onDone: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [counter, setCounter] = useState('')
+  const counter = useCounterOffer(a)
   // Declining sends the unit home, and return shipping and handling are
   // charged — too much to commit to on one stray tap.
   const [confirmDecline, setConfirmDecline] = useState(false)
 
   const id = a.approval.id
-  const typed = Number(counter)
   const canCounter = a.approval.counterRound < 1
 
   async function decide(decision: string, amount?: number) {
@@ -62,16 +61,18 @@ export function SellerPriceDecision({ a, onDone }: { a: SellerApprovalView; onDo
           <div className="spd__counter">
             <input
               className="tg-input spd__counter-input"
-              type="number"
-              min={1}
+              inputMode="numeric"
               placeholder="Your price (₹)"
-              value={counter}
-              onChange={(e) => setCounter(e.target.value)}
+              aria-label="Your price in rupees"
+              aria-describedby={`spd-counter-${id}`}
+              aria-invalid={counter.amount !== null && !counter.allowed ? true : undefined}
+              value={counter.text}
+              onChange={(e) => counter.setText(e.target.value)}
             />
             <button
               className="tg-button"
-              disabled={busy || !typed || typed <= 0}
-              onClick={() => decide('countered', Math.round(typed * 100))}
+              disabled={busy || !counter.allowed}
+              onClick={() => counter.amount && decide('countered', counter.amount)}
             >
               Counter once
             </button>
@@ -94,9 +95,17 @@ export function SellerPriceDecision({ a, onDone }: { a: SellerApprovalView; onDo
       </div>
 
       {canCounter && (
-        <p className="tg-muted spd__fineprint">
-          You get one counter. Declining sends the item back to you.
-        </p>
+        <>
+          <p id={`spd-counter-${id}`} role="status"
+            className={counter.amount !== null && !counter.allowed ? 'spd__error' : 'tg-muted spd__fineprint'}>
+            {counter.quote
+              ? <>If it sells at {money(counter.quote.amount)}, you would receive <strong>{money(counter.quote.net)}</strong>.</>
+              : <>{counter.amount === null && 'To counter: '}{counter.range}</>}
+          </p>
+          <p className="tg-muted spd__fineprint">
+            You get one counter, and it goes on sale at that price straight away. Declining sends the item back to you.
+          </p>
+        </>
       )}
     </article>
   )

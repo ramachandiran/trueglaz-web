@@ -2,6 +2,10 @@ import { api, dateTime, money, useApi } from '@trueglaz/core'
 import { ErrorNote, Loading } from './ui'
 import './ShipmentLegs.css'
 
+const LEG_STATE: Record<string, string> = {
+  label_issued: 'Not sent yet', dispatched: 'On its way', in_transit: 'On its way', delivered: 'Delivered', cancelled: 'Cancelled',
+}
+
 /**
  * Where a unit has physically been.
  *
@@ -31,7 +35,7 @@ export function ShipmentLegs({ itemId }: { itemId: string }) {
             <div className="legs__body">
               <div className="legs__head">
                 <strong>{leg.label}</strong>
-                <span className={`tg-badge ${done ? 'tg-badge--good' : 'tg-badge--warn'}`}>{leg.state}</span>
+                <span className={`tg-badge ${done ? 'tg-badge--good' : 'tg-badge--warn'}`}>{LEG_STATE[leg.state] ?? leg.state.replace(/_/g, ' ')}</span>
               </div>
               <div className="tg-muted legs__meta">
                 <span>{leg.courierCode}</span>

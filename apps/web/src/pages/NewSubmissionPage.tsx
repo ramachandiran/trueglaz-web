@@ -1,10 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { api, ApiError, singularCategory, useApi } from '@trueglaz/core'
+import { api, ApiError, singularCategory, useApi, useSession } from '@trueglaz/core'
 import { ModelPicker } from '../components/ModelPicker'
 import { PhotoPicker } from '../components/PhotoPicker'
-import { GradePicker } from '../components/ui'
+import { ErrorNote, GradePicker, Loading } from '../components/ui'
+import { Setup } from './SellerHomePage'
 import './SellPage.css'
+
+/**
+ * The form is for people who can sell. Anyone else would fill in all of it and
+ * be refused at the end, so they see the steps still to do instead (TG-396).
+ */
+export function NewSubmissionPage() {
+  const { session } = useSession()
+  const home = useApi(() => api.sellerHome(), [])
+  if (home.data?.status.canSell) return <ConsignForm />
+  if (home.data) {
+    return <Setup d={home.data} first={(session?.displayName ?? '').split(' ')[0]} note="You can send in an item once your account is approved for selling. Here is what is left to do." />
+  }
+  if (home.error) return <ErrorNote error={home.error} onRetry={home.reload} />
+  return <Loading label="Opening the form" />
+}
 
 /**
  * Consign an item.
@@ -14,7 +30,7 @@ import './SellPage.css'
  * coming back to you — so the form explains it rather than presenting two
  * interchangeable boxes.
  */
-export function NewSubmissionPage() {
+function ConsignForm() {
   const nav = useNavigate()
   const [params] = useSearchParams()
 
@@ -80,12 +96,55 @@ export function NewSubmissionPage() {
   const [photos, setPhotos] = useState<File[]>([])
   const [uploading, setUploading] = useState<string | null>(null)
 
-  async function addItem() {
-    setBusy(true); setError(null)
+  /**
+   * What a press of the button has already done, so pressing again after a failure
+   * finishes the same item rather than starting a second one (TG-386).
+   */
+  const saved = useRef<{ submissionId: string | null; itemId: string | null; photos: Map<File, string>; sending: boolean }>(
+    { submissionId: null, itemId: null, photos: new Map(), sending: false },
+  )
+  const running = useRef(false)
+
+  // Left with a submission that holds nothing: remove it, so it is not listed as unfinished.
+  useEffect(() => () => {
+    const s = saved.current
+    if (s.submissionId && !s.itemId && !running.current) api.withdrawSubmission(s.submissionId).catch(() => {})
+  }, [])
+
+  async function saveItem(body: Parameters<typeof api.addItem>[1]) {
+    const s = saved.current
+    if (s.submissionId && !s.itemId) {
+      // The last attempt ended without an answer. The item may have been saved all the same.
+      s.itemId = (await api.submission(s.submissionId)).items[0]?.id ?? null
+    }
+    if (s.submissionId && s.itemId) { await api.updateDraftItem(s.submissionId, s.itemId, body); return }
+    if (!s.submissionId) s.submissionId = (await api.createSubmission('guided')).id
     try {
-      // Create submission, add item, and submit immediately
-      const submission = await api.createSubmission('guided')
-      const created = await api.addItem(submission.id, {
+      s.itemId = (await api.addItem(s.submissionId, body)).id
+    } catch (e) {
+      // Refused, so the submission is empty. Without an answer (status 0) it is kept for the next press.
+      if (e instanceof ApiError && e.status > 0) {
+        const empty = s.submissionId
+        s.submissionId = null
+        await api.withdrawSubmission(empty).catch(() => { s.submissionId = empty })
+      }
+      throw e
+    }
+  }
+
+  async function addItem() {
+    if (running.current) return
+    running.current = true
+    setBusy(true); setError(null)
+    const s = saved.current
+    try {
+      // The last press got as far as sending it, and the answer was lost: it may already be with us.
+      if (s.sending && s.submissionId && (await api.submission(s.submissionId)).submission.state !== 'draft') {
+        nav('/sell/manage?submitted=true')
+        return
+      }
+      s.sending = false
+      await saveItem({
         modelFreeText: item.modelFreeText.trim(),
         categoryId: item.categoryId,
         brandId: item.brandId,
@@ -100,24 +159,33 @@ export function NewSubmissionPage() {
         askingAmountMinor: Math.round(Number(item.asking) * 100),
         floorAmountMinor: Math.round(Number(item.floor) * 100),
       })
+      const itemId = s.itemId!
+      // Photos taken off the form since the last press come off the item too.
+      for (const [file, mediaId] of [...s.photos]) {
+        if (photos.includes(file)) continue
+        await api.removeSubmissionPhoto(itemId, mediaId)
+        s.photos.delete(file)
+      }
       // Photographs before the submission is sent, so a unit never reaches the
       // queue without the pictures the seller meant to send with it.
       for (let i = 0; i < photos.length; i++) {
+        if (s.photos.has(photos[i])) continue
         setUploading(`Uploading photo ${i + 1} of ${photos.length}…`)
-        await api.uploadPhoto(photos[i], {
-          ownerType: 'item',
-          ownerId: created.id,
-          role: 'seller_submission',
-        })
+        const media = await api.uploadPhoto(photos[i], { ownerType: 'item', ownerId: itemId, role: 'seller_submission' })
+        s.photos.set(photos[i], media.id)
       }
       setUploading(null)
 
-      await api.submitSubmission(submission.id)
+      s.sending = true
+      await api.submitSubmission(s.submissionId!)
       // Redirect to /sell with query param to show banner
       nav('/sell/manage?submitted=true')
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not submit')
+      const why = e instanceof ApiError ? e.message : 'Could not submit'
+      setError(s.itemId ? `${why.replace(/\.$/, '')}. Your item is saved but not sent yet. Press the button again to finish.` : why)
     } finally {
+      running.current = false
+      setUploading(null)
       setBusy(false)
     }
   }

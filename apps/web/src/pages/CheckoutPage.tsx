@@ -701,13 +701,14 @@ function AddressForm({ value, onChange, showErrors, keep, onKeep, keepLabel }: {
         {f('line2', 'Area, landmark (optional)', { auto: 'address-line2', wide: true })}
         {f('city', 'City', { required: true, auto: 'address-level2' })}
         <label className="co__field">
-          <span>State</span>
-          <select className="tg-select" value={value.state} autoComplete="address-level1" onChange={(e) => onChange({ ...value, state: e.target.value })}>
+          <span>State<span aria-hidden="true"> *</span></span>
+          <select className="tg-select" value={value.state} autoComplete="address-level1" aria-invalid={!!err.state} onChange={(e) => onChange({ ...value, state: e.target.value })}>
             <option value="">Select</option>
             {/* A saved address may carry a spelling the list does not have; keep it selectable. */}
             {value.state && !STATES.includes(value.state) && <option>{value.state}</option>}
             {STATES.map((s) => <option key={s}>{s}</option>)}
           </select>
+          {err.state && <small className="co__bad">{err.state}</small>}
         </label>
         {f('pincode', 'PIN code', { required: true, auto: 'postal-code', inputMode: 'numeric', max: 6 })}
         {f('phone', 'Phone for the courier', { auto: 'tel', inputMode: 'tel', max: 14 })}
@@ -813,6 +814,7 @@ function fieldErrors(a: Addr): Partial<Record<keyof Addr, string>> {
   if (!a.recipientName.trim()) e.recipientName = 'Who should the courier ask for?'
   if (!a.line1.trim()) e.line1 = 'Add the house or flat and street'
   if (!a.city.trim()) e.city = 'Add the city'
+  if (!a.state.trim()) e.state = 'Choose the state'
   if (!PIN.test(a.pincode.trim())) e.pincode = 'A PIN code is 6 digits'
   if (a.phone.trim() && !PHONE.test(a.phone.replace(/\s/g, ''))) e.phone = 'A 10-digit Indian mobile number'
   return e

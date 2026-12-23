@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react'
 import { FormScroll } from '../components/FormScroll'
 import { Pressable, View } from 'react-native'
-import { api, gstinProblem, money, useApi, type Address, type Reservation, useOnline } from '@trueglaz/core'
+import { addressProblem, api, gstinProblem, INDIAN_STATES, money, useApi, type Address, type Reservation, useOnline } from '@trueglaz/core'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { Txt } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
 import { Button, Field } from '../components/form'
+import { SelectField } from '../components/SelectField'
 import { Card, Muted, SectionTitle } from '../components/ui'
 import { EmptyState, SkeletonList } from '../components/States'
 import { ModelThumb, useModelImages } from '../components/ModelImage'
 
-const PINCODE = /^[1-9][0-9]{5}$/
 
 export function CheckoutScreen({ route, navigation }: { route: any; navigation: any }) {
   const t = useTheme()
@@ -67,8 +67,8 @@ export function CheckoutScreen({ route, navigation }: { route: any; navigation: 
         city: a.city, state: a.state, pincode: a.pincode, phone: a.phoneE164 ?? undefined,
       }
     }
-    if (!recipientName.trim() || !line1.trim() || !city.trim()) { setError('Name, street and city are required.'); return null }
-    if (!PINCODE.test(pincode.trim())) { setError('That pincode does not look right.'); return null }
+    const problem = addressProblem({ recipientName, line1, line2, city, state: stateName, pincode, phone })
+    if (problem) { setError(problem); return null }
     return {
       recipientName: recipientName.trim(), line1: line1.trim(), line2: line2.trim() || undefined,
       city: city.trim(), state: stateName.trim() || undefined, pincode: pincode.trim(), phone: phone.trim() || undefined,
@@ -165,7 +165,7 @@ export function CheckoutScreen({ route, navigation }: { route: any; navigation: 
               <Field label="Apartment, suite (optional)" value={line2} onChangeText={setLine2} />
               <View style={{ flexDirection: 'row', gap: t.space.x2 }}>
                 <View style={{ flex: 1 }}><Field label="City" value={city} onChangeText={setCity} /></View>
-                <View style={{ flex: 1 }}><Field label="State" value={stateName} onChangeText={setStateName} /></View>
+                <View style={{ flex: 1 }}><SelectField label="State" value={stateName || null} options={INDIAN_STATES.map((s) => ({ value: s, label: s }))} onChange={setStateName} /></View>
               </View>
               <View style={{ flexDirection: 'row', gap: t.space.x2 }}>
                 <View style={{ flex: 1 }}><Field label="Pincode" value={pincode} onChangeText={setPincode} keyboardType="number-pad" /></View>

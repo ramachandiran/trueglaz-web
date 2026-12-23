@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, isStaff, useSession } from '@trueglaz/core'
+import { api, ApiError, isOps, isStaff, saleSteps, useSession } from '@trueglaz/core'
 import { useApi } from '@trueglaz/core'
 import { InspectionReport } from '../components/InspectionReport'
 import { ShipmentLegs } from '../components/ShipmentLegs'
@@ -14,7 +14,7 @@ import { Timeline } from '../components/Timeline'
 import { SaleBadge, SaleCard } from '../components/SaleCard'
 import { ErrorNote, GradeBadge, GradeText, Loading, SeverityBadge, StateBadge } from '../components/ui'
 import { buildTimeline, progressOf, STATE_BLURBS, STATE_LABELS } from '@trueglaz/core'
-import { courierName, dateOnly, dateTime, money, type Address, type PriceCutView, type ShipmentLeg } from '@trueglaz/core'
+import { courierName, dateOnly, dateTime, money, type Address, type ItemSale, type PriceCutView, type ShipmentLeg } from '@trueglaz/core'
 import { StatusNotice } from '../components/StatusNotice'
 import './DetailPage.css'
 import { ModelPhoto } from '../components/ModelPhoto'
@@ -68,6 +68,8 @@ export function ItemDetailPage() {
   }, [data, models.data])
 
   if (loading) return <Loading label="Loading item" />
+  // Not ours, never was, or a broken link: trying again cannot help, so say so and offer a way on (TG-403).
+  if (error instanceof ApiError && [400, 403, 404].includes(error.status)) return <ItemNotFound staff={isStaff(session)} />
   if (error) return <ErrorNote error={error} onRetry={reload} />
   if (!data) return null
 
@@ -164,13 +166,14 @@ export function ItemDetailPage() {
           </span>
         </div>
         <p className="detail__blurb tg-muted">
-          {(!isStaff(session) && SELLER_BLURBS[item.currentState]) || STATE_BLURBS[item.currentState] || `Currently ${STATE_LABELS[item.currentState] ?? item.currentState}.`}
+          {(!isStaff(session) && sellerBlurb(item.currentState, data.sale)) || STATE_BLURBS[item.currentState] || `Currently ${STATE_LABELS[item.currentState] ?? item.currentState}.`}
         </p>
         <Timeline steps={steps} orientation="horizontal" reasons={reasonLabel} actorLabel={(r) => actorLabel(r, isStaff(session))} />
 
         {/* Only while the unit is anywhere near a bench. On a listed or sold
-            item it is a question nobody is asking. */}
-        {BENCH_STATES.includes(item.currentState) && (
+            item it is a question nobody is asking. Our team only: a seller is not sent
+            who has it (TG-378), and "Not assigned to anybody" would be untrue. */}
+        {isOps(session) && BENCH_STATES.includes(item.currentState) && (
           <div className="detail__assign">
             <AssignTechnician
               itemId={id}
@@ -404,7 +407,30 @@ function BackHomeNotice({ legs }: { legs: ShipmentLeg[] }) {
 function actorLabel(role: string | null | undefined, staff: boolean): string {
   if (staff) return role ?? 'System'
   if (role === 'User') return 'You'
+  if (role === 'Buyer') return 'The buyer'
   return 'TrueGlaz'
+}
+
+/** One answer for "not yours" and "not there", so a link does not reveal which (TG-403). */
+function ItemNotFound({ staff }: { staff: boolean }) {
+  return (
+    <article className="detail">
+      <header>
+        <h1 className="detail__title">We could not find this item</h1>
+        <p className="tg-muted">The link may be old or mistyped, or the item may belong to another account.</p>
+      </header>
+      <p><Link className="tg-button tg-button--primary" to={staff ? '/admin/inventory' : '/sell/manage'}>{staff ? 'Go to inventory' : 'Go to your items'}</Link></p>
+    </article>
+  )
+}
+
+/**
+ * The line under "Lifecycle". An accepted item says what its payout is doing, in the
+ * same words as the Paid step: it can be on hold, and "on its way" was then untrue (TG-398).
+ */
+function sellerBlurb(state: string, sale: ItemSale | null | undefined): string | undefined {
+  if (state === 'ACCEPTED') return `The buyer accepted it. ${saleSteps(state, sale).paid.desc}`
+  return SELLER_BLURBS[state]
 }
 
 /** Where the item is, said to the seller who owns it rather than about them (TG-338). */
@@ -424,7 +450,6 @@ const SELLER_BLURBS: Record<string, string> = {
   SOLD: 'Sold. The buyer\'s payment is held until they accept it.',
   DISPATCHED: 'On its way to the buyer.',
   DELIVERED: 'Delivered. The buyer has a few days to check it.',
-  ACCEPTED: 'The buyer accepted it. Your payout is on its way.',
   QUARANTINED: 'On hold. We will contact you.',
   SELLER_DECLINED: 'You turned down the price.',
   INSPECTION_FAILED: 'It did not pass inspection.',

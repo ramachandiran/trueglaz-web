@@ -438,6 +438,9 @@ export const api = {
   /** Staff and technicians: take a listing photograph off a unit (TG-329). */
   removeListingPhoto: (itemId: string, mediaId: string) =>
     del<void>(`/items/${itemId}/media/listing/${mediaId}`),
+  /** The seller takes a photo off their own item, while it is still a draft (TG-395). */
+  removeSubmissionPhoto: (itemId: string, mediaId: string) =>
+    del<void>(`/items/${itemId}/media/submission/${mediaId}`),
   /** Take a photograph off a defect, while photos can still change (TG-372). */
   removeDefectPhoto: (defectId: string, mediaId: string) =>
     del<void>(`/defects/${defectId}/photos/${mediaId}`),
