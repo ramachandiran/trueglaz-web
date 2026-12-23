@@ -911,7 +911,8 @@ export const api = {
     post<InspectionReport>(`/inspections/${reportId}/reopen`, { note: note || null }),
   qc: (
     reportId: string,
-    body: { confirm: boolean; finalGradeCode?: string | null; overrideReason?: string | null; outcome: string },
+    body: { confirm: boolean; finalGradeCode?: string | null; overrideReason?: string | null; outcome: string;
+      /** With outcome 'failed': why, which the seller reads (TG-418). */ sellerNote?: string | null },
   ) => post<InspectionReport>(`/inspections/${reportId}/qc`, body),
 
   propose: (itemId: string, body: { staffAmountMinor?: number | null; staffOverrideReason?: string | null }) =>

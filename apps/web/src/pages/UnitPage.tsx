@@ -83,7 +83,7 @@ export function UnitPage() {
     () => (detail.data ? buildTimeline(detail.data.history, detail.data.item.currentState, detail.data.nextLegalStates) : []),
     [detail.data],
   )
-  const reasonLabel = useMemo(() => Object.fromEntries((reasons.data ?? []).map((r) => [r.code, r.label])), [reasons.data])
+  const reasonLabel = useMemo(() => ({ ...detail.data?.reasonLabels, ...Object.fromEntries((reasons.data ?? []).map((r) => [r.code, r.label])) }), [reasons.data, detail.data])
 
   const crumbs = (sku?: string) => [
     ...origin,
@@ -98,7 +98,9 @@ export function UnitPage() {
   const { item, history, defects, inspections, listings, currentBinCode } = d
   const modelName = (item.productModelId ? models.data?.content.find((m) => m.id === item.productModelId)?.name : null)
     ?? item.modelFreeText ?? 'Consigned item'
-  const line = (lines.data ?? []).find((l) => l.consignmentItemId === id)
+  // The latest sale: a unit that came back and sold again has more than one.
+  const line = (lines.data ?? []).filter((l) => l.consignmentItemId === id)
+    .sort((a, b) => (b.orderedAt ?? '').localeCompare(a.orderedAt ?? ''))[0] as StaffOrderLine | undefined
   const techName = (roster.data ?? []).find((t) => t.id === item.assignedTechnicianUserId)?.displayName ?? null
   const reload = () => { detail.reload(); report.reload(); lines.reload() }
   const last = history[history.length - 1]

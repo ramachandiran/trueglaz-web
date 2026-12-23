@@ -296,3 +296,5 @@
 .detail__figure-sub { font-size: var(--tg-text-xs); }
 .detail__cut { display: grid; gap: 6px; justify-items: start; }
 .detail__cut p { margin: 0; }
+
+.detail__draft { display: flex; gap: var(--tg-space-2); flex-wrap: wrap; margin-top: var(--tg-space-2); }

@@ -19,7 +19,7 @@ import { COURIER_CHOICES, courierName } from '../components/couriers'
 import './OpsPage.css'
 import './FulfilmentPage.css'
 import { DateField } from '../components/DateField'
-import { useOrderTabs } from '../components/orderFlow'
+import { goingBackToBuyer, useOrderTabs } from '../components/orderFlow'
 
 type Tab = 'cancel' | 'open' | 'dispatched' | 'delivered' | 'closed'
 
@@ -73,6 +73,8 @@ type Dialog =
  * Control room counts it the same way (TG-126).
  */
 function inTabRule(t: Tab, l: StaffOrderLine): boolean {
+  // Closed for the money, but there is still a parcel to mark delivered (TG-421).
+  if (goingBackToBuyer(l)) return t === 'dispatched'
   const states = TABS.find((x) => x.key === t)!.states
   if (!states.includes(l.state)) return false
   return t !== 'open' || !l.orderState || l.orderState === 'paid'
@@ -285,6 +287,11 @@ export function FulfilmentPage() {
 
 /** Where a line is, in the words of the tabs. */
 function lineStage(l: StaffOrderLine): { label: string; tone: 'good' | 'warn' | 'bad' | 'navy' } {
+  if (goingBackToBuyer(l)) return { label: 'Going back to the buyer', tone: 'navy' }
+  // Not a stage of the sale any more: these are worked on the return, or are over (TG-420).
+  if (l.state === 'return_requested') return { label: 'Being returned', tone: 'warn' }
+  if (l.state === 'returned') return { label: 'Returned', tone: 'bad' }
+  if (l.state === 'cancelled') return { label: 'Cancelled', tone: 'bad' }
   const t = TABS.find((x) => x.key !== 'cancel' && inTabRule(x.key, l))
   const tone = t?.key === 'open' ? 'warn' : t?.key === 'closed' ? 'good' : 'navy'
   return { label: t?.label ?? l.state.replace(/_/g, ' '), tone }
@@ -306,7 +313,11 @@ function RowAction({ line: l, admin, onOpen }: { line: StaffOrderLine; admin: bo
     }
     return <button type="button" className="tg-button tg-button--primary" onClick={() => onOpen({ kind: 'dispatch', line: l })}>Dispatch</button>
   }
-  if (l.state === 'dispatched') {
+  if (l.state === 'return_requested' || l.state === 'returned') {
+    return <Link className="tg-button" to={`/admin/returns/${l.id}`}>Open the return</Link>
+  }
+  if (l.state === 'cancelled') return <span className="tg-badge">Cancelled</span>
+  if (l.state === 'dispatched' || goingBackToBuyer(l)) {
     return (
       <>
         {!l.trackingNumber && <button type="button" className="tg-button" onClick={() => onOpen({ kind: 'tracking', line: l })}>Add tracking</button>}
@@ -459,7 +470,9 @@ function DeliverDialog({ line, onClose, onDone }: { line: StaffOrderLine; onClos
     >
       <p className="tg-muted">
         {courierName(line.courierCode)}{line.trackingNumber ? ` ${line.trackingNumber}` : ''} · order {line.orderNumber}.
-        The buyer’s return window starts now, whatever date you enter, so a late entry never costs them time.
+        {goingBackToBuyer(line)
+          ? 'This is the parcel sent back after the return was refused. The sale stays closed: no new return window starts and the payout does not change.'
+          : 'The buyer’s return window starts now, whatever date you enter, so a late entry never costs them time.'}
       </p>
       <div className="ful__form">
         <label className="ful__field"><span>Delivered on</span>
@@ -547,7 +560,11 @@ export function FulfilmentRecordPage() {
   const finished = (message?: string) => {
     setDialog(null); setDone((n) => n + 1); all.reload(); cancels.reload(); setNotice(message ?? null)
   }
-  const blurb = c || l.cancelRequested ? 'The buyer has asked to cancel. Decide that first: dispatch is on hold until you do.'
+  const blurb = goingBackToBuyer(l) ? 'The return was refused, so the sale stands and is closed. The item is on its way back to the buyer: mark it delivered when it arrives.'
+    : l.state === 'return_requested' ? 'The item is coming back from the buyer. The next step is on the return.'
+    : l.state === 'returned' ? 'The item came back and the return was accepted, so this sale did not stand.'
+    : l.state === 'cancelled' ? 'This order was cancelled.'
+    : c || l.cancelRequested ? 'The buyer has asked to cancel. Decide that first: dispatch is on hold until you do.'
     : stage?.key === 'open' ? 'Paid. Pack it and hand it to the courier; the buyer’s acceptance window starts when it is delivered.'
     : stage?.key === 'dispatched' ? 'With the courier. Mark it delivered when it arrives; the acceptance window starts then.'
     : stage?.key === 'delivered' ? `Delivered. The buyer has until ${l.acceptanceWindowEndsAt ? dateTime(l.acceptanceWindowEndsAt) : 'the end of the window'} to accept it or ask for a return.`

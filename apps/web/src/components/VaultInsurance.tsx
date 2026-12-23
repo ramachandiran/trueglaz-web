@@ -141,7 +141,7 @@ export function QuoteModal({ item, onClose, onDone }: { item: VaultItem; onClose
   const coverMinor = Math.round((parseFloat(coverValue.replace(/,/g, '')) || 0) * 100)
   const hasInvoice = !!invoice || !!s?.trueglazInvoice
   const blocker = !s ? null
-    : !s.hasSerial ? 'Add the serial number to this item first (Edit in your vault) — insurers put it on the policy.'
+    : !s.hasSerial ? 'Add the serial number to this item first (Edit, beside it in your vault) — insurers put it on the policy.'
     : !s.phoneHint ? 'Add your phone number in Profile so the agent can call you.'
     : null
   const canSend = !!s && !blocker && hasInvoice && coverMinor > 0 && !!callTime && consent && !busy
@@ -365,7 +365,7 @@ export function ClaimHelpModal({ onClose }: { onClose: () => void }) {
 }
 
 /** Pick a PDF or photo and upload it straight away. */
-function FilePick({ itemId, kind, doc, onDoc }: {
+export function FilePick({ itemId, kind, doc, onDoc }: {
   itemId: string; kind: 'invoice' | 'policy'; doc: InsuranceDocument | null; onDoc: (d: InsuranceDocument | null) => void
 }) {
   const input = useRef<HTMLInputElement>(null)

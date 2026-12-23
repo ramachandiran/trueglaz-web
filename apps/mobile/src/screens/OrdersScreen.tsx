@@ -37,7 +37,8 @@ function statusOf(t: Theme, state: string): [string, string] {
     case 'delivered': return ['Delivered · check it', t.colors.good]
     case 'completed': return ['Completed', t.colors.good]
     case 'cancelled': return ['Cancelled', t.colors.bad]
-    case 'refunded': case 'returned': return ['Refunded', t.colors.textMuted]
+    case 'refunded': return ['Refunded', t.colors.textMuted]
+    case 'returned': return ['Returned', t.colors.textMuted]
     default: return [state.replace(/_/g, ' '), t.colors.textMuted]
   }
 }
@@ -50,7 +51,7 @@ function lineStatus(t: Theme, l: OrderSummary['lines'][number]): [string, string
     case 'return_requested': return ['Return in progress', t.colors.warn]
     case 'accepted': return ['Completed', t.colors.good]
     case 'cancelled': return ['Cancelled', t.colors.bad]
-    case 'returned': return ['Refunded', t.colors.textMuted]
+    case 'returned': return ['Returned', t.colors.textMuted]
     default: return ['Packing', t.colors.cta]
   }
 }
@@ -121,7 +122,8 @@ function OrderCard({ t, o, img, onOpen, onInvoice }: { t: Theme; o: OrderSummary
   const extra = o.lines.length - 1
   // A paid order's own state stays "paid" while its item travels, so the card
   // reads the item: shipped, delivered, a return or a cancellation in progress.
-  const [status, colour] = o.state === 'paid' && first ? lineStatus(t, first) : statusOf(t, o.state)
+  // A return that was accepted closes its order as cancelled; the buyer returned it, so it says so (TG-422).
+  const [status, colour] = (o.state === 'paid' || first?.state === 'returned') && first ? lineStatus(t, first) : statusOf(t, o.state)
   const name = first ? first.title.split('·')[0].trim() : 'Order'
   const moved = useStatusChange(o.id, statusKey(o.state, first?.state), 'peek')
   const moving = MOVING.includes(o.state) && first?.state !== 'delivered'

@@ -3,7 +3,7 @@ import { notify } from '../components/Confirm'
 import { Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { RETURN_STEP_LABEL, api, gradeText, isSeller, money, saleChip, STATE_LABELS, useApi, useSession, type ConsignmentItem, type Theme } from '@trueglaz/core'
+import { RETURN_STEP_LABEL, api, gradeText, isSeller, money, isBuyerReturn, isSaleState, saleChip, sellerStateLabel, useApi, useSession, type ConsignmentItem, type Theme } from '@trueglaz/core'
 import { PageTitle } from '../components/kit'
 import { Txt, useLargeText } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
@@ -300,9 +300,7 @@ function Tile({ t, label, value, highlight, full }: { t: Theme; label: string; v
 
 type Group = 'needs' | 'progress' | 'listed' | 'sold' | 'closed'
 const LISTED = new Set(['LISTED', 'RESERVED', 'RELISTED'])
-const SOLD = new Set(['SOLD', 'DISPATCHED', 'DELIVERED', 'ACCEPTED'])
-const CLOSED = new Set(['REJECTED_PRE_INTAKE', 'INSPECTION_FAILED', 'QUARANTINED', 'SELLER_DECLINED', 'RETURN_REQUESTED', 'RETURN_TO_SELLER',
-  'RETURN_IN_TRANSIT', 'RETURN_RECEIVED', 'RETURNED', 'UNSOLD_REVIEW', 'ARCHIVED', 'EXPIRED'])
+const CLOSED = new Set(['REJECTED_PRE_INTAKE', 'INSPECTION_FAILED', 'QUARANTINED', 'SELLER_DECLINED', 'RETURN_TO_SELLER', 'RETURNED', 'UNSOLD_REVIEW', 'ARCHIVED', 'EXPIRED'])
 
 function groupOf(i: ConsignmentItem, priceWaiting: boolean): Group {
   if (priceWaiting || i.currentState === 'DRAFT' || i.currentState === 'PRE_APPROVED') return 'needs'
@@ -310,7 +308,7 @@ function groupOf(i: ConsignmentItem, priceWaiting: boolean): Group {
   if (i.returnStep) return i.returnStep === 'delivered' ? 'needs' : 'progress'
   if (i.withdrawnBySeller || CLOSED.has(i.currentState)) return 'closed'
   if (LISTED.has(i.currentState)) return 'listed'
-  if (SOLD.has(i.currentState)) return 'sold'
+  if (isSaleState(i.currentState)) return 'sold'
   return 'progress'
 }
 
@@ -327,17 +325,17 @@ function statusLook(t: Theme, i: ConsignmentItem, priceWaiting: boolean): { labe
   if (priceWaiting) return { label: 'Price to approve', icon: 'pricetag-outline', ...warn }
   if (i.currentState === 'DRAFT') return { label: 'Draft', icon: 'create-outline', ...warn }
   if (i.currentState === 'PRE_APPROVED') return { label: 'Pre-approved', icon: 'checkmark-circle-outline', ...warn }
-  if (LISTED.has(i.currentState)) return { label: STATE_LABELS[i.currentState] ?? i.currentState, icon: 'storefront-outline', ...good }
-  if (SOLD.has(i.currentState)) {
+  if (LISTED.has(i.currentState)) return { label: sellerStateLabel(i.currentState), icon: 'storefront-outline', ...good }
+  if (isSaleState(i.currentState)) {
     // Sold and paid are different moments (TG-319): say which one this is.
     const chip = saleChip(i.currentState, i.sale)
-    return { label: chip.label, icon: 'cash-outline', ...(chip.tone === 'warn' ? warn : good) }
+    return { label: chip.label, icon: isBuyerReturn(i.currentState) ? 'return-down-back-outline' : 'cash-outline', ...(chip.tone === 'warn' ? warn : good) }
   }
   if (['REJECTED_PRE_INTAKE', 'INSPECTION_FAILED', 'QUARANTINED'].includes(i.currentState)) {
-    return { label: i.currentState === 'REJECTED_PRE_INTAKE' ? 'Not approved' : STATE_LABELS[i.currentState] ?? i.currentState, icon: 'close-circle-outline', ...bad }
+    return { label: sellerStateLabel(i.currentState), icon: 'close-circle-outline', ...bad }
   }
-  if (CLOSED.has(i.currentState)) return { label: STATE_LABELS[i.currentState] ?? i.currentState, icon: 'return-down-back-outline', ...plain }
-  return { label: STATE_LABELS[i.currentState] ?? i.currentState, icon: 'time-outline', fg: t.colors.accentText, bg: t.colors.accentSoft }
+  if (CLOSED.has(i.currentState)) return { label: sellerStateLabel(i.currentState), icon: 'return-down-back-outline', ...plain }
+  return { label: sellerStateLabel(i.currentState), icon: 'time-outline', fg: t.colors.accentText, bg: t.colors.accentSoft }
 }
 
 function ItemGroup({ t, title, count, tone, aside, children }: {

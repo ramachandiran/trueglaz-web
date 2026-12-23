@@ -1,3 +1,4 @@
+import { buyerReturnLine, isBuyerReturn, sellerStateLabel } from './sellerWords'
 import { money } from './format'
 import type { ItemSale } from './types'
 
@@ -50,9 +51,21 @@ export function saleSteps(currentState: string, sale: ItemSale | null | undefine
   const accepted = currentState === 'ACCEPTED' || sale?.lineState === 'accepted'
   const net = sale?.payout ? money(sale.payout.netMinor) : null
 
+  // A return in progress: neither sold for good nor over, and the money waits (TG-416).
+  if (isBuyerReturn(currentState)) {
+    return {
+      sold: { state: 'current', desc: buyerReturnLine(currentState, sale) },
+      paid: { state: 'upcoming', desc: 'Your payout waits until the return is settled. We will tell you what we decide.' },
+    }
+  }
+
+  // The buyer asked to return it and we said no: the sale stands, but "accepted it" is not what happened.
+  const stands = sale?.returnState === 'declined' || sale?.returnState === 'sale_stands'
   let sold: SaleStep
   if (accepted) {
-    sold = { state: 'done', desc: 'The buyer accepted it.', at: sale?.acceptedAt }
+    sold = { state: 'done', desc: stands ? 'We did not accept the buyer\u2019s return, so the sale is final.' : 'The buyer accepted it.', at: sale?.acceptedAt }
+  } else if (currentState === 'DELIVERED' && stands) {
+    sold = { state: 'current', desc: 'We did not accept the buyer\u2019s return. The sale is closing.' }
   } else if (currentState === 'DELIVERED') {
     sold = {
       state: 'current',
@@ -90,6 +103,9 @@ export function saleSteps(currentState: string, sale: ItemSale | null | undefine
 /** The chip on the My items list for a sold item. */
 export function saleChip(currentState: string, sale: ItemSale | null | undefined): { label: string; tone: 'good' | 'warn' | 'bad' | 'plain' } {
   const p = sale?.payout
+  if (isBuyerReturn(currentState)) {
+    return { label: sale?.recalled && currentState === 'RETURN_IN_TRANSIT' ? 'Buyer cancelled, coming back to us' : sellerStateLabel(currentState), tone: 'warn' }
+  }
   if (currentState === 'ACCEPTED' || sale?.lineState === 'accepted') {
     if (p?.state === 'paid') return { label: 'Paid', tone: 'good' }
     if (p?.state === 'on_hold' || p?.state === 'failed') return { label: 'Payout on hold', tone: 'warn' }

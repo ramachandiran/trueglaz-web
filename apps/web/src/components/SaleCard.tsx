@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { dateOnly, saleChip, saleSteps, type ItemSale, type SaleAction, type SaleStep } from '@trueglaz/core'
+import { dateOnly, isSaleState, saleChip, saleSteps, type ItemSale, type SaleAction, type SaleStep } from '@trueglaz/core'
 import './SaleCard.css'
 
 /** Where a held payout gets fixed on the website. */
@@ -47,7 +47,7 @@ function Step({ n, title, step, last }: { n: number; title: string; step: SaleSt
 
 /** The item's status for its seller: a sold item says whether the money has moved. */
 export function SaleBadge({ state, sale }: { state: string; sale: ItemSale | null | undefined }) {
-  if (!['SOLD', 'DISPATCHED', 'DELIVERED', 'ACCEPTED'].includes(state)) return null
+  if (!isSaleState(state)) return null
   const c = saleChip(state, sale)
   return <span className={`tg-badge${c.tone === 'good' ? ' tg-badge--good' : c.tone === 'warn' ? ' tg-badge--warn' : ''}`}>{c.label}</span>
 }

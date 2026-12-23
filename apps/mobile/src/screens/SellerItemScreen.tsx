@@ -6,7 +6,7 @@ import type * as ImagePicker from 'expo-image-picker'
 import { pickPhotos, type PhotoSource } from '../media/pickPhotos'
 import { PhotoTile, type UploadStatus } from '../components/PhotoUpload'
 import {
-  api, dateOnly, dateTime, gradeText, HAPPY_PATH, money, istDay, OFF_PATH_TERMINALS, parcelWeightProblem, saleChip, saleSteps, STATE_LABELS, useApi, useCounterOffer,
+  api, dateOnly, dateTime, gradeText, HAPPY_PATH, money, istDay, isBuyerReturn, isSaleState, OFF_PATH_TERMINALS, sellerStateLabel, parcelWeightProblem, saleChip, saleSteps, useApi, useCounterOffer,
   type Address, type ItemSale, type ItemStateTransition, type PriceCutView, type SaleAction, type SellerApprovalView, type ShipmentLeg,
 } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
@@ -62,7 +62,7 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
   useEffect(() => navigation.addListener('focus', () => { item.reload(); photos.reload(); check.reload(); legs.reload() }), [navigation]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const track = useMemo(
-    () => (item.data ? sellerTrack(item.data.history, item.data.item.currentState, item.data.sale, (kind) => {
+    () => (item.data ? sellerTrack(item.data.history, item.data.item.currentState, item.data.sale, item.data.stoppedBecause, (kind) => {
       // Where a held payout gets fixed: the same screens the Sell tab sends people to.
       navigation.navigate(kind === 'add-pan' ? 'AddPan' : kind === 'payout-account' ? 'PayoutAccount' : 'StartSelling')
     }) : []),
@@ -101,7 +101,7 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
   // TG-191: a withdrawal is stored as "rejected before intake" (or "returning"),
   // so the reason on the last move decides how it reads to the seller.
   const withdrawn = isWithdrawal(item.data.history[item.data.history.length - 1])
-  const statusLabel = withdrawn ? 'Withdrawn by you' : state === 'ACCEPTED' || sale?.lineState === 'accepted' ? saleChip(state, sale).label : STATE_LABELS[state] ?? state
+  const statusLabel = (state === 'ACCEPTED' || isBuyerReturn(state)) ? saleChip(state, sale).label : sellerStateLabel(state, withdrawn)
 
   async function run(key: string, fn: () => Promise<unknown>, after?: () => void) {
     setBusy(key); setError(null)
@@ -421,7 +421,7 @@ function itemHistory(history: ItemStateTransition[]): HistoryEntry[] {
       const withdrawal = isWithdrawal(h)
       const title = withdrawal
         ? (h.toState === 'RETURN_TO_SELLER' ? 'You took it off sale' : 'You withdrew it')
-        : h.toState === 'DRAFT' ? 'Draft started' : STATE_LABELS[h.toState] ?? h.toState
+        : h.toState === 'DRAFT' ? 'Draft started' : sellerStateLabel(h.toState)
       return {
         at: h.occurredAt, title, note: h.note, kind: h.toState,
         icon: withdrawal ? 'arrow-undo-outline' : STATE_ICON[h.toState],
@@ -622,20 +622,26 @@ const SELLER_TERMINALS: Record<string, { at: number; title: string; desc: string
   INSPECTION_FAILED: { at: 3, title: 'Inspection failed', desc: 'It did not pass inspection.' },
   QUARANTINED: { at: 3, title: 'Quarantined', desc: 'Held back after inspection.' },
   SELLER_DECLINED: { at: 4, title: 'You declined the price', desc: 'The item is being returned to you.' },
-  RETURN_REQUESTED: { at: 4, title: 'Return requested', desc: 'The item is being returned to you.' },
   RETURN_TO_SELLER: { at: 4, title: 'Returning to you', desc: 'On its way back to you.' },
-  RETURN_IN_TRANSIT: { at: 4, title: 'Returning to you', desc: 'On its way back to you.' },
-  RETURN_RECEIVED: { at: 4, title: 'Return received', desc: 'Back with TrueGlaz.' },
   RETURNED: { at: 4, title: 'Returned', desc: 'Back in your hands.' },
   UNSOLD_REVIEW: { at: 5, title: 'Unsold — under review', desc: "Didn't sell; we're reviewing next steps." },
   ARCHIVED: { at: 1, title: 'Archived', desc: 'This item was archived.' },
   EXPIRED: { at: 1, title: 'Label expired', desc: "It wasn't posted in time, so we cancelled the label. You can send it again." },
 }
 
+/** Why we stopped, where we know it, and what happens to the item now (TG-418). */
+function withReason(x: { at: number; title: string; desc: string } | undefined, state: string, why: string | null | undefined) {
+  if (!x) return undefined
+  if (state === 'REJECTED_PRE_INTAKE') return { ...x, desc: [why ?? x.desc, 'Please do not send it in.'].join(' ') }
+  if (state === 'INSPECTION_FAILED') return { ...x, desc: [why ?? x.desc, 'We cannot sell it, so we will send it back to you and tell you when it is on its way.'].join(' ') }
+  return x
+}
+
 const dayMonth = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
 function sellerTrack(
   history: ItemStateTransition[], currentState: string, sale: ItemSale | null | undefined,
+  stoppedBecause: string | null | undefined,
   onAction: (kind: SaleAction) => void,
 ): TrackStep[] {
   // When each state was last entered, for the date chips.
@@ -645,8 +651,11 @@ function sellerTrack(
   // How far the item got along the happy path — from history, not just the
   // current state, so a declined/returned item still shows the stages it passed.
   const idxOf = (s: string) => HAPPY_PATH.indexOf(s as (typeof HAPPY_PATH)[number])
-  let reached = idxOf(currentState)
-  for (const h of history) reached = Math.max(reached, idxOf(h.toState))
+  // An item back on sale after a return is on sale: the sale it had is not ahead of it or behind it,
+  // so where it stands wins over how far it once got (TG-416).
+  const here = currentState === 'RELISTED' ? 'LISTED' : currentState === 'AWAITING_SELLER_APPROVAL' ? 'PRICE_PROPOSED' : currentState
+  let reached = idxOf(here)
+  if (reached < 0) for (const h of history) reached = Math.max(reached, idxOf(h.toState))
 
   const last = [...history].sort((a, b) => new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime()).pop()
   const withdrawn = isWithdrawal(last)
@@ -655,7 +664,8 @@ function sellerTrack(
     ? currentState === 'RETURN_TO_SELLER'
       ? { at: 5, title: 'You took it off sale', desc: 'It is on its way back to you.' }
       : { at: when.has('PRE_APPROVED') ? 1 : 0, title: 'You withdrew it', desc: 'You called it off. Nothing more to do.' }
-    : OFF_PATH_TERMINALS.has(currentState) ? SELLER_TERMINALS[currentState] : undefined
+    // A buyer's return comes back to us, not to the seller: it stays at Sold, and the money waits (TG-416).
+    : OFF_PATH_TERMINALS.has(currentState) && !isBuyerReturn(currentState) ? withReason(SELLER_TERMINALS[currentState], currentState, stoppedBecause) : undefined
 
   const steps: TrackStep[] = SELLER_MILESTONES.map((m, mi) => {
     const date = m.states.map((s) => when.get(s)).filter(Boolean).pop()
@@ -665,7 +675,7 @@ function sellerTrack(
     }
 
     // Once it has sold, the last two steps say where the sale and the money stand.
-    if ((mi === SOLD_AT || mi === PAID_AT) && !terminal && reached >= idxOf('SOLD')) {
+    if ((mi === SOLD_AT || mi === PAID_AT) && !terminal && isSaleState(currentState)) {
       const { sold, paid } = saleSteps(currentState, sale)
       const x = mi === SOLD_AT ? sold : paid
       const at = x.at ?? (mi === SOLD_AT && x.state === 'done' ? when.get('ACCEPTED') : undefined)
@@ -683,7 +693,8 @@ function sellerTrack(
     // Paid has no state of its own: it is anything beyond the happy path's end, so never reached by an item that has not sold.
     const from = idxs.length ? Math.min(...idxs) : Infinity
     const through = idxs.length ? Math.max(...idxs) : Infinity
-    const done = reached > through
+    // Where it stopped, everything before the end that did happen is done, not "to come" (TG-418).
+    const done = reached > through || (!!terminal && mi < terminal.at && !!date)
     const current = !terminal && reached >= from && reached <= through
     const state: TrackState = done ? 'done' : current ? 'current' : 'upcoming'
     if (state === 'done') return { ...base(m), state, meta: date ? dayMonth(date) : 'Done', tone: 'ok' }

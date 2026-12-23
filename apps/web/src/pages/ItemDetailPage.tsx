@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { api, ApiError, isOps, isStaff, saleSteps, useSession } from '@trueglaz/core'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { api, ApiError, buyerReturnLine, isBuyerReturn, isOps, isSaleState, isStaff, saleSteps, sellerStateLabel, useSession } from '@trueglaz/core'
 import { useApi } from '@trueglaz/core'
 import { InspectionReport } from '../components/InspectionReport'
 import { ShipmentLegs } from '../components/ShipmentLegs'
@@ -13,9 +13,10 @@ import { PriceCutDialog } from '../components/PriceCutDialog'
 import { Timeline } from '../components/Timeline'
 import { SaleBadge, SaleCard } from '../components/SaleCard'
 import { ErrorNote, GradeBadge, GradeText, Loading, SeverityBadge, StateBadge } from '../components/ui'
-import { buildTimeline, progressOf, STATE_BLURBS, STATE_LABELS } from '@trueglaz/core'
+import { buildTimeline, HAPPY_PATH, progressOf, STATE_BLURBS, STATE_LABELS } from '@trueglaz/core'
 import { dateTime, money, type Address, type ItemSale, type PriceCutView, type ShipmentLeg } from '@trueglaz/core'
 import { StatusNotice } from '../components/StatusNotice'
+import { useConfirm } from '../components/ConfirmDialog'
 import { BackHomeNotice, GoingHomeNotice } from '../components/SellerReturn'
 import './DetailPage.css'
 import { ModelPhoto } from '../components/ModelPhoto'
@@ -58,8 +59,8 @@ export function ItemDetailPage() {
   )
 
   const reasonLabel = useMemo(
-    () => Object.fromEntries((reasons.data ?? []).map((r) => [r.code, r.label])),
-    [reasons.data],
+    () => ({ ...data?.reasonLabels, ...Object.fromEntries((reasons.data ?? []).map((r) => [r.code, r.label])) }),
+    [reasons.data, data],
   )
 
   const modelName = useMemo(() => {
@@ -74,7 +75,15 @@ export function ItemDetailPage() {
   if (!data) return null
 
   const { item, history, nextLegalStates, defects, inspections, listings, currentBinCode } = data
-  const progress = progressOf(steps)
+  // A seller reads their own item's stages in words written for them; the team reads the workshop's (TG-416, TG-419).
+  const words = !isOps(session)
+  const withdrew = history[history.length - 1]?.reasonCode === 'seller_withdrawal'
+  const stateName = (state: string, reasonCode?: string | null) => (words ? sellerStateLabel(state, reasonCode === 'seller_withdrawal') : STATE_LABELS[state] ?? state)
+  // Off the usual path, "not yet" would name a step that may never come (Archived, or Accepted during a
+  // return). The one a seller is waiting for is the item getting home.
+  const shown = words && !HAPPY_PATH.includes(item.currentState as (typeof HAPPY_PATH)[number])
+    ? steps.filter((s) => s.status !== 'upcoming' || (item.currentState === 'RETURN_TO_SELLER' && s.state === 'RETURNED')) : steps
+  const progress = progressOf(shown)
   const mine = session?.userId === item.sellerUserId
   // Set while the last cut is under a day old: the button waits until then (TG-375).
   const nextCut = cutInfo.data?.nextCutAt && new Date(cutInfo.data.nextCutAt) > new Date() ? cutInfo.data.nextCutAt : null
@@ -101,6 +110,20 @@ export function ItemDetailPage() {
       )}
       {mine && item.currentState === 'RETURNED' && <BackHomeNotice legs={legs.data ?? []} />}
 
+      {mine && item.currentState === 'REJECTED_PRE_INTAKE' && !withdrew && (
+        <StatusNotice tone="warn" icon="!">
+          <p><strong>We could not take this item.</strong> {data.stoppedBecause}</p>
+          <p className="tg-muted">It stays with you, so please do not send it in.</p>
+        </StatusNotice>
+      )}
+      {mine && item.currentState === 'INSPECTION_FAILED' && (
+        <StatusNotice tone="warn" icon="!">
+          <p><strong>It did not pass our inspection.</strong> {data.stoppedBecause}</p>
+          <p className="tg-muted">We cannot sell it, so we will send it back to you and tell you when it is on its way.</p>
+        </StatusNotice>
+      )}
+      {mine && item.currentState === 'DRAFT' && <DraftNotice submissionId={item.submissionId} />}
+
       <header className="detail__head">
         <div className="detail__ident">
           <ModelPhoto modelId={item.productModelId} kind="gear" size="thumb" alt={modelName ?? 'Model picture'} />
@@ -110,9 +133,9 @@ export function ItemDetailPage() {
             {modelName ?? item.modelFreeText ?? 'Consigned item'}
           </h1>
           <div className="detail__badges">
-            {mine && data.sale && ['SOLD', 'DISPATCHED', 'DELIVERED', 'ACCEPTED'].includes(item.currentState)
+            {mine && data.sale && isSaleState(item.currentState)
               ? <SaleBadge state={item.currentState} sale={data.sale} />
-              : <StateBadge state={item.currentState} />}
+              : <StateBadge state={words && withdrew ? 'WITHDRAWN' : item.currentState} label={words ? stateName(item.currentState, history[history.length - 1]?.reasonCode) : undefined} />}
             {item.assignedGradeCode && <GradeBadge code={item.assignedGradeCode} />}
             {currentBinCode && <span className="tg-badge">Bin {currentBinCode}</span>}
           </div>
@@ -141,7 +164,7 @@ export function ItemDetailPage() {
       )}
 
       {/* TG-319: once it has sold, the seller sees Sold and Paid as two steps. */}
-      {mine && ['SOLD', 'DISPATCHED', 'DELIVERED', 'ACCEPTED'].includes(item.currentState) && (
+      {mine && isSaleState(item.currentState) && (
         <SaleCard currentState={item.currentState} sale={data.sale} />
       )}
 
@@ -154,9 +177,9 @@ export function ItemDetailPage() {
           </span>
         </div>
         <p className="detail__blurb tg-muted">
-          {(!isStaff(session) && sellerBlurb(item.currentState, data.sale)) || STATE_BLURBS[item.currentState] || `Currently ${STATE_LABELS[item.currentState] ?? item.currentState}.`}
+          {(!isStaff(session) && sellerBlurb(item.currentState, data.sale, withdrew)) || STATE_BLURBS[item.currentState] || `Currently ${STATE_LABELS[item.currentState] ?? item.currentState}.`}
         </p>
-        <Timeline steps={steps} orientation="horizontal" reasons={reasonLabel} actorLabel={(r) => actorLabel(r, isStaff(session))} />
+        <Timeline steps={words ? shown.map((s) => ({ ...s, label: stateName(s.state, s.reasonCode) })) : steps} orientation="horizontal" reasons={reasonLabel} actorLabel={(r) => actorLabel(r, isStaff(session))} />
 
         {/* Only while the unit is anywhere near a bench. On a listed or sold
             item it is a question nobody is asking. Our team only: a seller is not sent
@@ -234,12 +257,12 @@ export function ItemDetailPage() {
           {[...history].reverse().map((h) => (
             <li key={h.id} className="detail__history-row">
               <span className="detail__history-move">
-                {h.fromState ? `${STATE_LABELS[h.fromState] ?? h.fromState} → ` : ''}
-                <strong>{STATE_LABELS[h.toState] ?? h.toState}</strong>
+                {h.fromState ? `${stateName(h.fromState)} → ` : ''}
+                <strong>{stateName(h.toState, h.reasonCode)}</strong>
               </span>
               <span className="tg-muted detail__history-meta">
                 {actorLabel(h.actorRole, isStaff(session))} · {dateTime(h.occurredAt)}
-                {h.reasonCode ? ` · ${reasonLabel[h.reasonCode] ?? h.reasonCode}` : ''}
+                {h.reasonCode && !(words && h.reasonCode === 'seller_withdrawal') ? ` · ${reasonLabel[h.reasonCode] ?? h.reasonCode.replace(/_/g, ' ')}` : ''}
               </span>
               {/* The whole point of demanding a note on a reversal is that
                   somebody reads it later. This is later. */}
@@ -350,6 +373,31 @@ function Figure({ label, value, sub }: { label: string; value: ReactNode; sub?: 
   )
 }
 
+/** A saved draft is only useful with a way to finish it, and a way to be rid of it (TG-423). */
+function DraftNotice({ submissionId }: { submissionId: string }) {
+  const nav = useNavigate()
+  const { ask, dialog } = useConfirm()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  async function discard() {
+    if (!(await ask({ title: 'Discard this draft?', body: 'It has not been sent to us. Its details and photos are deleted and cannot be restored.', confirmLabel: 'Discard', destructive: true }))) return
+    setBusy(true); setError(null)
+    try { await api.withdrawSubmission(submissionId); nav('/sell/manage', { replace: true }) }
+    catch (e) { setError(e instanceof ApiError ? e.message : 'Could not discard it'); setBusy(false) }
+  }
+  return (
+    <StatusNotice tone="warn" icon="!">
+      {dialog}
+      <p><strong>You have not sent this to us yet.</strong> Everything you entered is saved.</p>
+      <div className="detail__draft">
+        <Link className="tg-button tg-button--primary" to={`/sell/${submissionId}`}>Finish and send</Link>
+        <button type="button" className="tg-button" disabled={busy} onClick={discard}>{busy ? 'Discarding…' : 'Discard draft'}</button>
+      </div>
+      {error && <p className="ops__error" role="alert">{error}</p>}
+    </StatusNotice>
+  )
+}
+
 /** Who made a move, in the reader's terms: staff see roles, a seller sees "You" and "TrueGlaz" (TG-338). */
 function actorLabel(role: string | null | undefined, staff: boolean): string {
   if (staff) return role ?? 'System'
@@ -375,8 +423,11 @@ function ItemNotFound({ staff }: { staff: boolean }) {
  * The line under "Lifecycle". An accepted item says what its payout is doing, in the
  * same words as the Paid step: it can be on hold, and "on its way" was then untrue (TG-398).
  */
-function sellerBlurb(state: string, sale: ItemSale | null | undefined): string | undefined {
-  if (state === 'ACCEPTED') return `The buyer accepted it. ${saleSteps(state, sale).paid.desc}`
+function sellerBlurb(state: string, sale: ItemSale | null | undefined, withdrew: boolean): string | undefined {
+  if (state === 'ACCEPTED') { const s = saleSteps(state, sale); return `${s.sold.desc} ${s.paid.desc}` }
+  if (state === 'DELIVERED') return saleSteps(state, sale).sold.desc
+  if (isBuyerReturn(state)) return `${buyerReturnLine(state, sale)} Your payout waits until this is settled.`
+  if (withdrew && (state === 'REJECTED_PRE_INTAKE' || state === 'EXPIRED')) return 'You withdrew it before sending it in. There is nothing more to do.'
   return SELLER_BLURBS[state]
 }
 
@@ -396,7 +447,13 @@ const SELLER_BLURBS: Record<string, string> = {
   RESERVED: 'A buyer is checking out.',
   SOLD: 'Sold. The buyer\'s payment is held until they accept it.',
   DISPATCHED: 'On its way to the buyer.',
-  DELIVERED: 'Delivered. The buyer has a few days to check it.',
+  REJECTED_PRE_INTAKE: 'We could not take it. It stays with you.',
+  EXPIRED: 'It was not posted by the ship-by date, so we cancelled the label. You can send it again.',
+  UNSOLD_REVIEW: 'It has not sold yet, and we are deciding what to do next.',
+  RELISTED: 'It is going back on sale.',
+  RETURN_TO_SELLER: 'We are sending it back to you.',
+  RETURNED: 'It is back with you.',
+  ARCHIVED: 'This item is closed.',
   QUARANTINED: 'On hold. We will contact you.',
   SELLER_DECLINED: 'You turned down the price.',
   INSPECTION_FAILED: 'It did not pass inspection.',

@@ -6,7 +6,7 @@ import {
   type VaultItem, type ProductModel, ApiError,
 } from '@trueglaz/core'
 import { ErrorNote, Loading } from '../components/ui'
-import { AddPolicyModal, ClaimHelpModal, CoverStrip, Modal, QuoteModal } from '../components/VaultInsurance'
+import { AddPolicyModal, ClaimHelpModal, CoverStrip, FilePick, Modal, QuoteModal } from '../components/VaultInsurance'
 import { ModelPhoto } from '../components/ModelPhoto'
 import './VaultPage.css'
 import { DateField } from '../components/DateField'
@@ -27,6 +27,7 @@ export function VaultPage() {
   const [insuring, setInsuring] = useState<{ item: VaultItem; what: 'quote' | 'policy' | 'claim' } | null>(null)
   // TG-334: reading a camera's shutter count from a photo it took.
   const [shutterFor, setShutterFor] = useState<VaultItem | null>(null)
+  const [editing, setEditing] = useState<VaultItem | null>(null)
   const insured = (data ?? []).filter((i) => i.policy).length
   // Asked for a quote or sent a policy: say so, not "0 insured".
   const issuing = (data ?? []).filter((i) => !i.policy && i.insuranceRequest).length
@@ -65,7 +66,7 @@ export function VaultPage() {
         <ul className="vault__list">
           {items.map((it) => (
             <GearCard key={it.id} item={it} focused={it.id === itemId} onChanged={reload}
-              onInsure={(what) => setInsuring({ item: it, what })} onShutter={() => setShutterFor(it)} />
+              onInsure={(what) => setInsuring({ item: it, what })} onShutter={() => setShutterFor(it)} onEdit={() => setEditing(it)} />
           ))}
         </ul>
       )}
@@ -77,6 +78,7 @@ export function VaultPage() {
           onShutter={(it) => { setAdding(false); reload(); setShutterFor(it) }}
         />
       )}
+      {editing && <EditGearModal item={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload() }} />}
       {insuring?.what === 'quote' && (
         <QuoteModal item={insuring.item} onClose={() => setInsuring(null)} onDone={() => { setInsuring(null); reload() }} />
       )}
@@ -93,8 +95,8 @@ const WARRANTY_LABEL: Record<VaultItem['warrantyStatus'], string> = {
   active: 'Under warranty', expiring: 'Warranty ending soon', expired: 'Warranty expired', unknown: 'Warranty unknown',
 }
 
-function GearCard({ item, focused, onInsure, onChanged, onShutter }: {
-  item: VaultItem; focused?: boolean; onInsure: (what: 'quote' | 'policy' | 'claim') => void; onChanged: () => void; onShutter: () => void
+function GearCard({ item, focused, onInsure, onChanged, onShutter, onEdit }: {
+  item: VaultItem; focused?: boolean; onInsure: (what: 'quote' | 'policy' | 'claim') => void; onChanged: () => void; onShutter: () => void; onEdit: () => void
 }) {
   const [busy, setBusy] = useState(false)
   const { ask, dialog } = useConfirm()
@@ -138,6 +140,7 @@ function GearCard({ item, focused, onInsure, onChanged, onShutter }: {
       </div>
       <div className="gear__right">
         <div className="gear__actions">
+          <button className="tg-button tg-button--small tg-button--ghost" onClick={onEdit}>Edit</button>
           {item.cameraBody !== false && (
             <button className="tg-button tg-button--small tg-button--ghost" onClick={onShutter}>
               {item.shutterCountSource === 'photo' ? 'Check shutter again' : 'Find shutter count'}
@@ -150,6 +153,78 @@ function GearCard({ item, focused, onInsure, onChanged, onShutter }: {
       <CoverStrip item={item} onChanged={onChanged}
         onQuote={() => onInsure('quote')} onAddPolicy={() => onInsure('policy')} onClaimHelp={() => onInsure('claim')} />
     </li>
+  )
+}
+
+// -- edit gear -----------------------------------------------------------------
+
+/** Change what was typed when it was added, the same details the app can edit (TG-424). */
+function EditGearModal({ item, onClose, onSaved }: { item: VaultItem; onClose: () => void; onSaved: () => void }) {
+  const [serial, setSerial] = useState(item.serial ?? '')
+  const [warranty, setWarranty] = useState(item.warrantySource === 'manual' ? item.warrantyExpiry ?? '' : '')
+  const [acquired, setAcquired] = useState<'' | 'new' | 'used'>(item.acquired ?? '')
+  const [from, setFrom] = useState<'' | 'authorised_dealer' | 'trueglaz' | 'other'>(item.boughtFrom ?? '')
+  const [shop, setShop] = useState(item.boughtFromName ?? '')
+  const [notes, setNotes] = useState(item.notes ?? '')
+  const [bill, setBill] = useState(item.bill ?? null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  // The bill saves as soon as it uploads, so closing afterwards still has something new to show.
+  const close = () => (bill?.id !== item.bill?.id ? onSaved() : onClose())
+
+  async function save() {
+    setBusy(true); setErr(null)
+    try {
+      await api.updateGear(item.id, {
+        ...(warranty ? { warrantyExpiry: warranty } : {}),
+        ...(acquired ? { acquired } : {}),
+        ...(from ? { boughtFrom: from, boughtFromName: from === 'trueglaz' ? '' : shop.trim() } : {}),
+        ...(serial.trim() && serial.trim() !== (item.serial ?? '') ? { serial: serial.trim() } : {}),
+        notes: notes.trim(),
+      })
+      onSaved()
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : 'Could not save that')
+    } finally { setBusy(false) }
+  }
+
+  return (
+    <Modal title="Edit details" onClose={close}>
+      <p className="vault__hint">{item.modelLabel}</p>
+      <div className="vault__grid2">
+        <label className="vault__field"><span>Serial number</span>
+          <input className="tg-input" value={serial} onChange={(e) => setSerial(e.target.value)} placeholder="Kept private & sealed" /></label>
+        <label className="vault__field"><span>Warranty ends</span>
+          <DateField aria-label="Warranty ends" value={warranty} min={item.purchaseDate ?? undefined} onChange={setWarranty} /></label>
+      </div>
+      <div className="vault__grid2">
+        <label className="vault__field"><span>Bought</span>
+          <select className="tg-input" value={acquired} onChange={(e) => setAcquired(e.target.value as typeof acquired)}>
+            {!item.acquired && <option value="">Not saying</option>}<option value="new">New</option><option value="used">Used</option>
+          </select></label>
+        <label className="vault__field"><span>Bought from</span>
+          <select className="tg-input" value={from} onChange={(e) => setFrom(e.target.value as typeof from)}>
+            {!item.boughtFrom && <option value="">Not saying</option>}<option value="authorised_dealer">Authorised dealer</option>
+            <option value="trueglaz">TrueGlaz</option><option value="other">Somewhere else</option>
+          </select></label>
+      </div>
+      {from && from !== 'trueglaz' && <label className="vault__field"><span>Shop or seller</span>
+        <input className="tg-input" value={shop} onChange={(e) => setShop(e.target.value)} placeholder="Optional" /></label>}
+      <label className="vault__field"><span>Notes</span>
+        <input className="tg-input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" /></label>
+      <div className="vault__field"><span>Bill</span>
+        <FilePick itemId={item.id} kind="invoice" doc={bill} onDoc={setBill} /></div>
+      <p className="vault__hint">
+        {item.warrantySource === 'derived' && item.warrantyExpiry
+          ? `We estimated the warranty ends ${dateOnly(item.warrantyExpiry)}, from the purchase date. Enter the date on your bill or warranty card to replace it.`
+          : 'Warranty end date: from your bill or warranty card.'}
+      </p>
+      {err && <p className="ops__error" role="alert">{err}</p>}
+      <div className="vault__modal-actions">
+        <button className="tg-button" onClick={close}>Cancel</button>
+        <button className="tg-button tg-button--primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
+      </div>
+    </Modal>
   )
 }
 

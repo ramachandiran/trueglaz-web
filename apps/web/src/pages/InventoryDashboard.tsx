@@ -5,7 +5,7 @@ import {
   api, money, useApi, useSession, isStaff,
   type ConsignmentItem, type NextState,
 } from '@trueglaz/core'
-import { planMove, type Planned } from '../components/NextActions'
+import { planMoves, type Planned } from '../components/NextActions'
 import { ModelPhoto } from '../components/ModelPhoto'
 import { QueueScreen } from '../components/QueueScreen'
 import { rowOpen } from '../components/rowOpen'
@@ -174,8 +174,7 @@ export function InventoryDashboard() {
 
   /** The moves this person could make on this item, in rule order. */
   function movesFor(item: ConsignmentItem): Planned[] {
-    return (nextByState.get(item.currentState) ?? [])
-      .map((n) => planMove(n, item.currentState, item.id, session))
+    return planMoves(nextByState.get(item.currentState) ?? [], item.currentState, item.id, session)
   }
 
   return (

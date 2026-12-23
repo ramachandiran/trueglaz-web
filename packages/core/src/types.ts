@@ -124,6 +124,10 @@ export interface ItemSale {
   windowEndsAt: string | null
   acceptedAt: string | null
   payout: ItemPayout | null
+  /** A buyer's return of it: requested, approved, received, inspected, escalated, declined, sale_stands, refunded (TG-416). */
+  returnState?: string | null
+  /** The buyer cancelled while it was with the courier, rather than returning it. */
+  recalled?: boolean
 }
 
 export interface ItemPayout {
@@ -208,6 +212,10 @@ export interface ItemDetail {
   listings: Listing[]
   /** The sale and its payout, for the seller and staff (TG-319). */
   sale?: ItemSale | null
+  /** Why we turned it down or failed it, written for the seller (TG-418). */
+  stoppedBecause?: string | null
+  /** What each reason code in the history means. */
+  reasonLabels?: Record<string, string>
 }
 
 export interface Grade {
@@ -1834,6 +1842,8 @@ export interface ReturnForBuyer {
   courierCode: string | null
   trackingNumber: string | null
   video?: ReturnEvidence | null
+  /** After a refused return: the parcel going back to the buyer (TG-421). */
+  sentBack?: { courierCode: string | null; trackingNumber: string | null; dispatchedAt: string | null; deliveredAt: string | null } | null
 }
 
 /** The buyer's unboxing video for a return. */
@@ -2050,7 +2060,7 @@ export interface SellerHome {
   pipeline: { key: string; label: string; count: number; tone: string }[]
   money: { paidOutMinor: number; owedMinor: number; expectedMinor: number; soldCount: number; itemCount: number }
   actions: { key: string; title: string; hint: string; count: number; href: string; tone: 'urgent' | 'normal' | 'quiet' }[]
-  recent: { itemId: string; sku: string; title: string; toState: string; at: string | null; grade: string | null; priceMinor: number | null; modelSlug?: string | null; /** with_us | on_sale | sold | closed | back */ stage?: string | null }[]
+  recent: { itemId: string; sku: string; title: string; toState: string; at: string | null; grade: string | null; priceMinor: number | null; modelSlug?: string | null; /** with_us | on_sale | sold | closed | back */ stage?: string | null; /** Its last move was the seller calling it off (TG-419). */ withdrawn?: boolean }[]
   /** Open Wanted asks read against this seller's unsold gear. */
   wantedMatches: WantedMatch[]
 }

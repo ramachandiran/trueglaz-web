@@ -49,7 +49,9 @@ function mark(parts: Array<Omit<TimelineStep, 'status'> & { done: boolean }>): T
 export function saleSteps(line: StaffOrderLine, events: OrderLineEvent[]): TimelineStep[] {
   const cancelled = last(events, 'cancel_approved')
   const accepted = last(events, 'closed')
-  const delivered = last(events, 'delivered')
+  // The first delivery is the sale's own; a second one is the parcel we sent back after refusing a return (TG-421).
+  const delivered = last(events.filter((e) => !e.data.sentBack), 'delivered')
+  const sentBack = events.some((e) => e.kind === 'return_sale_stands')
   const windowEnds = line.acceptanceWindowEndsAt
   const windowOver = !!accepted || (!!windowEnds && new Date(windowEnds).getTime() < Date.now())
   const parts = [
@@ -59,6 +61,18 @@ export function saleSteps(line: StaffOrderLine, events: OrderLineEvent[]): Timel
     { ...pick('Acceptance window', 'window', undefined, null), done: !!delivered && windowOver, occurredAt: (accepted?.at ?? windowEnds) ?? undefined },
     pick('Accepted', 'accepted', accepted, line.acceptedAt),
   ]
+  if (sentBack) {
+    const back = last(events.filter((e) => e.data.sentBack), 'delivered')
+    parts.push(pick('Back with the buyer', 'sent_back', back))
+  }
+  // TG-420: while the item is coming back, or once it has, the sale's own steps stop there.
+  if (line.state === 'return_requested' || line.state === 'returned') {
+    const refunded = last(events, 'return_refunded')
+    const asked = last(events, 'return_requested', 'cancel_approved')
+    const base = parts.slice(0, 3).filter((p) => p.done).map(({ done: _d, ...p }) => ({ ...p, status: 'done' as const }))
+    const e = line.state === 'returned' ? refunded : asked
+    return [...base, { state: line.state, label: line.state === 'returned' ? 'Returned' : 'Coming back', status: 'current', detour: true, occurredAt: e?.at, actorRole: e?.actorRole ?? null }]
+  }
   if (cancelled) {
     const base = parts.slice(0, 1).map(({ done: _d, ...p }) => ({ ...p, status: 'done' as const }))
     return [...base, { state: 'cancelled', label: 'Cancelled', status: 'current', detour: true, occurredAt: cancelled.at, actorRole: cancelled.actorRole }]
