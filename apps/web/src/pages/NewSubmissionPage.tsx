@@ -1,39 +1,46 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, ApiError, singularCategory, useApi, useSession } from '@trueglaz/core'
+import { api, ApiError, singularCategory, useApi, useSession, type SellBlock } from '@trueglaz/core'
 import { ModelPicker } from '../components/ModelPicker'
 import { PhotoPicker } from '../components/PhotoPicker'
 import { ErrorNote, GradePicker, Loading } from '../components/ui'
 import { Setup } from './SellerHomePage'
 import './SellPage.css'
 
+/** Not set up yet: the steps still to do say more than one reason would. */
+const SETTING_UP = ['identity_needed', 'identity_in_review', 'identity_failed', 'selling_in_review']
+
 /**
  * The form is for people who can sell. Anyone else would fill in all of it and
- * be refused at the end, so they see the steps still to do instead (TG-396).
+ * be refused at the end, so we ask first and show what is left to do (TG-396, TG-411).
  */
 export function NewSubmissionPage() {
-  const { session } = useSession()
-  const home = useApi(() => api.sellerHome(), [])
-  if (home.data?.status.canSell) return home.data.status.panStatus === 'rejected' ? <PanFirst /> : <ConsignForm />
-  if (home.data) {
-    return <Setup d={home.data} first={(session?.displayName ?? '').split(' ')[0]} note="You can send in an item once your account is approved for selling. Here is what is left to do." />
-  }
-  if (home.error) return <ErrorNote error={home.error} onRetry={home.reload} />
-  return <Loading label="Opening the form" />
+  const check = useApi(() => api.startCheck(), [])
+  if (check.error) return <ErrorNote error={check.error} onRetry={check.reload} />
+  if (!check.data) return <Loading label="Opening the form" />
+  const { block } = check.data
+  if (!block) return <ConsignForm />
+  return SETTING_UP.includes(block.code) ? <SetupFirst /> : <SellBlocked block={block} />
 }
 
-/** Staff turned the PAN down: nothing new can be sent in until it is uploaded again (TG-410). */
-function PanFirst() {
-  const pan = useApi(() => api.pan(), [])
+function SetupFirst() {
+  const { session } = useSession()
+  const home = useApi(() => api.sellerHome(), [])
+  if (home.error) return <ErrorNote error={home.error} onRetry={home.reload} />
+  if (!home.data) return <Loading label="Opening the form" />
+  return <Setup d={home.data} first={(session?.displayName ?? '').split(' ')[0]} note="You can send in an item once your account is approved for selling. Here is what is left to do." />
+}
+
+/** Set up, but something stops a new item for now: the reason, and where to fix it. */
+function SellBlocked({ block }: { block: SellBlock }) {
   return (
     <div className="consign">
-      <h1 className="sell__title">Upload your PAN card again first</h1>
+      <h1 className="sell__title">{block.title}</h1>
       <section className="tg-card sell__panel">
-        {pan.data?.rejectedReason && <p>Our team said: “{pan.data.rejectedReason}”</p>}
-        <p className="tg-muted">
-          You can send in an item as soon as the new card is uploaded. Items already with us or on sale carry on as they are.
-        </p>
-        <p><Link className="tg-button tg-button--primary" to="/profile#pan">Upload PAN card</Link></p>
+        {block.reason && <p>Our team said: “{block.reason}”</p>}
+        <p>{block.message}</p>
+        {block.code !== 'selling_not_approved' && <p className="tg-muted">Items already with us or on sale carry on as they are.</p>}
+        {block.action && block.link && <p><Link className="tg-button tg-button--primary" to={block.link}>{block.action}</Link></p>}
       </section>
     </div>
   )

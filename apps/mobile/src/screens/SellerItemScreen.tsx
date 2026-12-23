@@ -22,6 +22,7 @@ import { sizedUri, useModelImages } from '../components/ModelImage'
 import { DetailHeader, RefCard, StickyFooter, SummaryCard } from '../components/DetailParts'
 import { OrderHistory, type HistoryEntry } from '../components/LineHistoryList'
 import { GearArt } from '../components/kit'
+import { SellBlockCard } from '../components/SellBlockCard'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { confirm } from '../components/Confirm'
 import { PriceCutSheet } from '../components/PriceCutSheet'
@@ -51,8 +52,12 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
   const legs = useApi(() => (st === 'RETURN_TO_SELLER' || st === 'RETURNED' ? api.itemShipments(id) : Promise.resolve([] as ShipmentLeg[])), [id, st])
   const addresses = useApi(() => (st === 'RETURN_TO_SELLER' ? api.myAddresses() : Promise.resolve([] as Address[])), [st])
   
+  // TG-411: an unsent draft says why it cannot be sent before they press the button.
+  const check = useApi(() => (st === 'DRAFT' ? api.startCheck() : Promise.resolve({ block: null })), [st])
+  const block = check.data?.block
+
   // Back from Edit: read the draft again.
-  useEffect(() => navigation.addListener('focus', () => { item.reload(); photos.reload() }), [navigation]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => navigation.addListener('focus', () => { item.reload(); photos.reload(); check.reload() }), [navigation]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const track = useMemo(
     () => (item.data ? sellerTrack(item.data.history, item.data.item.currentState, item.data.sale, (kind) => {
@@ -195,6 +200,8 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
             </View>
           </View>
 
+          {block && <SellBlockCard block={block} navigation={navigation} />}
+
           {photoCount === 0 && (
             <View style={{ flexDirection: 'row', gap: t.space.x3, alignItems: 'flex-start', backgroundColor: t.colors.warnSoft, borderRadius: 14, padding: t.space.x3 }}>
               <Ionicons name="camera-outline" size={20} color={t.colors.warn} />
@@ -269,7 +276,7 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
         {/* Delete is the secondary button, not red text (TG-190); it still asks first. */}
         <StickyFooter>
           <Button label={busy === 'delete' ? 'Deleting…' : 'Delete draft'} variant="ghost" onPress={deleteDraft} disabled={!!busy} style={{ flex: 1 }} />
-          <Button label="Submit for review" variant="cta" onPress={submit} loading={busy === 'submit'} disabled={!!busy} style={{ flex: 2 }} />
+          <Button label="Submit for review" variant="cta" onPress={submit} loading={busy === 'submit'} disabled={!!busy || !!block} style={{ flex: 2 }} />
         </StickyFooter>
       </View>
     )

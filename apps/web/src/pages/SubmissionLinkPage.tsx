@@ -4,6 +4,7 @@ import { api, ApiError, money, useApi } from '@trueglaz/core'
 import { useConfirm } from '../components/ConfirmDialog'
 import { ErrorNote, Loading } from '../components/ui'
 import '../components/PhotoUpload.css'
+import '../components/SellerPriceDecision.css'
 import './DetailPage.css'
 
 /**
@@ -23,6 +24,9 @@ export function SubmissionLinkPage() {
   const { id = '' } = useParams()
   const nav = useNavigate()
   const view = useApi(() => api.submission(id), [id])
+  // Say why it cannot be sent before they press the button, not after (TG-411).
+  const check = useApi(() => api.startCheck(), [])
+  const block = check.data?.block
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -82,9 +86,15 @@ export function SubmissionLinkPage() {
             </li>
           ))}
         </ul>
+        {block && (
+          <p className="spd__pan" role="status">
+            <strong>{block.title}.</strong> {block.message}{' '}
+            {block.action && block.link && <Link to={block.link}>{block.action}</Link>}
+          </p>
+        )}
         {error && <p className="ops__error" role="alert">{error}</p>}
         <div className="detail__actions" style={{ display: 'flex', gap: 'var(--tg-space-2)', marginTop: 'var(--tg-space-3)' }}>
-          <button className="tg-button tg-button--primary" disabled={busy} onClick={send}>
+          <button className="tg-button tg-button--primary" disabled={busy || !!block} onClick={send}>
             {busy ? 'Sending…' : 'Send for review'}
           </button>
           <Link className="tg-button" to="/sell/manage">Not now</Link>

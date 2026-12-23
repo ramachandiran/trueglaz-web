@@ -2005,6 +2005,17 @@ export interface StaffInsights {
   bench?: { itemId: string; receivedAt: string | null }[]
 }
 
+/** Why a seller may not send in an item now, what to do, and where on the website (TG-411). */
+export interface SellBlock {
+  /** pan_reupload_needed | identity_needed | identity_in_review | identity_redo | identity_failed | identity_expired | selling_in_review | selling_not_approved | too_many_waiting */
+  code: string
+  title: string
+  message: string
+  reason: string | null
+  action: string | null
+  link: string | null
+}
+
 /** A seller's day: where their gear is, what they are owed, what is waiting on them. */
 export interface SellerHome {
   status: { canSell: boolean; kycStatus: string; sellingState: string; hasPayoutAccount: boolean; /** none | submitted | verified | rejected */ panStatus?: string }
