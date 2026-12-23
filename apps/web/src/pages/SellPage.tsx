@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useEscape } from '../components/useEscape'
 import { Link, useSearchParams } from 'react-router-dom'
-import {
+import { RETURN_STEP_LABEL,
   api, ApiError, dateOnly, money, useApi, HAPPY_PATH, STATE_LABELS,
   type SellerApprovalView, type KycStatus, type PanView, payoutHoldText,
 } from '@trueglaz/core'
@@ -443,7 +443,9 @@ function MyItems() {
                 <div className="sell__widget-header">
                   <strong className="sell__widget-title">{title}</strong>
                   <div className="sell__widget-badges">
-                    {item.sale ? <SaleBadge state={item.currentState} sale={item.sale} /> : null}{!item.sale || !['SOLD', 'DISPATCHED', 'DELIVERED', 'ACCEPTED'].includes(item.currentState) ? <StateBadge state={item.currentState} /> : null}
+                    {item.sale ? <SaleBadge state={item.currentState} sale={item.sale} /> : null}{!item.sale || !['SOLD', 'DISPATCHED', 'DELIVERED', 'ACCEPTED'].includes(item.currentState) ? (item.returnStep
+                      ? <span className={`tg-badge${item.returnStep === 'delivered' || item.returnStep === 'problem' ? ' tg-badge--warn' : ''}`}>{RETURN_STEP_LABEL[item.returnStep]}</span>
+                      : <StateBadge state={item.currentState} />) : null}
                     {item.assignedGradeCode && <GradeBadge code={item.assignedGradeCode} />}
                   </div>
                 </div>

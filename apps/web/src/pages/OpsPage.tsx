@@ -4,7 +4,7 @@ import { rowOpen } from '../components/rowOpen'
 import {
   gradeStaffText, gradeText, titleWithoutGrade,
   api, ApiError, dateOnly, dateTime, isStaff, money, relative, STATE_LABELS, useApi, useSession,
-  sendHomeWhy, courierName,
+  RETURN_STEP_STAFF, returnProblem, sendHomeWhy, courierName,
   type BenchReport, type ConsignmentItem, type InboundClock, type ManagedListing, type PriceDecision, type ReviewRequest, type SendHomeRow, type Submission, type Technician,
 } from '@trueglaz/core'
 import { GradeBadge, StateBadge } from '../components/ui'
@@ -13,7 +13,7 @@ import { pageOf, useClearParams, useQueryState } from '../components/useQuerySta
 import { useSort, SortTh, type SortState, type SortValue } from '../components/useSort'
 import { downloadCsv, ExportButton, rupees } from '../components/csv'
 import { useStaffNotice } from '../components/staffNotice'
-import { ActionDialog, Comment, Facts, Field, ReceiveDialog, ReopenDialog, SendHomeDeliveredDialog, SendHomeDialog, sendHomeAddress } from '../components/OpsDialogs'
+import { ActionDialog, Comment, Facts, Field, ReceiveDialog, ReopenDialog, ReturnProblemDialog, SendHomeDeliveredDialog, SendHomeDialog, sendHomeAddress } from '../components/OpsDialogs'
 import './OpsPage.css'
 
 // TG-367: a technician works three queues of their own (waiting, progress, closed); staff see the whole bench (inspect).
@@ -171,7 +171,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
   // rather than stored — a technician must never land on a tab that is not there.
   const allowed: Queue[] = mode === 'requests' ? ['wanted'] : staff ? ['intake', 'shipping', 'inbound', 'inspect', 'price', 'decision', 'listed', 'home'] : ['waiting', 'progress', 'closed']
   // A seller took an item off sale while this page is open: it moves from On sale to Return to seller (TG-412).
-  useStaffNotice(['staff_item_withdrawn'], () => { if (staff && mode === 'intake') { listed.reload(); sendHome.reload() } })
+  useStaffNotice(['staff_item_withdrawn', 'staff_return_confirmed', 'staff_return_problem'], () => { if (staff && mode === 'intake') { listed.reload(); sendHome.reload() } })
   const active = allowed.includes(queue) ? queue : allowed[0]
 
   const statusTabs = REQUEST_STATES.map((st) => ({
@@ -264,11 +264,11 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
   const deadline = (r: any): number => { const x = decisions.get(r.id)?.expiresAt; return x ? new Date(x).getTime() : Infinity }
   // Closed: the inspection closed most recently leads.
   const closedAt = (r: any): number => { const x = reportOf.get(r.id)?.submittedAt; return x ? new Date(x).getTime() : 0 }
-  // Return to seller: units still to pack first, the one waiting longest leading (TG-376).
+  // Return to seller: reported problems first, then units to pack, on the way and waiting for the seller; the oldest leading (TG-376, TG-413).
   const since = (r: any): number => (r.since ? new Date(r.since).getTime() : 0)
   const byDefault = (rs: any[]) => [...rs].sort(active === 'decision'
     ? (a, b) => deadline(a) - deadline(b) || timeOf(b) - timeOf(a)
-    : active === 'home' ? (a, b) => (a.leg ? 1 : 0) - (b.leg ? 1 : 0) || since(a) - since(b)
+    : active === 'home' ? (a, b) => HOME_ORDER.indexOf(a.step) - HOME_ORDER.indexOf(b.step) || since(a) - since(b)
     : active === 'closed' ? (a, b) => closedAt(b) - closedAt(a)
     : (a, b) => lateness(b) - lateness(a) || timeOf(b) - timeOf(a))
   // A column the person picked replaces that order; with none picked the queue keeps its own.
@@ -376,6 +376,9 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
   )
 }
 
+/** The order of the Return to seller tab: what needs staff first. */
+const HOME_ORDER = ['problem', 'packing', 'on_the_way', 'delivered']
+
 /** Each stage's heading and its one line (TG-198). */
 const STAGE: Record<Queue, { title: string; line: string }> = {
   intake: { title: 'Intake', line: 'New submissions to approve or reject. A rejection gives the seller a reason.' },
@@ -388,7 +391,7 @@ const STAGE: Record<Queue, { title: string; line: string }> = {
   price: { title: 'Waiting for listing', line: 'Inspections the technician has closed: confirm the grade, then set the price to list it.' },
   decision: { title: 'Seller price', line: 'Prices waiting on the seller: below their floor, a downgrade, or manual pricing. Remind them before the deadline, because when it passes the unit moves to Seller declined. The nearest deadline leads.' },
   listed: { title: 'Listed', line: 'Everything on sale now. Reprice without leaving Seller intake.' },
-  home: { title: 'Return to seller', line: 'Units going back to their sellers: taken off sale, unsold, declined or failed. Pack and ship each one, then mark it delivered.' },
+  home: { title: 'Return to seller', line: 'Units going back to their sellers: taken off sale, unsold, declined or failed. Pack and ship each one, then mark it delivered. It closes when the seller confirms they have it.' },
   wanted: { title: 'Requests', line: 'What buyers have asked for. Publish to the Wanted board or turn down.' },
 }
 
@@ -492,7 +495,7 @@ function opsColumns(queue: Queue, c: OpsCtx): Record<string, (r: any) => SortVal
     }
     case 'home': return {
       item: (r) => r.model ?? r.internalSku, seller: (r) => r.sellerName, why: (r) => sendHomeWhy(r.fromState), since: (r) => r.since,
-      bin: (r) => r.binCode, status: (r) => (r.leg ? 1 : 0),
+      bin: (r) => r.binCode, status: (r) => HOME_ORDER.indexOf(r.step),
     }
     case 'wanted': return { wanted: (r) => r.wanted, buyer: (r) => r.buyerName, upto: (r) => r.maxPriceMinor, asked: (r) => r.createdAt, status: (r) => r.state, updated }
   }
@@ -534,7 +537,7 @@ function exportQueue(queue: Queue, rows: any[], c: OpsCtx) {
     case 'home':
       return downloadCsv('return-to-seller', ['SKU', 'Item', 'Seller', 'Phone', 'Why', 'Note', 'Since', 'Bin', 'Status', 'Courier', 'Tracking', 'Address'],
         rows.map((r: SendHomeRow) => [r.internalSku, r.model, r.sellerName, r.sellerPhone, sendHomeWhy(r.fromState), r.note, r.since, r.binCode,
-          r.leg ? 'On the way' : 'To pack', courierName(r.leg?.courierCode), r.leg?.trackingNumber, sendHomeAddress(r.address)]))
+          RETURN_STEP_STAFF[r.step], courierName(r.leg?.courierCode), r.leg?.trackingNumber, sendHomeAddress(r.address)]))
     case 'wanted':
       return downloadCsv('buyer-requests', ['Wanted', 'Buyer', 'Up to (INR)', 'Minimum grade', 'Note', 'Status', 'Asked', 'Last updated'],
         rows.map((r) => [r.wanted, r.buyerName, rupees(r.maxPriceMinor), gradeText(r.minGradeCode), r.note, REQUEST_STATE_LABEL[r.state] ?? r.state, r.createdAt, when(r)]))
@@ -552,7 +555,7 @@ function lastUpdated(queue: Queue, r: any, clock: Map<string, InboundClock>): st
     case 'shipping':
     case 'inbound': return latest(clock.get(r.id)?.updatedAt, ...r.items.map((i: ConsignmentItem) => i.updatedAt))
     case 'listed': return latest(r.updatedAt, r.listedAt)
-    case 'home': return latest(r.leg?.dispatchedAt, r.since)
+    case 'home': return latest(r.problem?.reportedAt, r.leg?.deliveredAt, r.leg?.dispatchedAt, r.since)
     case 'wanted': return latest(r.updatedAt, r.createdAt)
     default: return r.updatedAt ?? null
   }
@@ -1292,20 +1295,22 @@ function SendHomeTable({ rows, sort, reload }: { sort: SortState<any>; rows: Sen
               </td>
               <td>{r.binCode ? <span className="tg-mono">{r.binCode}</span> : <span className="tg-muted">—</span>}</td>
               <td>
-                {r.leg ? (
-                  <>
-                    <span className="tg-badge">On the way</span>
-                    <span className="ops__gear">{courierName(r.leg.courierCode)} {r.leg.trackingNumber}</span>
-                  </>
-                ) : <span className="tg-badge tg-badge--warn">To pack</span>}
+                <span className={`tg-badge${r.step === 'problem' ? ' tg-badge--bad' : r.step === 'packing' ? ' tg-badge--warn' : ''}`}>{RETURN_STEP_STAFF[r.step]}</span>
+                {r.step === 'problem' ? <span className="ops__gear">{returnProblem(r.problem?.reason)?.staff}</span>
+                  : r.step === 'delivered' ? <span className="ops__gear">Delivered {dateOnly(r.leg?.deliveredAt)}{r.leg?.answerBy ? ` · closes ${dateTime(r.leg.answerBy)}` : ''}</span>
+                  : r.leg && <span className="ops__gear">{courierName(r.leg.courierCode)} {r.leg.trackingNumber}</span>}
               </td>
               <td onClick={(e) => e.stopPropagation()}>
                 <span className="ops__inline">
-                  {r.leg ? (
+                  {r.step === 'problem' ? (
+                    <button className="tg-button tg-button--primary" onClick={() => d.open(
+                      <ReturnProblemDialog key={`${r.itemId}-problem`} row={r} onClose={d.close} onDone={reload} />,
+                    )}>Review problem</button>
+                  ) : r.step === 'on_the_way' ? (
                     <button className="tg-button tg-button--primary" onClick={() => d.open(
                       <SendHomeDeliveredDialog key={`${r.itemId}-delivered`} row={r} onClose={d.close} onDone={reload} />,
                     )}>Mark delivered</button>
-                  ) : (
+                  ) : r.step === 'packing' && (
                     <button className="tg-button tg-button--primary" onClick={() => d.open(
                       <SendHomeDialog key={`${r.itemId}-ship`} row={r} onClose={d.close} onDone={reload} />,
                     )}>Plan return</button>

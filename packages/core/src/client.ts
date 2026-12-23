@@ -830,6 +830,8 @@ export const api = {
   /** Prices still waiting on a seller, soonest deadline first (TG-365). */
   priceDecisions: () => get<PriceDecision[]>('/ops/price-decisions'),
   sendHomeList: () => get<SendHomeRow[]>('/ops/send-home'),
+  /** Settle what a seller reported about their return (TG-413). The note is sent to the seller. */
+  settleReturnProblem: (itemId: string, outcome: string, note: string) => post<void>(`/ops/send-home/${itemId}/problem/settle`, { outcome, note }),
   sendHomeDelivered: (itemId: string) => post<void>(`/ops/send-home/${itemId}/delivered`, {}),
   /** Chase a seller who has not answered a price (TG-365). Once a day per item. */
   remindPriceDecision: (approvalId: string) => post<PriceDecision>(`/ops/price-decisions/${approvalId}/remind`, {}),
@@ -1027,6 +1029,10 @@ export const api = {
     return res.text()
   },
   itemShipments: (itemId: string) => get<ShipmentLeg[]>(`/items/${itemId}/shipments`),
+  /** The seller has their item back (TG-413). */
+  confirmReturn: (itemId: string) => post<void>(`/items/${itemId}/return/received`, {}),
+  /** The seller says something is wrong with their return; photos follow with role `return_problem`. */
+  reportReturnProblem: (itemId: string, reason: string, note: string) => post<void>(`/items/${itemId}/return/problem`, { reason, note }),
   shipToSeller: (itemId: string, body: { courierCode: string; trackingNumber?: string | null; notes?: string | null }) =>
     post(`/items/${itemId}/ship-to-seller`, body),
 

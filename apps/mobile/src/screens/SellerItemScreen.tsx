@@ -6,7 +6,7 @@ import type * as ImagePicker from 'expo-image-picker'
 import { pickPhotos, type PhotoSource } from '../media/pickPhotos'
 import { PhotoTile, type UploadStatus } from '../components/PhotoUpload'
 import {
-  api, courierName, dateOnly, dateTime, gradeText, HAPPY_PATH, money, istDay, OFF_PATH_TERMINALS, parcelWeightProblem, saleChip, saleSteps, STATE_LABELS, useApi, useCounterOffer,
+  api, dateOnly, dateTime, gradeText, HAPPY_PATH, money, istDay, OFF_PATH_TERMINALS, parcelWeightProblem, saleChip, saleSteps, STATE_LABELS, useApi, useCounterOffer,
   type Address, type ItemSale, type ItemStateTransition, type PriceCutView, type SaleAction, type SellerApprovalView, type ShipmentLeg,
 } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
@@ -25,6 +25,8 @@ import { GearArt } from '../components/kit'
 import { SellBlockCard } from '../components/SellBlockCard'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { confirm } from '../components/Confirm'
+import { Notice } from '../components/Notice'
+import { BackHome, GoingHome } from '../components/SellerReturn'
 import { PriceCutSheet } from '../components/PriceCutSheet'
 
 /** Where a seller can still call it off (TG-139), and how. */
@@ -57,7 +59,7 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
   const block = check.data?.block
 
   // Back from Edit: read the draft again.
-  useEffect(() => navigation.addListener('focus', () => { item.reload(); photos.reload(); check.reload() }), [navigation]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => navigation.addListener('focus', () => { item.reload(); photos.reload(); check.reload(); legs.reload() }), [navigation]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const track = useMemo(
     () => (item.data ? sellerTrack(item.data.history, item.data.item.currentState, item.data.sale, (kind) => {
@@ -92,7 +94,6 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
   const onSaleMinor = cutInfo.data?.currentMinor ?? live?.priceMinor
   const beforeCuts = cutInfo.data?.beforeCutsMinor ?? null
   const nextCut = cutInfo.data?.nextCutAt && new Date(cutInfo.data.nextCutAt) > new Date() ? cutInfo.data.nextCutAt : null
-  const homeLeg = [...(legs.data ?? [])].reverse().find((l) => l.direction === 'trueglaz_to_seller')
   const homeAddress = (addresses.data ?? []).find((a) => a.isDefault) ?? addresses.data?.[0]
   const sale = item.data.sale
   const included = [it.hasBill && 'Bill', it.hasBox && 'Box', it.hasAccessories && 'Accessories'].filter(Boolean).join(' · ') || 'None'
@@ -300,17 +301,10 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
         {!cutDone && nextCut && state === 'LISTED' && (
           <Notice tone="good" icon="pricetag-outline" title={onSaleMinor != null ? `On sale at ${money(onSaleMinor)}` : "Price lowered"} body={`You can lower the price again after ${dateTime(nextCut)}.`} />
         )}
-        {state === 'RETURN_TO_SELLER' && (homeLeg && homeLeg.state !== 'delivered' ? (
-          <Notice tone="warn" icon="arrow-undo-outline" title="On its way back to you"
-            body={`${courierName(homeLeg.courierCode)} · tracking ${homeLeg.trackingNumber ?? '—'}${homeLeg.dispatchedAt ? ` · sent ${dateOnly(homeLeg.dispatchedAt)}` : ''}.${homeAddress ? ` To ${homeAddress.recipientName}, ${homeAddress.city} ${homeAddress.pincode}.` : ''}${homeLeg.insuredValueMinor != null ? ` Insured at ${money(homeLeg.insuredValueMinor)} until it is delivered.` : ''}${homeLeg.notes ? ` ${homeLeg.notes.trim()}${/[.!?…”"]$/.test(homeLeg.notes.trim()) ? '' : '.'}` : ''}`} />
-        ) : (
-          <Notice tone="warn" icon="arrow-undo-outline" title="Coming back to you. We are packing it now."
-            body={`${homeAddress ? `It goes to ${homeAddress.recipientName}, ${[homeAddress.line1, homeAddress.city].filter(Boolean).join(', ')} ${homeAddress.pincode}. ` : 'Add an address under Profile so we know where to send it. '}We will send you the courier and tracking number as soon as it leaves us.`} />
-        ))}
-        {state === 'RETURNED' && homeLeg?.state === 'delivered' && (
-          <Notice tone="good" icon="checkmark-circle" title="Back with you"
-            body={`Delivered${homeLeg.deliveredAt ? ` ${dateOnly(homeLeg.deliveredAt)}` : ''} by ${courierName(homeLeg.courierCode)}.`} />
+        {state === 'RETURN_TO_SELLER' && (
+          <GoingHome itemId={id} title={title} legs={legs.data ?? []} address={homeAddress} onDone={() => { reloadAll(); legs.reload(); photos.reload() }} />
         )}
+        {state === 'RETURNED' && <BackHome legs={legs.data ?? []} />}
 
         <ProgressSection steps={track} label="ITEM STATUS" />
 
@@ -370,21 +364,6 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
         <PriceCutSheet itemId={id} title={title} visible={cutOpen} onClose={() => setCutOpen(false)}
           onDone={(v) => { setCutOpen(false); setCutDone(v); cutInfo.reload(); item.reload() }} />
       )}
-    </View>
-  )
-}
-
-/** TG-375/376: an outcome or what happens next, at the top of the item. */
-function Notice({ tone, icon, title, body }: { tone: 'good' | 'warn'; icon: React.ComponentProps<typeof Ionicons>['name']; title: string; body: string }) {
-  const t = useTheme()
-  const fg = tone === 'good' ? t.colors.good : t.colors.warn
-  return (
-    <View accessibilityRole="summary" style={{ flexDirection: 'row', gap: t.space.x3, alignItems: 'flex-start', backgroundColor: tone === 'good' ? t.colors.goodSoft : t.colors.warnSoft, borderRadius: 14, padding: t.space.x3 }}>
-      <Ionicons name={icon} size={20} color={fg} />
-      <View style={{ flex: 1, gap: 4 }}>
-        <Txt style={{ color: t.colors.text, fontWeight: t.weight.bold as never }}>{title}</Txt>
-        <Txt style={{ color: t.colors.text, fontSize: t.size.sm, lineHeight: 20 }}>{body}</Txt>
-      </View>
     </View>
   )
 }
