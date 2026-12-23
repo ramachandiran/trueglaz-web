@@ -24,7 +24,7 @@ export function LineCancel({ lineId, state, totalMinor, onChanged, part }: {
   part?: 'status' | 'action'
 }) {
   const t = useTheme()
-  const relevant = CANCELLABLE.includes(state) || state === 'cancelled'
+  const relevant = CANCELLABLE.includes(state) || ['cancelled', 'return_requested', 'returned'].includes(state)
   const cr = useApi(() => (relevant ? api.cancelRequestFor(lineId) : Promise.resolve(null)), [lineId, state])
   const reasons = useApi(() => (relevant ? api.cancelReasons() : Promise.resolve([])), [relevant])
   const [open, setOpen] = useState(false)
@@ -48,6 +48,21 @@ export function LineCancel({ lineId, state, totalMinor, onChanged, part }: {
   const showStatus = part !== 'action'
   const showAction = part !== 'status'
 
+  if (r?.state === 'approved' && r.initiatedBy === 'staff') {
+    // TG-425: we called it off, and the buyer reads what we wrote to them.
+    if (!showStatus) return null
+    return box(
+      <>
+        <Txt style={{ color: t.colors.text, fontSize: t.size.sm }}>
+          <Txt style={{ fontWeight: t.weight.bold as never }}>We cancelled this order</Txt> on {dateOnly(r.decidedAt)}.{' '}
+          {r.refundRef ? `Your refund of ${money(totalMinor)} has been sent to how you paid (ref ${r.refundRef}). It can take 5–7 working days to show.`
+            : r.outcome === 'recall' && state === 'return_requested' ? `It was already with the courier, so it is coming back to us. We refund your ${money(totalMinor)} once it is back and checked.`
+              : `Your payment of ${money(totalMinor)} is being refunded to how you paid.`}
+        </Txt>
+        {!!r.note && <Txt style={{ color: t.colors.text, fontSize: t.size.sm }}>“{r.note}”</Txt>}
+      </>,
+    )
+  }
   if (r?.state === 'approved' && r.outcome === 'pre_dispatch') {
     if (!showStatus) return null
     return box(

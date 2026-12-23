@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { rowOpen } from '../components/rowOpen'
 import { GradeBadge } from '../components/ui'
-import { api, ApiError, CANCEL_REASONS, dateOnly, dateTime, isAdmin, money, useApi, useSession, type StaffCancelRow, type StaffOrderLine } from '@trueglaz/core'
+import { api, ApiError, CANCEL_REASONS, dateOnly, dateTime, isAdmin, money, STAFF_CANCEL_REASONS, useApi, useSession, type CancelRequest, type StaffCancelRow, type StaffOrderLine } from '@trueglaz/core'
 import { QueueScreen } from '../components/QueueScreen'
 import { useQueryState } from '../components/useQueryState'
 import { useSort, SortTh } from '../components/useSort'
@@ -51,6 +51,7 @@ const CANCEL_SORTS: Record<string, (r: StaffCancelRow) => string | number | null
 const todayIST = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
 
 type Dialog =
+  | { kind: 'staff-cancel'; line: StaffOrderLine }
   | { kind: 'dispatch'; line: StaffOrderLine }
   | { kind: 'deliver'; line: StaffOrderLine }
   | { kind: 'tracking'; line: StaffOrderLine }
@@ -289,9 +290,9 @@ export function FulfilmentPage() {
 function lineStage(l: StaffOrderLine): { label: string; tone: 'good' | 'warn' | 'bad' | 'navy' } {
   if (goingBackToBuyer(l)) return { label: 'Going back to the buyer', tone: 'navy' }
   // Not a stage of the sale any more: these are worked on the return, or are over (TG-420).
-  if (l.state === 'return_requested') return { label: 'Being returned', tone: 'warn' }
+  if (l.state === 'return_requested') return { label: l.cancelledByUs ? 'Recalled by us' : 'Being returned', tone: 'warn' }
   if (l.state === 'returned') return { label: 'Returned', tone: 'bad' }
-  if (l.state === 'cancelled') return { label: 'Cancelled', tone: 'bad' }
+  if (l.state === 'cancelled') return { label: l.cancelledByUs ? 'Cancelled by us' : 'Cancelled', tone: 'bad' }
   const t = TABS.find((x) => x.key !== 'cancel' && inTabRule(x.key, l))
   const tone = t?.key === 'open' ? 'warn' : t?.key === 'closed' ? 'good' : 'navy'
   return { label: t?.label ?? l.state.replace(/_/g, ' '), tone }
@@ -316,7 +317,7 @@ function RowAction({ line: l, admin, onOpen }: { line: StaffOrderLine; admin: bo
   if (l.state === 'return_requested' || l.state === 'returned') {
     return <Link className="tg-button" to={`/admin/returns/${l.id}`}>Open the return</Link>
   }
-  if (l.state === 'cancelled') return <span className="tg-badge">Cancelled</span>
+  if (l.state === 'cancelled') return null
   if (l.state === 'dispatched' || goingBackToBuyer(l)) {
     return (
       <>
@@ -343,6 +344,79 @@ function RowAction({ line: l, admin, onOpen }: { line: StaffOrderLine; admin: bo
     )
   }
   return <span className="tg-badge tg-badge--good">{l.acceptedBy === 'return_declined' ? 'Closed · return declined' : 'Closed'}</span>
+}
+
+/**
+ * TG-425: we call off a paid order we cannot fulfil. The message goes to the buyer word for word. Before
+ * dispatch the item is held for a check unless staff put it back on sale; with the courier it is recalled.
+ */
+function StaffCancelDialog({ line: l, onClose, onDone }: { line: StaffOrderLine; onClose: () => void; onDone: (m?: string) => void }) {
+  const reasons = useApi(() => api.staffCancelReasons(), [])
+  const [reason, setReason] = useState('')
+  const [message, setMessage] = useState('')
+  const [item, setItem] = useState<'hold' | 'relist'>('hold')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const recall = l.state === 'dispatched'
+  const amount = money(l.orderTotalMinor ?? l.itemPriceMinor)
+  const holdOnly = (reasons.data ?? []).find((r) => r.code === reason)?.canRelist === false
+  const outcome = holdOnly ? 'hold' : item
+  async function go() {
+    setBusy(true); setError(null)
+    try {
+      const d = await api.cancelByStaff(l.id, { reasonCode: reason, message: message.trim(), ...(recall ? {} : { item: outcome }) })
+      onDone(d.refund === 'recall' ? 'Order cancelled and the buyer told. The parcel is recalled and waits under Returns; the buyer is refunded once it is back and checked.'
+        : `Order cancelled and the buyer told. ${amount} is waiting under Money, Refunds due, for an admin to send. ${outcome === 'hold' ? 'The item is held for a check.' : 'The item is back on sale.'}`)
+    } catch (e) { setError(e instanceof ApiError ? e.message : 'That did not work') } finally { setBusy(false) }
+  }
+  return (
+    <ConfirmDialog open wide destructive title={`Cancel order ${l.orderNumber ?? ''}?`} cancelLabel="Keep the order"
+      confirmLabel={recall ? 'Cancel and recall it' : `Cancel and refund ${amount}`}
+      busy={busy} confirmDisabled={!reason || message.trim().length < 10} error={error ?? (reasons.error ? 'Could not load the reasons. Close this and try again.' : null)}
+      onCancel={onClose} onConfirm={go}>
+      <p>{recall
+        ? `It is already with the courier. Cancelling recalls it: it shows under Returns as on its way back, and the buyer is refunded ${amount} once it is back and checked.`
+        : `The buyer paid ${amount}. All of it is refunded to how they paid, and the order and its invoice are cancelled.`}</p>
+      <label className="ful__field"><span>Why are we cancelling?</span>
+        <select className="tg-select" value={reason} onChange={(e) => setReason(e.target.value)}>
+          <option value="" disabled>Choose a reason</option>
+          {(reasons.data ?? []).map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
+        </select>
+      </label>
+      <label className="ful__field ful__field--next"><span>Message to the buyer <em className="tg-muted">(the buyer reads this)</em></span>
+        <textarea className="tg-input" rows={3} maxLength={1000} value={message} onChange={(e) => setMessage(e.target.value)}
+          placeholder="Say what happened, in your own words. At least 10 characters." />
+      </label>
+      {!recall && (
+        <fieldset className="ful__choice">
+          <legend>What happens to the item?</legend>
+          <label><input type="radio" name="cancel-item" checked={outcome === 'hold'} onChange={() => setItem('hold')} />
+            <span><b>Hold it for a check</b><small>Off sale. A technician looks at it before it can be listed again.</small></span></label>
+          <label><input type="radio" name="cancel-item" checked={outcome === 'relist'} disabled={holdOnly} onChange={() => setItem('relist')} />
+            <span><b>Put it back on sale</b><small>{holdOnly ? 'Not for this reason: it has to be checked first.' : 'Same listing, same price, straight away.'}</small></span></label>
+        </fieldset>
+      )}
+    </ConfirmDialog>
+  )
+}
+
+/** Who called a cancelled order off, why, and where the item and the money went (TG-425). */
+function CancellationCard({ line: l, request: r }: { line: StaffOrderLine; request: CancelRequest }) {
+  const ours = r.initiatedBy === 'staff'
+  const amount = money(l.orderTotalMinor ?? l.itemPriceMinor)
+  const by = [r.decidedByName, r.decidedAt ? dateTime(r.decidedAt) : null].filter(Boolean).join(', ') || '\u2014'
+  return (
+    <Card id="ful-cancelled" title="Cancellation" blurb={ours ? 'Who cancelled it, why, and what the buyer was told.' : 'Why the buyer asked to cancel, and who approved it.'}>
+      <FactGrid facts={[
+        { label: 'Why', value: ours ? (STAFF_CANCEL_REASONS[r.reasonCode] ?? r.reasonCode) : cap(CANCEL_REASONS[r.reasonCode] ?? r.reasonCode) },
+        { label: ours ? 'Cancelled by' : 'Approved by', value: by },
+        { label: 'Item', value: r.outcome === 'recall' ? (l.state === 'returned' ? 'Came back to us' : 'Recalled from the courier') : r.itemOutcome === 'hold' ? 'Held for a check' : 'Put back on sale' },
+        { label: 'Refund', value: r.refundRef ? `${amount}, sent (${r.refundRef})` : l.state === 'return_requested' ? `${amount}, once it is back and checked` : `${amount}, waiting to be sent` },
+        ...(r.note ? [{ label: ours ? 'Message to the buyer' : 'In their words', value: `\u201c${r.note}\u201d`, wide: true }] : []),
+        ...(!ours && r.decisionNote ? [{ label: 'Staff note', value: r.decisionNote, wide: true }] : []),
+      ]} />
+    </Card>
+  )
 }
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
@@ -536,6 +610,7 @@ export function FulfilmentRecordPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [view, setView] = useQueryState('view', 'overview')
   const events = useApi(() => api.lineHistory(lineId), [lineId, done])
+  const cancelled = useApi(() => api.cancelRequestFor(lineId), [lineId, done])
 
   const l = (all.data ?? []).find((x) => x.id === lineId)
   const c = (cancels.data ?? []).find((x) => x.request.orderLineId === lineId)
@@ -557,13 +632,18 @@ export function FulfilmentRecordPage() {
 
   const title = l.title?.split('·')[0].trim() ?? 'Item'
   const st = lineStage(l)
+  const off = cancelled.data?.state === 'approved' ? cancelled.data : null
+  const canCancel = !c && !l.cancelRequested && ['open', 'packing', 'dispatched'].includes(l.state)
+  const refund = money(l.orderTotalMinor ?? l.itemPriceMinor)
   const finished = (message?: string) => {
     setDialog(null); setDone((n) => n + 1); all.reload(); cancels.reload(); setNotice(message ?? null)
   }
   const blurb = goingBackToBuyer(l) ? 'The return was refused, so the sale stands and is closed. The item is on its way back to the buyer: mark it delivered when it arrives.'
+    : l.state === 'return_requested' && l.cancelledByUs ? 'We cancelled this order after it had left. The courier is bringing it back; the next step is on the return.'
     : l.state === 'return_requested' ? 'The item is coming back from the buyer. The next step is on the return.'
+    : l.state === 'returned' && l.cancelledByUs ? 'We cancelled this order after it had left, and the item came back to us.'
     : l.state === 'returned' ? 'The item came back and the return was accepted, so this sale did not stand.'
-    : l.state === 'cancelled' ? 'This order was cancelled.'
+    : l.state === 'cancelled' ? (l.cancelledByUs ? `We cancelled this order.${off?.itemOutcome === 'hold' ? ' The item was held for a check.' : off?.itemOutcome === 'relist' ? ' The item went back on sale.' : ''}` : 'This order was cancelled.')
     : c || l.cancelRequested ? 'The buyer has asked to cancel. Decide that first: dispatch is on hold until you do.'
     : stage?.key === 'open' ? 'Paid. Pack it and hand it to the courier; the buyer’s acceptance window starts when it is delivered.'
     : stage?.key === 'dispatched' ? 'With the courier. Mark it delivered when it arrives; the acceptance window starts then.'
@@ -600,8 +680,11 @@ export function FulfilmentRecordPage() {
             <button type="button" className="c-btn" onClick={() => setDialog({ kind: 'cancel-decline', row: c })}>Decline</button>
           </>}
           {!c && <RowAction line={l} admin={admin} onOpen={setDialog} />}
+          {canCancel && <button type="button" className="c-btn" onClick={() => setDialog({ kind: 'staff-cancel', line: l })}>{l.state === 'dispatched' ? 'Cancel and recall' : 'Cancel this order'}</button>}
         </div>}
-        note={c ? undefined : 'No cancellation request is open'}
+        note={c ? undefined
+          : l.state === 'cancelled' && off ? (off.refundRef ? `${refund} was sent back to the buyer` : `${refund} is waiting under Money, Refunds due`)
+          : canCancel ? 'No cancellation request is open' : undefined}
       />
 
       <RecordTabs label="Order" idPrefix="ful" active={active} onChange={setView}
@@ -621,6 +704,7 @@ export function FulfilmentRecordPage() {
                   ]} />
                 </Card>
               )}
+              {off && <CancellationCard line={l} request={off} />}
               <Card id="ful-ship" title="Shipment" blurb="The leg to the buyer: courier, tracking and what it cost.">
                 <FactGrid facts={[
                   { label: 'Courier', value: l.courierCode ? courierName(l.courierCode) : 'Not dispatched' },
@@ -654,6 +738,7 @@ export function FulfilmentRecordPage() {
       {dialog?.kind === 'close' && <CloseDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
       {dialog?.kind === 'cancel-approve' && <ApproveCancelDialog row={dialog.row} onClose={() => setDialog(null)} onDone={finished} />}
       {dialog?.kind === 'cancel-decline' && <DeclineCancelDialog row={dialog.row} onClose={() => setDialog(null)} onDone={finished} />}
+      {dialog?.kind === 'staff-cancel' && <StaffCancelDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
     </div>
   )
 }

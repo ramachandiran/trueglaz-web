@@ -5,8 +5,7 @@ import {
   gradeStaffText, gradeText, titleWithoutGrade,
   api, ApiError, dateOnly, dateTime, isStaff, money, relative, STATE_LABELS, useApi, useSession,
   RETURN_STEP_STAFF, returnProblem, sendHomeWhy, courierName,
-  type BenchReport, type ConsignmentItem, type InboundClock, type ManagedListing, type PriceDecision, type ReviewRequest, type SendHomeRow, type Submission, type Technician,
-} from '@trueglaz/core'
+  type BenchReport, type ConsignmentItem, type InboundClock, type ManagedListing, type PriceDecision, type ReviewRequest, type SendHomeRow, type Submission, type Technician, STAFF_CANCEL_REASONS, type HeldUnit } from '@trueglaz/core'
 import { GradeBadge, StateBadge } from '../components/ui'
 import { QueueScreen } from '../components/QueueScreen'
 import { pageOf, useClearParams, useQueryState } from '../components/useQueryState'
@@ -95,6 +94,9 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
   const roster = useApi(() => api.technicians(), [])
   // The bench clock (TG-198): how long each unit has waited since it arrived, and the week's figures.
   const insights = useApi(() => api.staffInsights(), [])
+  // TG-425: units back here because we cancelled their order, so whoever checks one knows what to look for.
+  const heldList = useApi(() => api.heldUnits(), [])
+  const held = useMemo(() => new Map((heldList.data ?? []).map((h) => [h.itemId, h] as const)), [heldList.data])
   const arrived = useMemo(
     () => new Map((insights.data?.bench ?? []).map((b) => [b.itemId, b.receivedAt] as const)),
     [insights.data],
@@ -359,10 +361,10 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
         {active === 'shipping' && <ShippingTable rows={shown} names={names} sellers={sellers} phones={phones} clock={clock} sort={sort} reload={source.reload} />}
         {active === 'inbound' && <InboundTable rows={shown} names={names} sellers={sellers} phones={phones} clock={clock} sort={sort} reload={source.reload} />}
         {active === 'inspect' && (
-          <InspectTable rows={shown} names={names} roster={roster.data ?? []} staff={staff} reports={reportOf} arrived={arrived} windowHours={insights.data?.inspection.windowHours ?? 48} sort={sort} reload={source.reload} />
+          <InspectTable rows={shown} names={names} roster={roster.data ?? []} staff={staff} reports={reportOf} held={held} arrived={arrived} windowHours={insights.data?.inspection.windowHours ?? 48} sort={sort} reload={source.reload} />
         )}
         {(active === 'waiting' || active === 'progress') && (
-          <InspectTable rows={shown} names={names} roster={roster.data ?? []} staff={false} reports={reportOf} arrived={arrived} windowHours={insights.data?.inspection.windowHours ?? 48} sort={sort} reload={source.reload} />
+          <InspectTable rows={shown} names={names} roster={roster.data ?? []} staff={false} reports={reportOf} held={held} arrived={arrived} windowHours={insights.data?.inspection.windowHours ?? 48} sort={sort} reload={source.reload} />
         )}
         {active === 'closed' && <ClosedTable rows={shown} names={names} reports={reportOf} sort={sort} />}
         {active === 'price' && <PricingTable rows={shown} names={names} reports={reportOf} techs={techs} sort={sort} reload={source.reload} />}
@@ -959,8 +961,8 @@ function SendDialog({ item, title, roster, onClose, onDone }: { item: Consignmen
 
 /** Received and in progress in one list, because it is one bench. */
 function InspectTable({
-  rows, names, roster, staff, reports, arrived, windowHours, sort, reload,
-}: { sort: SortState<any>; rows: ConsignmentItem[]; names: Map<string, string>; roster: Technician[]; staff: boolean; reports: Map<string, BenchReport>; arrived: Map<string, string | null>; windowHours: number; reload: () => void }) {
+  rows, names, roster, staff, reports, held, arrived, windowHours, sort, reload,
+}: { held: Map<string, HeldUnit>; sort: SortState<any>; rows: ConsignmentItem[]; names: Map<string, string>; roster: Technician[]; staff: boolean; reports: Map<string, BenchReport>; arrived: Map<string, string | null>; windowHours: number; reload: () => void }) {
   const navigate = useNavigate()
   const d = useDialog()
   const bench = (id?: string | null) => roster.find((t) => t.id === id)?.displayName ?? null
@@ -984,7 +986,8 @@ function InspectTable({
         {rows.map((i) => (
           <tr key={i.id} className="q__row--click" onClick={() => navigate(`/admin/units/${i.id}`)}>
             <ItemCell item={i} names={names}
-              meta={reports.get(i.id) && !reports.get(i.id)!.submittedAt ? `${reports.get(i.id)!.answered} of ${reports.get(i.id)!.required} answers saved` : undefined} />
+              meta={reports.get(i.id) && !reports.get(i.id)!.submittedAt ? `${reports.get(i.id)!.answered} of ${reports.get(i.id)!.required} answers saved`
+                : held.has(i.id) ? <>Held after we cancelled {held.get(i.id)!.orderNumber}: {STAFF_CANCEL_REASONS[held.get(i.id)!.reasonCode] ?? 'check it again'}</> : undefined} />
             <td><GradeBadge code={i.declaredGradeCode} staff /></td>
             {staff && (
               <td onClick={(e) => e.stopPropagation()}>

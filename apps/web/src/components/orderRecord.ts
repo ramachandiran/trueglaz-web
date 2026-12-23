@@ -71,11 +71,11 @@ export function saleSteps(line: StaffOrderLine, events: OrderLineEvent[]): Timel
     const asked = last(events, 'return_requested', 'cancel_approved')
     const base = parts.slice(0, 3).filter((p) => p.done).map(({ done: _d, ...p }) => ({ ...p, status: 'done' as const }))
     const e = line.state === 'returned' ? refunded : asked
-    return [...base, { state: line.state, label: line.state === 'returned' ? 'Returned' : 'Coming back', status: 'current', detour: true, occurredAt: e?.at, actorRole: e?.actorRole ?? null }]
+    return [...base, { state: line.state, label: line.state === 'returned' ? (line.cancelledByUs ? 'Back with us' : 'Returned') : line.cancelledByUs ? 'Recalled by us' : 'Coming back', status: 'current', detour: true, occurredAt: e?.at, actorRole: e?.actorRole ?? null }]
   }
   if (cancelled) {
     const base = parts.slice(0, 1).map(({ done: _d, ...p }) => ({ ...p, status: 'done' as const }))
-    return [...base, { state: 'cancelled', label: 'Cancelled', status: 'current', detour: true, occurredAt: cancelled.at, actorRole: cancelled.actorRole }]
+    return [...base, { state: 'cancelled', label: line.cancelledByUs ? 'Cancelled by us' : 'Cancelled', status: 'current', detour: true, occurredAt: cancelled.at, actorRole: cancelled.actorRole }]
   }
   return mark(parts)
 }
@@ -83,13 +83,15 @@ export function saleSteps(line: StaffOrderLine, events: OrderLineEvent[]): Timel
 /** A return's journey, from the buyer's request to the decision. */
 export function returnSteps(events: OrderLineEvent[]): TimelineStep[] {
   const declined = last(events, 'return_declined')
+  const recalled = last(events.filter((e) => e.data.outcome === 'recall'), 'cancel_approved')
   const outcome = last(events, 'return_refunded', 'return_sale_stands', 'return_escalated')
   const outcomeLabel = outcome?.kind === 'return_refunded' ? 'Refunded'
     : outcome?.kind === 'return_sale_stands' ? 'Sale stands'
       : outcome?.kind === 'return_escalated' ? 'Passed to an admin' : 'Decision'
   const parts = [
-    pick('Requested', 'requested', last(events, 'return_requested')),
-    pick(declined ? 'Declined' : 'Approved', 'approved', last(events, 'return_approved', 'return_declined')),
+    // TG-425: a recalled parcel was cancelled, not asked back, and approving that is what recalled it.
+    pick(recalled ? 'Cancelled' : 'Requested', 'requested', recalled ?? last(events, 'return_requested')),
+    pick(recalled ? 'Recalled' : declined ? 'Declined' : 'Approved', 'approved', recalled ?? last(events, 'return_approved', 'return_declined')),
     pick('Received', 'received', last(events, 'return_received')),
     pick('Checked', 'checked', last(events, 'return_checked')),
     pick(outcomeLabel, 'outcome', outcome),

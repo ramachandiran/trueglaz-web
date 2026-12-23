@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native'
 import { BottomSheet } from '../components/BottomSheet'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import * as ImagePicker from 'expo-image-picker'
-import { api, dateTime, gradeText, money, useApi, type OrderLine, type OrderLineEvent, type ReturnEvidence } from '@trueglaz/core'
+import { cancelledByUs, api, dateTime, gradeText, money, useApi, type OrderLine, type OrderLineEvent, type ReturnEvidence } from '@trueglaz/core'
 import { historyEntries, LineReturnNote, OrderHistory } from '../components/LineHistoryList'
 import { LineCancel } from '../components/LineCancel'
 import { Txt } from '../components/Txt'
@@ -75,10 +75,10 @@ function returnTrack(s: string, events: OrderLineEvent[]): TrackStep[] {
   const refunded = has('refunded')
   const reached = refunded ? 4 : s === 'returned' ? 3 : has('return_received') ? 2 : has('return_approved') || recalled ? 1 : 0
   const defs = [
-    recalled ? { title: 'You cancelled it', desc: undefined } : { title: 'Return requested', desc: 'We are reviewing your request.' },
+    recalled ? { title: cancelledByUs(events) ? 'We cancelled it' : 'You cancelled it', desc: undefined } : { title: 'Return requested', desc: 'We are reviewing your request.' },
     recalled ? { title: 'Coming back to us', desc: 'The courier is bringing it back.' } : { title: 'Return approved', desc: 'Send it back to us so we can check it.' },
     { title: recalled ? 'Back with us' : 'Returned to us', desc: has('return_escalated') && s !== 'returned' ? 'Our team is taking a closer look and will contact you.' : 'We are checking it.' },
-    { title: refunded ? 'Refunded' : 'Refund', desc: refunded ? 'Sent to how you paid.' : 'We accepted the return. Your refund is being processed.' },
+    { title: refunded ? 'Refunded' : 'Refund', desc: refunded ? 'Sent to how you paid.' : recalled ? 'Your refund is being processed.' : 'We accepted the return. Your refund is being processed.' },
   ]
   return [
     { title: 'Order placed', state: 'done' },
@@ -98,7 +98,7 @@ function orderSteps(orderState: string, line: OrderLine | undefined, events: Ord
   if (orderState === 'cancelled' || s === 'cancelled') {
     return [
       { title: 'Order placed', state: 'done' },
-      { title: 'Cancelled', desc: 'This order was cancelled.', state: 'cancelled', meta: 'Cancelled' },
+      { title: 'Cancelled', desc: cancelledByUs(events) ? 'We cancelled this order.' : 'This order was cancelled.', state: 'cancelled', meta: 'Cancelled' },
     ]
   }
   // An order still waiting for its money is on the payment step.

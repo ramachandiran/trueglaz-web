@@ -115,7 +115,13 @@ const RECIPES: Record<string, Recipe> = {
   'SOLD>LISTED': {
     label: 'Cancel before dispatch',
     hint: 'A paid order has to be refunded as well as relisted.',
-    target: { kind: 'automatic', because: 'you approve the buyer’s request to cancel, under Buyer orders' },
+    target: { kind: 'automatic', because: 'the order is cancelled, under Buyer orders' },
+  },
+  // TG-425: held for a check when we cancel an order ourselves.
+  'SOLD>RECEIVED': {
+    label: 'Cancel and hold for a check',
+    hint: 'A paid order has to be refunded, and its buyer told.',
+    target: { kind: 'automatic', because: 'you cancel the order and hold the item, under Buyer orders' },
   },
   'UNSOLD_REVIEW>LISTED': {
     label: 'Relist after a price drop',
@@ -124,7 +130,7 @@ const RECIPES: Record<string, Recipe> = {
   },
   'DISPATCHED>RETURN_IN_TRANSIT': {
     label: 'Recalled',
-    target: { kind: 'automatic', because: 'you approve the buyer’s request to cancel, under Buyer orders' },
+    target: { kind: 'automatic', because: 'the order is cancelled, under Buyer orders' },
   },
   'DELIVERED>ACCEPTED': {
     label: 'Accepted',

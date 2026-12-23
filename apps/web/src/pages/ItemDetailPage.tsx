@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, ApiError, buyerReturnLine, isBuyerReturn, isOps, isSaleState, isStaff, saleSteps, sellerStateLabel, useSession } from '@trueglaz/core'
+import { HELD_LINE, isHeldAgain, api, ApiError, buyerReturnLine, isBuyerReturn, isOps, isSaleState, isStaff, saleSteps, sellerStateLabel, useSession } from '@trueglaz/core'
 import { useApi } from '@trueglaz/core'
 import { InspectionReport } from '../components/InspectionReport'
 import { ShipmentLegs } from '../components/ShipmentLegs'
@@ -177,7 +177,7 @@ export function ItemDetailPage() {
           </span>
         </div>
         <p className="detail__blurb tg-muted">
-          {(!isStaff(session) && sellerBlurb(item.currentState, data.sale, withdrew)) || STATE_BLURBS[item.currentState] || `Currently ${STATE_LABELS[item.currentState] ?? item.currentState}.`}
+          {(!isStaff(session) && isHeldAgain(item.currentState, history[history.length - 1]?.reasonCode) && HELD_LINE) || (!isStaff(session) && sellerBlurb(item.currentState, data.sale, withdrew)) || STATE_BLURBS[item.currentState] || `Currently ${STATE_LABELS[item.currentState] ?? item.currentState}.`}
         </p>
         <Timeline steps={words ? shown.map((s) => ({ ...s, label: stateName(s.state, s.reasonCode) })) : steps} orientation="horizontal" reasons={reasonLabel} actorLabel={(r) => actorLabel(r, isStaff(session))} />
 

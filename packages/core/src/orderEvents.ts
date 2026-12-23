@@ -33,6 +33,18 @@ export const CANCEL_REASONS: Record<string, string> = {
   other: 'other',
 }
 
+/** Why we cancelled a paid order ourselves (TG-425): the API's list, for staff screens. */
+export const STAFF_CANCEL_REASONS: Record<string, string> = {
+  problem_found_packing: 'Problem found while packing',
+  lost_or_damaged: 'Item lost or damaged with us',
+  cannot_deliver: 'We cannot deliver to this address',
+  listed_by_mistake: 'Listed by mistake',
+  staff_other: 'Something else',
+}
+
+/** Whether we called this line off, rather than its buyer. */
+export const cancelledByUs = (events: OrderLineEvent[]) => events.some((e) => e.kind === 'cancel_approved' && e.data.byUs === true)
+
 const CLOSED_BY: Record<string, string> = {
   buyer_confirmed: 'Sale complete — the buyer confirmed it arrived',
   window_expired: 'Sale complete — the return window ended',
@@ -62,7 +74,8 @@ export function orderEventTitle(e: OrderLineEvent): string {
     case 'closed': return CLOSED_BY[String(d.closedBy)] ?? 'Sale complete'
     case 'cancel_requested': return `Cancellation requested — ${CANCEL_REASONS[String(d.reason)] ?? String(d.reason ?? '')}`
     case 'cancel_withdrawn': return 'Cancellation request withdrawn'
-    case 'cancel_approved': return d.outcome === 'recall'
+    case 'cancel_approved': if (d.byUs) return d.outcome === 'recall' ? 'We cancelled this order — the courier is bringing it back' : 'We cancelled this order'
+      return d.outcome === 'recall'
       ? 'Cancellation approved — the courier is bringing it back'
       : 'Cancellation approved — order cancelled'
     case 'cancel_declined': return 'Cancellation declined — the order carries on'

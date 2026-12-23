@@ -5,7 +5,7 @@ import { Image, Pressable, ScrollView, View } from 'react-native'
 import type * as ImagePicker from 'expo-image-picker'
 import { pickPhotos, type PhotoSource } from '../media/pickPhotos'
 import { PhotoTile, type UploadStatus } from '../components/PhotoUpload'
-import {
+import { HELD_LINE, isHeldAgain,
   api, dateOnly, dateTime, gradeText, HAPPY_PATH, money, istDay, isBuyerReturn, isSaleState, OFF_PATH_TERMINALS, sellerStateLabel, parcelWeightProblem, saleChip, saleSteps, useApi, useCounterOffer,
   type Address, type ItemSale, type ItemStateTransition, type PriceCutView, type SaleAction, type SellerApprovalView, type ShipmentLeg,
 } from '@trueglaz/core'
@@ -698,6 +698,7 @@ function sellerTrack(
     const current = !terminal && reached >= from && reached <= through
     const state: TrackState = done ? 'done' : current ? 'current' : 'upcoming'
     if (state === 'done') return { ...base(m), state, meta: date ? dayMonth(date) : 'Done', tone: 'ok' }
+    if (current && isHeldAgain(currentState, last?.reasonCode)) return { ...base(m), desc: HELD_LINE, state, meta: 'In progress', tone: 'now' }
     if (state === 'current') return { ...base(m), state, meta: 'In progress', tone: 'now' }
     return { ...base(m), state }
   })

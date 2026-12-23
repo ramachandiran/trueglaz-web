@@ -12,6 +12,14 @@
 .ful__field { display: grid; gap: var(--tg-space-1); font-size: var(--tg-text-sm); }
 .ful__field > span { color: var(--tg-text-muted); }
 .ful__field em { font-style: normal; }
+.ful__field--next { margin-top: var(--tg-space-3); }
+/* TG-425: where the item goes when we cancel an order. */
+.ful__choice { border: 0; padding: 0; margin: var(--tg-space-4) 0 0; display: grid; gap: var(--tg-space-2); }
+.ful__choice legend { padding: 0; margin-bottom: var(--tg-space-2); font-weight: 600; }
+.ful__choice label { display: flex; gap: var(--tg-space-2); align-items: flex-start; cursor: pointer; }
+.ful__choice label:has(input:disabled) { cursor: not-allowed; }
+.ful__choice input { margin-top: 5px; }
+.ful__choice small { display: block; color: var(--tg-text-muted); font-size: var(--tg-text-sm); }
 .ful__field--wide { grid-column: 1 / -1; }
 @media (max-width: 560px) { .ful__form { grid-template-columns: 1fr; } }
 

@@ -15,8 +15,11 @@ export const isSaleState = (state: string) => ['SOLD', 'DISPATCHED', 'DELIVERED'
 /** What a buyer's return is doing now, said to the seller. */
 export function buyerReturnLine(state: string, sale?: ItemSale | null): string {
   if (sale?.recalled) {
-    if (state === 'RETURN_IN_TRANSIT') return 'The buyer cancelled while it was on its way, so the courier is bringing it back to us.'
-    if (state === 'RETURN_RECEIVED') return 'The buyer cancelled while it was on its way. It is back with us and we are checking it.'
+    const who = sale.cancelledByUs ? 'We cancelled the order' : 'The buyer cancelled'
+    if (state === 'RETURN_IN_TRANSIT') return `${who} while it was on its way, so the courier is bringing it back to us.`
+    if (state === 'RETURN_RECEIVED') return `${who} while it was on its way. It is back with us and we are checking it.`
+    if (state === 'RE_INSPECTION') return `${who} while it was on its way. We have checked it and are deciding what happens next.`
+    if (state === 'RETURN_REJECTED') return `${who} while it was on its way, and it did not pass our check. We are deciding what happens next.`
   }
   switch (state) {
     case 'RETURN_REQUESTED': return 'The buyer asked to return it. We are looking into it.'
@@ -27,6 +30,10 @@ export function buyerReturnLine(state: string, sale?: ItemSale | null): string {
     default: return 'The buyer is returning it.'
   }
 }
+
+/** TG-425: back at the start of the bench because we cancelled its order. */
+export const HELD_LINE = 'The order for it was cancelled before we sent it. We are checking it again before it goes back on sale.'
+export const isHeldAgain = (state: string, lastReason: string | null | undefined) => state === 'RECEIVED' && lastReason === 'staff_cancel'
 
 const SELLER_LABELS: Record<string, string> = {
   REJECTED_PRE_INTAKE: 'Not approved',
