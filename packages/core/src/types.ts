@@ -720,6 +720,9 @@ export interface SellerApprovalView {
   proposedAmountMinor: number
   commissionMinor: number
   expectedNetMinor: number
+  /** TG-379: the prices a counter-offer may name, both included. */
+  counterMinMinor?: number
+  counterMaxMinor?: number
 }
 
 export interface ProposalOutcome {

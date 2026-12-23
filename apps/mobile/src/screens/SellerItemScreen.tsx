@@ -6,7 +6,7 @@ import type * as ImagePicker from 'expo-image-picker'
 import { pickPhotos, type PhotoSource } from '../media/pickPhotos'
 import { PhotoTile, type UploadStatus } from '../components/PhotoUpload'
 import {
-  api, courierName, dateOnly, dateTime, gradeText, HAPPY_PATH, money, OFF_PATH_TERMINALS, saleChip, saleSteps, STATE_LABELS, useApi,
+  api, courierName, dateOnly, dateTime, gradeText, HAPPY_PATH, money, OFF_PATH_TERMINALS, saleChip, saleSteps, STATE_LABELS, useApi, useCounterOffer,
   type Address, type ItemSale, type ItemStateTransition, type PriceCutView, type SaleAction, type SellerApprovalView, type ShipmentLeg,
 } from '@trueglaz/core'
 import { Txt } from '../components/Txt'
@@ -532,9 +532,8 @@ function PriceDecision({ a, onDone }: { a: SellerApprovalView; onDone: () => voi
   const t = useTheme()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [counter, setCounter] = useState('')
+  const counter = useCounterOffer(a)
   const canCounter = a.approval.counterRound < 1
-  const typed = Number(counter)
 
   const decide = async (decision: string, amount?: number) => {
     setBusy(true); setError(null)
@@ -557,16 +556,19 @@ function PriceDecision({ a, onDone }: { a: SellerApprovalView; onDone: () => voi
       {canCounter && (
         <View style={{ flexDirection: 'row', gap: t.space.x2, alignItems: 'flex-end' }}>
           <View style={{ flex: 1 }}>
-            <Field label="Counter price (₹)" value={counter} onChangeText={setCounter} keyboardType="number-pad" placeholder="e.g. 45000" />
+            <Field label="Counter price (₹)" value={counter.text} onChangeText={counter.setText} keyboardType="number-pad" />
           </View>
-          <Button label="Counter" variant="ghost" disabled={busy || !typed || typed <= 0} onPress={() => decide('countered', Math.round(typed * 100))} />
+          <Button label="Counter" variant="ghost" disabled={busy || !counter.allowed} onPress={() => { if (counter.amount) void decide('countered', counter.amount) }} />
         </View>
       )}
+      {canCounter && (counter.quote
+        ? <Txt style={{ color: t.colors.text, fontSize: t.size.sm }}>If it sells at {money(counter.quote.amount)}, you would receive {money(counter.quote.net)}.</Txt>
+        : <Txt style={{ color: counter.amount !== null && !counter.allowed ? t.colors.bad : t.colors.textMuted, fontSize: t.size.xs }}>{counter.range}</Txt>)}
       <Button label="Decline & take it back" variant="danger" loading={busy} onPress={async () => {
         // Return shipping and handling are charged, so confirm before committing.
         if (await confirm({ title: 'Decline this price?', message: 'We will send it back to you. Return shipping and handling fees apply.', confirmLabel: 'Yes, decline', cancelLabel: 'Keep deciding', destructive: true })) decide('declined')
       }} />
-      {canCounter && <Muted size={t.size.xs}>You get one counter. Declining returns the item to you.</Muted>}
+      {canCounter && <Muted size={t.size.xs}>You get one counter, and it goes on sale at that price straight away. Declining returns the item to you.</Muted>}
     </Card>
   )
 }

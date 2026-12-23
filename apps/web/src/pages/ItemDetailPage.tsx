@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, isStaff, useSession } from '@trueglaz/core'
+import { api, isOps, isStaff, useSession } from '@trueglaz/core'
 import { useApi } from '@trueglaz/core'
 import { InspectionReport } from '../components/InspectionReport'
 import { ShipmentLegs } from '../components/ShipmentLegs'
@@ -169,8 +169,9 @@ export function ItemDetailPage() {
         <Timeline steps={steps} orientation="horizontal" reasons={reasonLabel} actorLabel={(r) => actorLabel(r, isStaff(session))} />
 
         {/* Only while the unit is anywhere near a bench. On a listed or sold
-            item it is a question nobody is asking. */}
-        {BENCH_STATES.includes(item.currentState) && (
+            item it is a question nobody is asking. Our team only: a seller is not sent
+            who has it (TG-378), and "Not assigned to anybody" would be untrue. */}
+        {isOps(session) && BENCH_STATES.includes(item.currentState) && (
           <div className="detail__assign">
             <AssignTechnician
               itemId={id}
