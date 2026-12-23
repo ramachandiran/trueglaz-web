@@ -3,7 +3,7 @@ import { notify } from '../components/Confirm'
 import { Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { api, gradeText, isSeller, money, saleChip, STATE_LABELS, useApi, useSession, type ConsignmentItem, type Theme } from '@trueglaz/core'
+import { RETURN_STEP_LABEL, api, gradeText, isSeller, money, saleChip, STATE_LABELS, useApi, useSession, type ConsignmentItem, type Theme } from '@trueglaz/core'
 import { PageTitle } from '../components/kit'
 import { Txt, useLargeText } from '../components/Txt'
 import { useTheme } from '../theme/ThemeContext'
@@ -152,6 +152,7 @@ function SellerDashboard({ navigation, insets }: { navigation: any; insets: { to
     const next = a ? { icon: 'pricetag-outline' as const, text: `Approve the price: ${money(a.proposedAmountMinor)}, you net ${money(a.expectedNetMinor)}` }
       : i.currentState === 'DRAFT' ? { icon: 'create-outline' as const, text: 'Finish and submit it' }
       : i.currentState === 'PRE_APPROVED' ? { icon: 'cube-outline' as const, text: 'Ship it to us and record it' }
+      : i.returnStep === 'delivered' ? { icon: 'cube-outline' as const, text: 'Confirm it reached you, or report a problem' }
       : null
     return (
       <Pressable accessibilityRole="button" key={i.id} onPress={() => navigation.navigate('SellerItem', { id: i.id })}
@@ -305,6 +306,8 @@ const CLOSED = new Set(['REJECTED_PRE_INTAKE', 'INSPECTION_FAILED', 'QUARANTINED
 
 function groupOf(i: ConsignmentItem, priceWaiting: boolean): Group {
   if (priceWaiting || i.currentState === 'DRAFT' || i.currentState === 'PRE_APPROVED') return 'needs'
+  // On its way back is not finished: it needs the seller once it has been delivered (TG-413).
+  if (i.returnStep) return i.returnStep === 'delivered' ? 'needs' : 'progress'
   if (i.withdrawnBySeller || CLOSED.has(i.currentState)) return 'closed'
   if (LISTED.has(i.currentState)) return 'listed'
   if (SOLD.has(i.currentState)) return 'sold'
@@ -319,6 +322,7 @@ function statusLook(t: Theme, i: ConsignmentItem, priceWaiting: boolean): { labe
   const good = { fg: t.colors.good, bg: t.colors.goodSoft }
   const plain = { fg: t.colors.textMuted, bg: t.colors.bgSunken }
   const bad = { fg: t.colors.bad, bg: t.colors.badSoft }
+  if (i.returnStep) return { label: RETURN_STEP_LABEL[i.returnStep], icon: 'arrow-undo-outline', ...(i.returnStep === 'delivered' || i.returnStep === 'problem' ? warn : plain) }
   if (i.withdrawnBySeller) return { label: i.currentState === 'RETURN_TO_SELLER' ? 'Taken off sale by you' : 'Withdrawn by you', icon: 'arrow-undo-outline', ...plain }
   if (priceWaiting) return { label: 'Price to approve', icon: 'pricetag-outline', ...warn }
   if (i.currentState === 'DRAFT') return { label: 'Draft', icon: 'create-outline', ...warn }

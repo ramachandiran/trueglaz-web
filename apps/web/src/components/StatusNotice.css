@@ -10,7 +10,7 @@
 .snotice__body { flex: 1; min-width: 0; }
 .snotice__body p { margin: 0; }
 .snotice__body p + p { margin-top: 2px; }
-.snotice__action { flex: none; align-self: center; }
+.snotice__action { flex: none; align-self: center; display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 560px) {
   .snotice { flex-wrap: wrap; }
   .snotice__action { flex-basis: 100%; }

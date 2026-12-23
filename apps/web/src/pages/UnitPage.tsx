@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  api, buildTimeline, courierName, dateOnly, dateTime, relative, sendHomeWhy, HAPPY_PATH, isOps, isStaff, money, STATE_BLURBS, STATE_LABELS, useApi, useSession,
+  api, buildTimeline, courierName, dateOnly, dateTime, relative, returnProblem, sendHomeWhy, HAPPY_PATH, isOps, isStaff, money, STATE_BLURBS, STATE_LABELS, useApi, useSession,
   type ItemDetail, type RenderedReport, type StaffOrderLine, type StaffUserDetail,
 } from '@trueglaz/core'
 import { InspectionReport } from '../components/InspectionReport'
@@ -10,6 +10,8 @@ import { NextActions } from '../components/NextActions'
 import { AssignTechnician } from '../components/AssignTechnician'
 import { Timeline } from '../components/Timeline'
 import { PageCrumbs } from '../components/PageHead'
+import { titleFor } from '../components/StaffShell'
+import { useUnitOrigin } from '../state/navTrail'
 import { FactGrid } from '../components/SidePanel'
 import { addressLines } from '../components/orderRecord'
 import { ErrorNote, GradeBadge, GradeText, Loading, SeverityBadge } from '../components/ui'
@@ -17,7 +19,7 @@ import { ModelPhoto } from '../components/ModelPhoto'
 import { ListingPhotos } from '../components/ListingPhotos'
 import { useQueryState } from '../components/useQueryState'
 import { StatusNotice } from '../components/StatusNotice'
-import { SendHomeDeliveredDialog, SendHomeDialog } from '../components/OpsDialogs'
+import { ReturnProblemDialog, SendHomeDeliveredDialog, SendHomeDialog } from '../components/OpsDialogs'
 import './UnitPage.css'
 
 /**
@@ -63,6 +65,7 @@ export function UnitPage() {
   const [tab, setTab] = useQueryState('tab', 'overview')
 
   const detail = useApi(() => api.item(id), [id])
+  const origin = useUnitOrigin(titleFor)
   const models = useApi(() => api.models(), [])
   const report = useApi(() => api.itemReport(id), [id])
   // Paint chips and dents show their photos in the report (TG-368).
@@ -83,8 +86,7 @@ export function UnitPage() {
   const reasonLabel = useMemo(() => Object.fromEntries((reasons.data ?? []).map((r) => [r.code, r.label])), [reasons.data])
 
   const crumbs = (sku?: string) => [
-    { label: 'Control room', to: '/admin' },
-    { label: 'Inventory', to: '/admin/inventory' },
+    ...origin,
     { label: sku ?? 'Unit' },
   ]
 
@@ -418,20 +420,31 @@ function SellerCard({ seller, sellerId, state, submissionId }: { seller: StaffUs
 /** TG-376: why this unit is going home, and the next step: pack and ship it, or mark it delivered. */
 function SendHomePanel({ itemId, onDone }: { itemId: string; onDone: () => void }) {
   const list = useApi(() => api.sendHomeList(), [itemId])
-  const [open, setOpen] = useState<'ship' | 'delivered' | null>(null)
+  const [open, setOpen] = useState<'ship' | 'delivered' | 'problem' | null>(null)
   const row = (list.data ?? []).find((r) => r.itemId === itemId)
   if (!row) return null
   const done = () => { list.reload(); onDone() }
   const who = row.fromState === 'LISTED' || row.fromState === 'UNSOLD_REVIEW' ? 'The seller took this off sale' : sendHomeWhy(row.fromState)
   return (
     <div className="unit__notice">
-      <StatusNotice tone="warn" icon="↩" action={row.leg
-        ? <button className="tg-button tg-button--primary" onClick={() => setOpen('delivered')}>Mark delivered</button>
-        : <button className="tg-button tg-button--primary" onClick={() => setOpen('ship')}>Plan return</button>}>
-        {row.leg ? (
+      <StatusNotice tone="warn" icon="↩" action={row.step === 'problem'
+        ? <button className="tg-button tg-button--primary" onClick={() => setOpen('problem')}>Review problem</button>
+        : row.step === 'on_the_way' ? <button className="tg-button tg-button--primary" onClick={() => setOpen('delivered')}>Mark delivered</button>
+        : row.step === 'packing' && <button className="tg-button tg-button--primary" onClick={() => setOpen('ship')}>Plan return</button>}>
+        {row.step === 'problem' ? (
+          <>
+            <p><strong>The seller reported a problem with the return.</strong> {returnProblem(row.problem?.reason)?.staff}, {relative(row.problem?.reportedAt)}.</p>
+            <p className="tg-muted">“{row.problem?.note}”</p>
+          </>
+        ) : row.step === 'delivered' ? (
+          <>
+            <p><strong>Waiting for the seller to confirm they have it.</strong> Delivered {dateOnly(row.leg?.deliveredAt)}.</p>
+            {row.leg?.answerBy && <p className="tg-muted">With no answer, the return closes by itself on {dateTime(row.leg.answerBy)}.</p>}
+          </>
+        ) : row.leg ? (
           <>
             <p><strong>On its way back to the seller.</strong> {courierName(row.leg.courierCode)} · tracking <span className="tg-mono">{row.leg.trackingNumber}</span>{row.leg.dispatchedAt ? ` · sent ${dateOnly(row.leg.dispatchedAt)}` : ''}</p>
-            <p className="tg-muted">Mark it delivered once the courier shows it delivered; that ends our custody.</p>
+            <p className="tg-muted">Mark it delivered once the courier shows it delivered. We then ask the seller to confirm.</p>
           </>
         ) : (
           <>
@@ -443,6 +456,7 @@ function SendHomePanel({ itemId, onDone }: { itemId: string; onDone: () => void 
         )}
       </StatusNotice>
       {open === 'ship' && <SendHomeDialog row={row} onClose={() => setOpen(null)} onDone={done} />}
+      {open === 'problem' && <ReturnProblemDialog row={row} onClose={() => setOpen(null)} onDone={done} />}
       {open === 'delivered' && <SendHomeDeliveredDialog row={row} onClose={() => setOpen(null)} onDone={done} />}
     </div>
   )

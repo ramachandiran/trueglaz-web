@@ -164,7 +164,7 @@ function ConsignForm() {
     try {
       // The last press got as far as sending it, and the answer was lost: it may already be with us.
       if (s.sending && s.submissionId && (await api.submission(s.submissionId)).submission.state !== 'draft') {
-        nav('/sell/manage?submitted=true')
+        nav('/sell/manage?submitted=true', { replace: true })
         return
       }
       s.sending = false
@@ -203,7 +203,7 @@ function ConsignForm() {
       s.sending = true
       await api.submitSubmission(s.submissionId!)
       // Redirect to /sell with query param to show banner
-      nav('/sell/manage?submitted=true')
+      nav('/sell/manage?submitted=true', { replace: true })
     } catch (e) {
       const why = e instanceof ApiError ? e.message : 'Could not submit'
       setError(s.itemId ? `${why.replace(/\.$/, '')}. Your item is saved but not sent yet. Press the button again to finish.` : why)

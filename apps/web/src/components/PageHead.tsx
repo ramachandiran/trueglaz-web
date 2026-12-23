@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { isStaff, useSession } from '@trueglaz/core'
+import { useDrawnCrumbs, type Crumb } from '../state/navTrail'
 import { useConsoleTitle } from './consoleTitle'
 import { Icon, ICONS } from './StaffShell'
 
@@ -20,8 +21,6 @@ export interface PageHeadProps {
   actions?: ReactNode
 }
 
-type Crumb = { label: string; to?: string }
-
 // Console areas only staff and admins can open: a technician sees these crumbs as plain text.
 const STAFF_ONLY = ['/admin/inventory', '/admin/people', '/admin/insurance', '/admin/requests', '/admin/fulfilment', '/admin/money', '/admin/settings', '/admin/audit', '/admin/balance-sheet']
 
@@ -37,8 +36,8 @@ function useCrumbs(crumbs: Crumb[] | undefined): Crumb[] | undefined {
     // A step they cannot open is left out rather than shown as a dead end.
     .filter((c) => !(c.to && STAFF_ONLY.some((p) => c.to!.startsWith(p))))
     .map((c) => (c.to === '/admin' ? { label: 'Seller intake', to: '/admin/operations' } : c))
-  // "Seller intake › Seller intake" when the page itself is Seller intake.
-  return out.filter((c, i) => i === 0 || c.label !== out[i - 1].label)
+  // "Seller intake › Seller intake" when the page itself is Seller intake; the later one keeps its tab.
+  return out.filter((c, i) => i === out.length - 1 || c.label !== out[i + 1].label)
 }
 
 function CrumbTrail({ crumbs, className }: { crumbs: Crumb[]; className: string }) {
@@ -68,6 +67,7 @@ export function PageHead(props: PageHeadProps) {
 export function PageCrumbs({ crumbs: given, named }: { crumbs: Crumb[]; named?: boolean }) {
   useConsoleTitle(given[given.length - 1]?.label ?? '', undefined, true)
   const crumbs = useCrumbs(given) ?? given
+  useDrawnCrumbs(given)
   return (
     <>
     {/* A record that has not loaded (or is gone) has no header card yet, so the page still needs its one h1. */}
@@ -80,6 +80,7 @@ export function PageCrumbs({ crumbs: given, named }: { crumbs: Crumb[]; named?: 
 /** The heading itself, for the shell to draw on a screen's behalf. */
 export function PageHeadView({ title, subtitle, crumbs: given, badge, actions }: PageHeadProps) {
   const crumbs = useCrumbs(given)
+  useDrawnCrumbs(given)
   return (
     <div className="c-head">
       <div className="c-head__text">

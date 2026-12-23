@@ -104,6 +104,8 @@ export interface ConsignmentItem {
   sale?: ItemSale | null
   /** Only in the seller's own list, while it is on sale: the price buyers see (TG-375). */
   onSale?: OnSale | null
+  /** Only in the seller's own list, while it is on its way back to them (TG-413). */
+  returnStep?: ReturnStep | null
 }
 
 /** TG-375: an item's live price, and what it was before the seller first lowered it. */
@@ -1101,8 +1103,30 @@ export interface SendHomeRow {
   binCode: string | null
   insuredValueMinor: number | null
   address: { name: string | null; line1: string; line2: string | null; city: string | null; region: string | null; pincode: string | null; phone: string | null } | null
-  /** Set once it has left the hub, until it is delivered. */
-  leg: { id: string; courierCode: string | null; trackingNumber: string | null; dispatchedAt: string | null; note: string | null } | null
+  /** Set once it has left the hub, until the return closes. */
+  leg: {
+    id: string; courierCode: string | null; trackingNumber: string | null; dispatchedAt: string | null; note: string | null
+    /** TG-413: when staff recorded the delivery, and when the return closes with no answer from the seller. */
+    deliveredAt: string | null; answerBy: string | null
+  } | null
+  step: ReturnStep
+  /** What the seller reported, while it is open. */
+  problem: ReturnProblem | null
+}
+
+/** TG-413: where a returning unit is. "delivered" waits for the seller to say they have it. */
+export type ReturnStep = 'packing' | 'on_the_way' | 'delivered' | 'problem'
+
+/** TG-413: what a seller told us is wrong with their return, and how it was settled. */
+export interface ReturnProblem {
+  /** not_arrived | damaged | missing | wrong_item */
+  reason: string
+  note: string
+  reportedAt: string
+  /** Null while open; then has_item | still_coming | send_again | seller_confirmed. */
+  outcome: string | null
+  settledAt: string | null
+  settleNote: string | null
 }
 
 /** Why a unit is going home, in a sentence (TG-376). */
@@ -1412,6 +1436,10 @@ export interface ShipmentLeg {
   deliveredAt: string | null
   createdAt: string | null
   notes: string | null
+  /** TG-413, on the way home: when it closes with no answer, when the seller confirmed it, and their newest problem. */
+  answerBy?: string | null
+  confirmedAt?: string | null
+  problem?: ReturnProblem | null
 }
 
 /** Somebody's own referral code, and what it has earned them. */

@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { api, ApiError, isOps, isStaff, saleSteps, useSession } from '@trueglaz/core'
 import { useApi } from '@trueglaz/core'
 import { InspectionReport } from '../components/InspectionReport'
@@ -14,8 +14,9 @@ import { Timeline } from '../components/Timeline'
 import { SaleBadge, SaleCard } from '../components/SaleCard'
 import { ErrorNote, GradeBadge, GradeText, Loading, SeverityBadge, StateBadge } from '../components/ui'
 import { buildTimeline, progressOf, STATE_BLURBS, STATE_LABELS } from '@trueglaz/core'
-import { courierName, dateOnly, dateTime, money, type Address, type ItemSale, type PriceCutView, type ShipmentLeg } from '@trueglaz/core'
+import { dateTime, money, type Address, type ItemSale, type PriceCutView, type ShipmentLeg } from '@trueglaz/core'
 import { StatusNotice } from '../components/StatusNotice'
+import { BackHomeNotice, GoingHomeNotice } from '../components/SellerReturn'
 import './DetailPage.css'
 import { ModelPhoto } from '../components/ModelPhoto'
 
@@ -26,7 +27,6 @@ const BENCH_STATES = ['RECEIVED', 'AWAITING_INSPECTION', 'IN_INSPECTION', 'RE_IN
 export function ItemDetailPage() {
   const { id = '' } = useParams()
   const [cutOpen, setCutOpen] = useState(false)
-  const nav = useNavigate()
   const { session } = useSession()
   const { data, error, loading, reload } = useApi(() => api.item(id), [id])
   // The item carries a productModelId, not a name, so the catalogue supplies the
@@ -86,21 +86,6 @@ export function ItemDetailPage() {
 
   return (
     <article className="detail">
-      <div className="detail__back-row">
-        <button
-          className="detail__back"
-          onClick={() => {
-            // React Router numbers history entries; 0 means this tab started here.
-            const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
-            if (idx > 0) nav(-1)
-            else nav(isStaff(session) ? '/admin/inventory' : '/sell/manage')
-          }}
-          title="Go back"
-        >
-          ← Back
-        </button>
-      </div>
-
       {mine && cutDone && (
         <StatusNotice icon="✓">
           <p><strong>Price lowered to {money(cutDone.currentMinor)}.</strong> Buyers see the new price now, and anyone who saved this item has been told.</p>
@@ -110,7 +95,10 @@ export function ItemDetailPage() {
           </p>
         </StatusNotice>
       )}
-      {mine && item.currentState === 'RETURN_TO_SELLER' && <GoingHomeNotice legs={legs.data ?? []} address={(addresses.data ?? []).find((a) => a.isDefault) ?? addresses.data?.[0]} />}
+      {mine && item.currentState === 'RETURN_TO_SELLER' && (
+        <GoingHomeNotice itemId={id} title={modelName ?? item.modelFreeText ?? 'Consigned item'} legs={legs.data ?? []}
+          address={(addresses.data ?? []).find((a) => a.isDefault) ?? addresses.data?.[0]} onDone={() => { reload(); legs.reload() }} />
+      )}
       {mine && item.currentState === 'RETURNED' && <BackHomeNotice legs={legs.data ?? []} />}
 
       <header className="detail__head">
@@ -359,47 +347,6 @@ function Figure({ label, value, sub }: { label: string; value: ReactNode; sub?: 
       <span className="detail__figure-value">{value}</span>
       {sub && <span className="detail__figure-sub tg-muted">{sub}</span>}
     </div>
-  )
-}
-
-/** TG-376: an item the seller took back (or that failed or went unsold), while we pack it and once it has left. */
-function GoingHomeNotice({ legs, address }: { legs: ShipmentLeg[]; address?: Address }) {
-  const leg = [...legs].reverse().find((l) => l.direction === 'trueglaz_to_seller' && l.state !== 'delivered')
-  const to = address ? `${address.recipientName}, ${[address.line1, address.line2, address.city].filter(Boolean).join(', ')} ${address.pincode}` : null
-  if (leg) {
-    return (
-      <StatusNotice tone="warn" icon="↩">
-        <p><strong>On its way back to you.</strong> {courierName(leg.courierCode)} · tracking <span className="tg-mono">{leg.trackingNumber ?? '—'}</span>{leg.dispatchedAt ? ` · sent ${dateOnly(leg.dispatchedAt)}` : ''}</p>
-        <p className="tg-muted">
-          {to ? `To ${to}.` : ''}{leg.insuredValueMinor != null ? ` Insured at ${money(leg.insuredValueMinor)} until it is delivered.` : ''}{leg.notes ? ` ${sentence(leg.notes)}` : ''}
-        </p>
-      </StatusNotice>
-    )
-  }
-  return (
-    <StatusNotice tone="warn" icon="↩">
-      <p><strong>Coming back to you. We are packing it now.</strong></p>
-      <p className="tg-muted">
-        {to ? `It goes to ${to}. ` : 'Add an address under Your account so we know where to send it. '}
-        We will send you the courier and tracking number as soon as it leaves us.
-      </p>
-    </StatusNotice>
-  )
-}
-
-/** A staff note as a sentence: closing stop added when they left it off. */
-function sentence(t: string): string {
-  const x = t.trim()
-  return /[.!?…”"]$/.test(x) ? x : `${x}.`
-}
-
-/** TG-376: delivered back; our custody has ended. */
-function BackHomeNotice({ legs }: { legs: ShipmentLeg[] }) {
-  const leg = [...legs].reverse().find((l) => l.direction === 'trueglaz_to_seller' && l.state === 'delivered')
-  return (
-    <StatusNotice icon="✓">
-      <p><strong>Back with you.</strong>{leg?.deliveredAt ? ` Delivered ${dateOnly(leg.deliveredAt)}` : ''}{leg ? ` by ${courierName(leg.courierCode)}.` : ''}</p>
-    </StatusNotice>
   )
 }
 

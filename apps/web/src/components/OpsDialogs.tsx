@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { api, ApiError, COURIER_CHOICES, courierName, money, sendHomeWhy, useApi, type ConsignmentItem, type SendHomeRow } from '@trueglaz/core'
+import { api, ApiError, COURIER_CHOICES, courierName, dateTime, money, RETURN_OUTCOMES, returnProblem, sendHomeWhy, useApi, type ConsignmentItem, type SendHomeRow } from '@trueglaz/core'
 import { ConfirmDialog } from './ConfirmDialog'
 import { Icon, ICONS } from './StaffShell'
 import './OpsDialogs.css'
@@ -289,7 +289,7 @@ export function SendHomeDialog({ row, onClose, onDone }: { row: SendHomeRow; onC
   )
 }
 
-/** TG-376: the courier delivered it back. Custody ends and the seller is told. */
+/** TG-376: the courier delivered it back. The seller is asked whether they have it (TG-413). */
 export function SendHomeDeliveredDialog({ row, onClose, onDone }: { row: SendHomeRow; onClose: () => void; onDone: () => void }) {
   const name = row.model ?? row.internalSku ?? 'this unit'
   return (
@@ -300,7 +300,43 @@ export function SendHomeDeliveredDialog({ row, onClose, onDone }: { row: SendHom
         ['Seller', row.sellerName ?? '—'],
         ['Sent', row.leg ? `${courierName(row.leg.courierCode) ?? '—'} · ${row.leg.trackingNumber ?? '—'}` : '—'],
       ]} />
-      <p className="opsd__hint">Only once the courier shows it delivered. The unit moves to Returned, our custody ends, and the seller is told it is back with them.</p>
+      <p className="opsd__hint">Only once the courier shows it delivered. We ask the seller to confirm they have it. If they do not answer in time, the return closes by itself.</p>
+    </ActionDialog>
+  )
+}
+
+/** TG-413: what the seller reported about their return, and how staff settle it. The note goes to the seller. */
+export function ReturnProblemDialog({ row, onClose, onDone }: { row: SendHomeRow; onClose: () => void; onDone: () => void }) {
+  const [outcome, setOutcome] = useState('')
+  const [note, setNote] = useState('')
+  const media = useApi(() => api.itemMedia(row.itemId), [row.itemId])
+  const photos = (media.data ?? []).filter((m) => m.role === 'return_problem')
+  const picked = RETURN_OUTCOMES.find((o) => o.code === outcome)
+  return (
+    <ActionDialog wide title={`Problem with the return of ${row.model ?? row.internalSku ?? 'this unit'}`} confirmLabel="Settle problem"
+      ready={!!outcome && note.trim().length >= 5} run={() => api.settleReturnProblem(row.itemId, outcome, note.trim())} onClose={onClose} onDone={onDone}>
+      <Facts rows={[
+        ['Unit', row.internalSku ?? '—'],
+        ['Seller', `${row.sellerName ?? '—'}${row.sellerPhone ? ` · ${row.sellerPhone}` : ''}`],
+        ['Sent', row.leg ? `${courierName(row.leg.courierCode) ?? '—'} · ${row.leg.trackingNumber ?? '—'}` : '—'],
+        ['Problem', returnProblem(row.problem?.reason)?.staff ?? '—'],
+        ['They wrote', row.problem ? `“${row.problem.note}”` : '—'],
+        ['Reported', dateTime(row.problem?.reportedAt)],
+      ]} />
+      {photos.length > 0 ? (
+        <div className="opsd__shots" aria-label="Photos from the seller">
+          {photos.map((m, i) => <a key={m.id} href={m.url} target="_blank" rel="noreferrer"><img src={m.sizes[400] ?? m.url} alt={`Photo ${i + 1} from the seller`} /></a>)}
+        </div>
+      ) : !media.loading && <p className="opsd__hint">The seller sent no photos.</p>}
+      <Field label="How was it settled?" required hint={picked?.effect ?? 'Speak to the seller or the courier first.'}>
+        <select className="tg-select" value={outcome} onChange={(e) => setOutcome(e.target.value)} aria-required>
+          <option value="">Choose…</option>
+          {RETURN_OUTCOMES.map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
+        </select>
+      </Field>
+      <Field label="Note for the seller" required hint="At least 5 characters. They see this.">
+        <textarea className="tg-input opsd__text" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} aria-required />
+      </Field>
     </ActionDialog>
   )
 }

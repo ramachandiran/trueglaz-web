@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useUnitOrigin } from '../state/navTrail'
 import { api, isAdmin, isStaff, isTechnician, relative, useSession, type LiveNotice, type Notification } from '@trueglaz/core'
 import { AccountMenu } from './AccountMenu'
 import { LogoMark } from './Logo'
@@ -107,7 +108,7 @@ function sections(staff: boolean, admin: boolean, n: (key: string) => number, un
     {
       label: 'Stock & money',
       items: [
-        staff && { to: '/admin/inventory', also: ['/admin/units'], label: 'Inventory', hint: 'Every unit, wherever it is', icon: ICONS.inventory },
+        staff && { to: '/admin/inventory', label: 'Inventory', hint: 'Every unit, wherever it is', icon: ICONS.inventory },
         admin && { to: '/admin/money', label: 'Money', icon: ICONS.money },
         admin && { to: '/admin/balance-sheet', label: 'Balance sheet', icon: ICONS.balance },
       ].filter(Boolean) as NavItem[],
@@ -123,7 +124,7 @@ function sections(staff: boolean, admin: boolean, n: (key: string) => number, un
 }
 
 /** The current section's name, for a screen that does not name itself. */
-function titleFor(pathname: string, bench = false): string {
+export function titleFor(pathname: string, bench = false): string {
   if (bench && (pathname.startsWith('/admin/orders') || pathname.startsWith('/admin/returns'))) return 'Returns'
   const map: [string, string][] = [
     ['/admin/inventory', 'Inventory'], ['/admin/units', 'Inventory'], ['/admin/operations/inspect', 'Inspection'], ['/admin/operations', 'Seller intake'], ['/admin/requests', 'Buyer requests'], ['/admin/returns', 'Buyer orders'],
@@ -240,6 +241,12 @@ export function StaffShell() {
 
   const n = (key: string) => home.data?.actions.find((a) => a.key === key)?.count ?? 0
   const section = titleFor(pathname, !staff && !admin)
+  // A unit belongs to the section it was opened from (TG-415): its breadcrumb and the lit menu entry agree.
+  const origin = useUnitOrigin((p) => titleFor(p, !staff && !admin))
+  const unitSection = pathname.startsWith('/admin/units') ? (origin.find((c) => c.to && c.to !== '/admin')?.to ?? '/admin').split('?')[0] : null
+  const lit = (it: NavItem, active: boolean) => (unitSection
+    ? (it.end ? unitSection === it.to : [it.to, ...(it.also ?? [])].some((p) => unitSection.startsWith(p)))
+    : active || !!it.also?.some((p) => pathname.startsWith(p)))
   const urgent = home.data?.actions.find((a) => a.tone === 'urgent' && a.count > 0 && (admin || !a.href.includes('/money')))
   const toggleGroup = (label: string) =>
     setClosedGroups((g) => (g.includes(label) ? g.filter((x) => x !== label) : [...g, label]))
@@ -272,7 +279,7 @@ export function StaffShell() {
                   <div id={id} className="staff-side__items" hidden={!open}>
                     {g.items.map((it) => (
                       <NavLink key={it.to} to={it.to} end={it.end} title={collapsed ? it.label : undefined}
-                        className={({ isActive }) => `staff-side__link${isActive || it.also?.some((p) => pathname.startsWith(p)) ? ' staff-side__link--on' : ''}`}>
+                        className={({ isActive }) => `staff-side__link${lit(it, isActive) ? ' staff-side__link--on' : ''}`}>
                         <span className="staff-side__ic"><Icon d={it.icon} /></span>
                         <span className="staff-side__label">{it.label}{it.hint && <small className="staff-side__hint">{it.hint}</small>}</span>
                         {!!it.count && <span className={`staff-side__count${it.hot ? ' staff-side__count--hot' : ''}`}>{it.count}</span>}

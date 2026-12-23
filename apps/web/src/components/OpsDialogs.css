@@ -27,3 +27,7 @@
 .opsd__x:hover { background: var(--tg-bg-hover); }
 .opsd__x svg { width: 14px; height: 14px; }
 @media (max-width: 560px) { .opsd__row { grid-template-columns: 1fr; } .opsd__facts div { grid-template-columns: 90px minmax(0, 1fr); } }
+
+/* TG-413: the seller's photos of a problem with their return. */
+.opsd__shots { display: flex; flex-wrap: wrap; gap: 8px; }
+.opsd__shots img { display: block; width: 96px; height: 96px; object-fit: cover; border-radius: 10px; background: var(--tg-bg-sunken); }

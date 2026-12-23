@@ -249,7 +249,7 @@ export function InspectPage() {
   return (
     <div className="c-stack insp">
       <PageHead
-        crumbs={[{ label: 'Operations', to: '/admin/operations' }, { label: 'Inspection', to: '/admin/operations?tab=inspect' }, { label: name }]}
+        crumbs={[{ label: 'Seller intake', to: '/admin/operations' }, { label: 'Inspection', to: '/admin/operations?tab=inspect' }, { label: name }]}
         title={name}
         badge={status}
         subtitle={<>{it.internalSku} · seller declared <b>{gradeStaffText(it.declaredGradeCode)}</b>{report.startedAt ? ` · on the bench since ${dateTime(report.startedAt)}` : ''}</>}

@@ -1,0 +1,8 @@
+/* TG-413: the seller confirms a returned item, or reports a problem. */
+.sret { display: grid; gap: 14px; text-align: left; }
+.sret__facts { margin: 0; display: grid; gap: 6px; background: var(--tg-bg-sunken); border-radius: 12px; padding: 12px 14px; font-size: var(--tg-text-sm); }
+.sret__facts div { display: grid; grid-template-columns: 80px 1fr; gap: 12px; }
+.sret__facts dt { color: var(--tg-text-muted); }
+.sret__facts dd { margin: 0; overflow-wrap: anywhere; }
+.sret__hint { margin: 0; color: var(--tg-text-muted); font-size: var(--tg-text-sm); }
+.sret .shots__hint { margin-bottom: 0; }
