@@ -84,7 +84,6 @@ export function SellPage() {
         <section className="sell__main" aria-label="Seller sections">
           <div className="sell__head">
             <div>
-              <Link to="/sell" className="tg-muted">← Back to your home</Link>
               <p className="sell__eyebrow tg-muted">Your selling workspace</p>
               {/* The page's one h1; "Selling" on the side card is its section label (TG-338). */}
               <h1 className="sell__main-title">Manage inventory, approvals, and payouts</h1>

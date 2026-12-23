@@ -4,27 +4,6 @@
   gap: var(--tg-space-4);
 }
 
-.detail__back-row {
-  padding-bottom: var(--tg-space-3);
-  border-bottom: 1px solid var(--tg-border);
-}
-
-.detail__back {
-  padding: var(--tg-space-2) 0;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-  color: var(--tg-accent-text);
-  font-size: var(--tg-text-sm);
-  font-weight: var(--tg-weight-medium);
-  text-decoration: none;
-  transition: opacity 150ms;
-}
-
-.detail__back:hover {
-  opacity: 0.8;
-}
-
 .detail__head {
   display: flex;
   justify-content: space-between;

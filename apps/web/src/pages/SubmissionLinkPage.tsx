@@ -58,7 +58,7 @@ export function SubmissionLinkPage() {
     setBusy(true); setError(null)
     try {
       await api.submitSubmission(id)
-      nav('/sell/manage?submitted=true')
+      nav('/sell/manage?submitted=true', { replace: true })
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not send it')
     } finally { setBusy(false) }

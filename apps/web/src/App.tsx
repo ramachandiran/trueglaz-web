@@ -51,6 +51,7 @@ import { WantedPage } from './pages/WantedPage'
 import { WishlistPage } from './pages/WishlistPage'
 import { DeleteAccountPage } from './pages/DeleteAccountPage'
 import { SignInPage } from './pages/SignInPage'
+import { NavTracker } from './state/navTrail'
 import { RouteTitle } from './state/usePageTitle'
 import { UnitPage } from './pages/UnitPage'
 import { PayoutPage } from './pages/PayoutPage'
@@ -86,6 +87,7 @@ function SmartHome() {
 export function App() {
   return (
     <BrowserRouter>
+      <NavTracker />
       <RouteTitle />
       <OfflineNotice />
       <Routes>

@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { isAdmin, isOps, isSeller, isStaff, useSession } from '@trueglaz/core'
 import { useMarketView, type MarketView } from '../state/useMarketView'
+import { useGoBack } from '../state/navTrail'
 import { AccountMenu } from './AccountMenu'
 import { HeaderSearch } from './HeaderSearch'
 import { Logo, LogoMark } from './Logo'
@@ -13,6 +14,7 @@ export function AppShell() {
       <a className="skip-link" href="#main">Skip to content</a>
       <Header />
       <main id="main" tabIndex={-1} className="shell__main">
+        <BackRow />
         <Outlet />
       </main>
       <VaultIntro />
@@ -29,6 +31,21 @@ export function AppShell() {
       </footer>
     </div>
   )
+}
+
+/** Pages with nowhere to go back to, or (checkout) with their own steps back. */
+const NO_BACK = ['/', '/checkout/', '/pay/', '/kyc/']
+
+/** Back, in the same place on every page (TG-414). A seller's home and the shop's front page have none. */
+function BackRow() {
+  const { session } = useSession()
+  const { pathname } = useLocation()
+  const { view } = useMarketView()
+  const home = isOps(session) ? '/admin' : isSeller(session) && (sideOf(pathname) ?? view) === 'selling' ? '/sell' : '/'
+  const back = useGoBack(home)
+  if (NO_BACK.some((p) => (p === '/' ? pathname === p : pathname.startsWith(p)))) return null
+  if (pathname === '/sell' && isSeller(session)) return null
+  return <button type="button" className="shell__back" onClick={back}>← Back</button>
 }
 
 /**

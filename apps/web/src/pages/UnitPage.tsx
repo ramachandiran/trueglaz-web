@@ -10,6 +10,8 @@ import { NextActions } from '../components/NextActions'
 import { AssignTechnician } from '../components/AssignTechnician'
 import { Timeline } from '../components/Timeline'
 import { PageCrumbs } from '../components/PageHead'
+import { titleFor } from '../components/StaffShell'
+import { useUnitOrigin } from '../state/navTrail'
 import { FactGrid } from '../components/SidePanel'
 import { addressLines } from '../components/orderRecord'
 import { ErrorNote, GradeBadge, GradeText, Loading, SeverityBadge } from '../components/ui'
@@ -63,6 +65,7 @@ export function UnitPage() {
   const [tab, setTab] = useQueryState('tab', 'overview')
 
   const detail = useApi(() => api.item(id), [id])
+  const origin = useUnitOrigin(titleFor)
   const models = useApi(() => api.models(), [])
   const report = useApi(() => api.itemReport(id), [id])
   // Paint chips and dents show their photos in the report (TG-368).
@@ -83,8 +86,7 @@ export function UnitPage() {
   const reasonLabel = useMemo(() => Object.fromEntries((reasons.data ?? []).map((r) => [r.code, r.label])), [reasons.data])
 
   const crumbs = (sku?: string) => [
-    { label: 'Control room', to: '/admin' },
-    { label: 'Inventory', to: '/admin/inventory' },
+    ...origin,
     { label: sku ?? 'Unit' },
   ]
 

@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { api, ApiError, isOps, isStaff, saleSteps, useSession } from '@trueglaz/core'
 import { useApi } from '@trueglaz/core'
 import { InspectionReport } from '../components/InspectionReport'
@@ -27,7 +27,6 @@ const BENCH_STATES = ['RECEIVED', 'AWAITING_INSPECTION', 'IN_INSPECTION', 'RE_IN
 export function ItemDetailPage() {
   const { id = '' } = useParams()
   const [cutOpen, setCutOpen] = useState(false)
-  const nav = useNavigate()
   const { session } = useSession()
   const { data, error, loading, reload } = useApi(() => api.item(id), [id])
   // The item carries a productModelId, not a name, so the catalogue supplies the
@@ -87,21 +86,6 @@ export function ItemDetailPage() {
 
   return (
     <article className="detail">
-      <div className="detail__back-row">
-        <button
-          className="detail__back"
-          onClick={() => {
-            // React Router numbers history entries; 0 means this tab started here.
-            const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
-            if (idx > 0) nav(-1)
-            else nav(isStaff(session) ? '/admin/inventory' : '/sell/manage')
-          }}
-          title="Go back"
-        >
-          ← Back
-        </button>
-      </div>
-
       {mine && cutDone && (
         <StatusNotice icon="✓">
           <p><strong>Price lowered to {money(cutDone.currentMinor)}.</strong> Buyers see the new price now, and anyone who saved this item has been told.</p>
