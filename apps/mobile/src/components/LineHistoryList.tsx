@@ -11,11 +11,11 @@ const RETURN_TEXT = (r: ReturnForBuyer): string => {
   const c = r.case
   switch (c.state) {
     case 'requested': return 'Requested — we’re reviewing your unboxing video and will reply within a working day.'
-    case 'approved': if (c.reasonCode === 'cancelled_in_transit') return 'Cancellation approved — the courier is bringing it back to us. We refund you once it is back and checked.'
+    case 'approved': if (c.reasonCode === 'cancelled_in_transit') return 'The courier is bringing it back to us. There is nothing for you to send. We refund you once it is back and checked.'
       return `Approved. Send it back with ${courierName(r.courierCode) ?? 'the courier'}${r.trackingNumber ? `, tracking ${r.trackingNumber}` : ''}. We refund you once it has arrived and been checked.`
     case 'received': return 'We have your parcel and are checking it.'
     case 'inspected': return 'Checked. We are finishing up.'
-    case 'refunded': return 'Return accepted. Your refund is being processed.'
+    case 'refunded': return c.reasonCode === 'cancelled_in_transit' ? 'It is back with us and checked. Your refund is being processed.' : 'Return accepted. Your refund is being processed.'
     case 'escalated': return 'It did not pass our check on arrival. A senior member of our team is reviewing it and will contact you.'
     case 'sale_stands': return sentBackText(r)
     case 'declined': return `Declined — ${(c.decisionNote ?? 'see the history').replace(/[.\s]+$/, '')}. The sale has closed as delivered.`

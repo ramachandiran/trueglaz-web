@@ -104,7 +104,7 @@ export function saleSteps(currentState: string, sale: ItemSale | null | undefine
 export function saleChip(currentState: string, sale: ItemSale | null | undefined): { label: string; tone: 'good' | 'warn' | 'bad' | 'plain' } {
   const p = sale?.payout
   if (isBuyerReturn(currentState)) {
-    return { label: sale?.recalled && currentState === 'RETURN_IN_TRANSIT' ? 'Buyer cancelled, coming back to us' : sellerStateLabel(currentState), tone: 'warn' }
+    return { label: sale?.recalled && currentState === 'RETURN_IN_TRANSIT' ? (sale.cancelledByUs ? 'Order cancelled, coming back to us' : 'Buyer cancelled, coming back to us') : sellerStateLabel(currentState), tone: 'warn' }
   }
   if (currentState === 'ACCEPTED' || sale?.lineState === 'accepted') {
     if (p?.state === 'paid') return { label: 'Paid', tone: 'good' }

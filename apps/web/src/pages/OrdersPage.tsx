@@ -297,7 +297,7 @@ function LineRow({
             nothing it is released to the seller automatically at {dateTime(line.acceptanceWindowEndsAt)}.
           </p>
         ) : (
-          <p className="line__status">{order.state === 'pending_payment' ? 'Waiting for your payment.' : statusLine(line)}</p>
+          !(line.state === 'cancelled' && line.cancelRequest?.initiatedBy === 'staff') && <p className="line__status">{order.state === 'pending_payment' ? 'Waiting for your payment.' : statusLine(line)}</p>
         )}
 
         <CancelPanel line={line} order={order} onChanged={onChanged} />
@@ -322,7 +322,7 @@ function LineRow({
             <span className="tg-mono line__tracking-number">{line.trackingNumber}</span>
           </span>
         )}
-        {itemLink && (
+        {itemLink && line.state !== 'cancelled' && (
           <Link className="tg-button line__action" to={itemLink.pathname} state={itemLink.state}>
             View your item
           </Link>
@@ -372,6 +372,8 @@ function Progress({ line, unpaid }: { line: OrderLineSummary; unpaid?: boolean }
   const done = line.state === 'accepted'
   const reached = done ? 3
     // A return can only be asked for once it has arrived, so it got this far.
+    // One recalled from the courier never did (TG-425).
+    : line.state === 'return_requested' && line.cancelRequest?.outcome === 'recall' ? 1
     : line.state === 'delivered' || line.state === 'return_requested' ? 2
       : line.state === 'dispatched' ? 1
         : 0
@@ -414,9 +416,9 @@ function statusLine(line: OrderLineSummary): string {
     case 'delivered':
       return 'Delivered. The return window has ended and the sale is closing.'
     case 'return_requested':
-      return 'Return in progress — the clock is stopped while we deal with it. Your payment stays held.'
+      return line.cancelRequest?.outcome === 'recall' ? 'On its way back to us — it was called off while it was with the courier. Your payment stays held until it is checked.' : 'Return in progress — the clock is stopped while we deal with it. Your payment stays held.'
     case 'returned':
-      return 'Returned. Your refund is on its way.'
+      return line.cancelRequest?.outcome === 'recall' ? 'Cancelled, and back with us.' : 'Returned. Your refund is on its way.'
     case 'cancelled':
       return 'Cancelled.'
     default:
@@ -472,6 +474,8 @@ function OrderInvoice({
 }
 
 /** Where a return is, in the steps it actually has (TG-91). */
+/** A parcel recalled from the courier: nobody asked for a return and nobody approved one (TG-425). */
+const RECALL_STEPS = ['Cancelled', 'On its way back', 'Received', 'Checked', 'Refunded']
 const RETURN_STEPS = ['Requested', 'Approved', 'Received', 'Checked', 'Refunded']
 const RETURN_REACHED: Record<string, number> = { requested: 0, approved: 1, received: 2, inspected: 3, escalated: 3, refunded: 4 }
 
@@ -553,11 +557,11 @@ function ReturnPanel({
     const text: Record<string, string> = {
       requested: 'Requested — we’re reviewing your unboxing video and will reply within a working day.',
       approved: c.reasonCode === 'cancelled_in_transit'
-        ? 'Cancellation approved — the courier is bringing it back to us. We refund you once it is back and checked.'
+        ? line.cancelRequest?.initiatedBy === 'staff' ? 'The courier is bringing it back to us. There is nothing for you to send.' : 'Cancellation approved — the courier is bringing it back to us. We refund you once it is back and checked.'
         : `Approved. Send it back with ${courierName(rc.courierCode) ?? 'the courier'}${rc.trackingNumber ? `, tracking ${rc.trackingNumber}` : ''}. We refund you once it has arrived and been checked.`,
       received: 'We have your parcel and are checking it.',
       inspected: 'Checked. We are finishing up.',
-      refunded: 'Return accepted. Your refund is being processed.',
+      refunded: c.reasonCode === 'cancelled_in_transit' ? 'It is back with us and checked. Your refund is being processed.' : 'Return accepted. Your refund is being processed.',
       escalated: 'The item did not pass our check on arrival. A senior member of our team is reviewing it and will contact you.',
       sale_stands: `${sentBackText(rc)}${c.resolutionNote ? ` ${c.resolutionNote}` : ''}`,
       declined: `Declined — ${(c.decisionNote ?? 'see the history for details').replace(/[.\s]+$/, '')}. The sale has closed as delivered.`,
@@ -568,7 +572,7 @@ function ReturnPanel({
       <div className={`line__return${bad ? ' line__return--bad' : ''}`} role="status">
         {reached !== undefined && (
           <ol className="rail rail--return" aria-label="Return progress">
-            {RETURN_STEPS.map((step, i) => (
+            {(c.reasonCode === 'cancelled_in_transit' ? RECALL_STEPS : RETURN_STEPS).map((step, i) => (
               <li key={step} className={'rail__step' + (i <= reached ? ' rail__step--done' : '') + (i === reached && c.state !== 'refunded' ? ' rail__step--now' : '')}>
                 <span className="rail__dot" aria-hidden="true" />
                 <span className="rail__label">{step}</span>
@@ -663,6 +667,23 @@ function CancelPanel({ line, order, onChanged }: { line: OrderLineSummary; order
   }
 
   // After the decision: say what happened, and where the money is.
+  if (cr?.state === 'approved' && cr.initiatedBy === 'staff') {
+    // TG-425: our doing, not theirs. Once a recalled parcel is back, the return below carries the story on.
+    const recall = cr.outcome === 'recall'
+    return (
+      <div className="line__return line__return--ours" role="status">
+        <p className="line__status">
+          <strong>We cancelled this order</strong> on {dateOnly(cr.decidedAt)}.{' '}
+          {cr.refundRef
+            ? <>Your refund of {money(order.totalMinor)} has been sent to how you paid (reference <span className="tg-mono">{cr.refundRef}</span>). It can take 5–7 working days to show.</>
+            : recall && line.state === 'return_requested'
+              ? <>It was already with the courier, so it is coming back to us. We refund your {money(order.totalMinor)} once it is back and checked.</>
+              : <>Your payment of {money(order.totalMinor)} is being refunded to how you paid.</>}
+        </p>
+        {cr.note && <p className="line__status">“{cr.note}”</p>}
+      </div>
+    )
+  }
   if (cr?.state === 'approved' && cr.outcome === 'pre_dispatch') {
     return (
       <div className="line__return" role="status">

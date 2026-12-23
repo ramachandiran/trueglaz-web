@@ -48,10 +48,11 @@ function lineStatus(t: Theme, l: OrderSummary['lines'][number]): [string, string
   switch (l.state) {
     case 'dispatched': return ['Shipped', t.colors.good]
     case 'delivered': return ['Delivered · check it', t.colors.good]
-    case 'return_requested': return ['Return in progress', t.colors.warn]
+    case 'return_requested': return [l.cancelRequest?.outcome === 'recall' ? 'Cancelled, coming back' : 'Return in progress', t.colors.warn]
     case 'accepted': return ['Completed', t.colors.good]
     case 'cancelled': return ['Cancelled', t.colors.bad]
-    case 'returned': return ['Returned', t.colors.textMuted]
+    // Recalled from the courier: cancelled, and the buyer returned nothing (TG-425).
+    case 'returned': return l.cancelRequest?.outcome === 'recall' ? ['Cancelled', t.colors.bad] : ['Returned', t.colors.textMuted]
     default: return ['Packing', t.colors.cta]
   }
 }

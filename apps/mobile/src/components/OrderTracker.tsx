@@ -29,6 +29,7 @@ function progress(o: OrderSummary): { step: number; title: string; note: string;
     case 'delivered':
       return { step: 3, title: 'Delivered — check it', note: line.acceptanceWindowEndsAt ? `Raise anything ${relative(line.acceptanceWindowEndsAt).replace(/^in /, 'within ')}` : 'Tell us if anything is wrong', tone: 'good', line }
     case 'return_requested':
+      if (line.cancelRequest?.outcome === 'recall') return { step: 2, title: 'Cancelled, coming back to us', note: 'We refund you once it is back and checked', tone: 'warn', line }
       return { step: 3, title: 'Return in progress', note: 'We will update you at each step', tone: 'warn', line }
     default:
       return null

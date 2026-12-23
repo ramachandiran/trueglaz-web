@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api, ApiError, CANCEL_REASONS, dateOnly, dateTime, isAdmin, useApi, useSession, type RefundRecord } from '@trueglaz/core'
+import { api, ApiError, CANCEL_REASONS, STAFF_CANCEL_REASONS, dateOnly, dateTime, isAdmin, useApi, useSession, type RefundRecord } from '@trueglaz/core'
 import { PageCrumbs } from '../components/PageHead'
 import { Card, RecordHead, RecordTabs } from '../components/OrderRecord'
 import { JourneyLine, type JourneyStep } from '../components/JourneyLine'
@@ -165,16 +165,16 @@ export function RefundPage() {
                   ]} />
                 )}
               </Card>
-              <Card id="ref-why" title="Why it was cancelled" blurb="What the buyer asked, and what was decided.">
+              <Card id="ref-why" title="Why it was cancelled" blurb={r.cancellation?.initiatedBy === 'staff' ? 'We cancelled it. Why, and what the buyer was told.' : 'What the buyer asked, and what was decided.'}>
                 {!r.cancellation ? <p className="tg-muted">No cancellation request is on record: the order was cancelled another way.</p> : (
                   <>
                     <FactGrid facts={[
-                      { label: 'Reason', value: cap(CANCEL_REASONS[r.cancellation.reasonCode] ?? r.cancellation.reasonCode) },
-                      { label: 'Asked', value: r.cancellation.requestedAt ? dateTime(r.cancellation.requestedAt) : '—' },
+                      { label: 'Reason', value: cap(STAFF_CANCEL_REASONS[r.cancellation.reasonCode] ?? CANCEL_REASONS[r.cancellation.reasonCode] ?? r.cancellation.reasonCode) },
+                      { label: r.cancellation.initiatedBy === 'staff' ? 'Cancelled' : 'Asked', value: r.cancellation.requestedAt ? dateTime(r.cancellation.requestedAt) : '—' },
                       { label: 'Decision', value: r.cancellation.outcome ? (OUTCOMES[r.cancellation.outcome] ?? r.cancellation.outcome) : 'Approved' },
-                      { label: 'Decided by', value: `${r.cancellation.decidedBy ?? '—'}${r.cancellation.decidedAt ? ` · ${dateOnly(r.cancellation.decidedAt)}` : ''}` },
+                      { label: r.cancellation.initiatedBy === 'staff' ? 'Cancelled by' : 'Decided by', value: `${r.cancellation.decidedBy ?? '—'}${r.cancellation.decidedAt ? ` · ${dateOnly(r.cancellation.decidedAt)}` : ''}` },
                     ]} />
-                    {r.cancellation.note && <p className="orr__quote">“{r.cancellation.note}”</p>}
+                    {r.cancellation.note && <p className="orr__quote">{r.cancellation.initiatedBy === 'staff' ? 'We told the buyer: ' : ''}“{r.cancellation.note}”</p>}
                     {r.cancellation.decisionNote && <p className="tg-muted pay__sub">Staff note: {r.cancellation.decisionNote}</p>}
                   </>
                 )}
@@ -268,7 +268,7 @@ function historyOf(r: RefundRecord): HistoryItem[] {
     const who = `${e.byName}${e.byRole ? ` (${e.byRole})` : ''}`
     if (e.kind === 'paid') out.push({ at: e.at, title: 'The buyer paid', by: who })
     else if (e.kind === 'cancel_requested') out.push({ at: e.at, title: `Cancellation requested${e.note ? `: ${e.note}` : ''}`, by: who })
-    else if (e.kind === 'cancel_approved') out.push({ at: e.at, title: 'Cancellation approved', by: who })
+    else if (e.kind === 'cancel_approved') out.push({ at: e.at, title: r.cancellation?.initiatedBy === 'staff' ? 'We cancelled the order' : 'Cancellation approved', by: who })
     else if (e.kind === 'refunded') out.push({ at: e.at, title: `Marked as refunded${e.reference ? ` · reference ${e.reference}` : ''}${e.method ? ` · ${METHODS[e.method] ?? e.method}` : ''}`, by: who })
   }
   return out.sort((a, b) => b.at.localeCompare(a.at))

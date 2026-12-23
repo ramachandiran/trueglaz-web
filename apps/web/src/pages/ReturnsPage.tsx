@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import {
+  cancelledByUs, STAFF_CANCEL_REASONS,
   api, ApiError, dateOnly, dateTime, isAdmin, isStaff, isTechnician, money, useApi, useSession,
   type ReturnCaseView,
 } from '@trueglaz/core'
@@ -148,7 +149,8 @@ export function ReturnsPage() {
     const f = r.case.inspection
     const active = view === 'history' || view === 'shipments' ? view : 'overview'
     const evs = events.data ?? []
-    const found = (f || r.case.decisionNote || r.case.resolutionNote) ? (
+    const recalled = r.case.reasonCode === 'cancelled_in_transit'
+    const found = (f || (r.case.decisionNote && !recalled) || r.case.resolutionNote) ? (
       <Card id="ret-found" title="Bench check" blurb="Is it the same unit, in the condition it left in, with what it left with? And what was decided.">
         <FactGrid facts={[
           ...(f ? [
@@ -157,12 +159,23 @@ export function ReturnsPage() {
             { label: 'Accessories', value: f.accessoriesOk ? 'Complete' : 'Missing' },
             ...(f.note ? [{ label: 'Bench note', value: f.note, wide: true }] : []),
           ] : []),
-          ...(r.case.decisionNote ? [{ label: 'Declined because', value: r.case.decisionNote, wide: true }] : []),
+          ...(r.case.decisionNote && !recalled ? [{ label: 'Declined because', value: r.case.decisionNote, wide: true }] : []),
           ...(r.case.resolutionNote ? [{ label: 'Staff note', value: r.case.resolutionNote, wide: true }] : []),
         ]} />
       </Card>
     ) : null
-    const said = (
+    // TG-425: recalled because we cancelled the order; the buyer said nothing, we did.
+    const ours = cancelledByUs(evs)
+    const told = evs.find((e) => e.kind === 'cancel_approved')
+    const said = ours ? (
+      <Card id="ret-said" title="Why it is coming back" blurb="We cancelled this order while it was with the courier.">
+        <FactGrid facts={[
+          { label: 'Reason', value: STAFF_CANCEL_REASONS[String(told?.data.staffReason)] ?? 'Cancelled by us' },
+          { label: 'Cancelled', value: `${dateTime(told?.at)}${told?.actorName ? `, ${told.actorName}` : ''}` },
+        ]} />
+        {told?.note && <p className="orr__quote">We told the buyer: “{told.note}”</p>}
+      </Card>
+    ) : (
       <Card id="ret-said" title="What the buyer said" blurb="Why they are sending it back.">
         {r.video ? (
           <button type="button" className="orr__video" onClick={() => setVideo(r)}><span aria-hidden="true">▶</span>Watch the unboxing video</button>
@@ -185,7 +198,7 @@ export function ReturnsPage() {
           figures={[
             { label: 'Sale value', value: money(r.amountMinor) },
             { label: 'Buyer', value: r.buyerName ?? 'Buyer' },
-            { label: 'Asked', value: dateOnly(r.case.requestedAt) },
+            { label: recalled ? 'Recalled' : 'Asked', value: dateOnly(r.case.requestedAt) },
           ]}
         />
         <JourneyCard

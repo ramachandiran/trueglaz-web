@@ -128,6 +128,8 @@ export interface ItemSale {
   returnState?: string | null
   /** The buyer cancelled while it was with the courier, rather than returning it. */
   recalled?: boolean
+  /** We cancelled the order, rather than the buyer (TG-425). */
+  cancelledByUs?: boolean
 }
 
 export interface ItemPayout {
@@ -1790,7 +1792,7 @@ export interface RefundRecord {
   buyer: { userId: string; name: string | null; email: string | null; phone: string | null }
   payment: { gateway: string; gatewayRef: string; method: string | null; amountMinor: number; state: string; capturedAt: string | null } | null
   lines: { lineId: string; itemId: string; sku: string; title: string | null; productModelId: string | null; priceMinor: number; state: string }[]
-  cancellation: { reasonCode: string; note: string | null; requestedAt: string | null; decidedAt: string | null; decidedBy: string | null; decisionNote: string | null; outcome: string | null } | null
+  cancellation: { reasonCode: string; note: string | null; requestedAt: string | null; decidedAt: string | null; decidedBy: string | null; decisionNote: string | null; outcome: string | null; initiatedBy?: string; itemOutcome?: string | null } | null
   refundedAt: string | null
   refundedBy: string | null
   refundReference: string | null
@@ -1887,7 +1889,19 @@ export interface CancelRequest {
   /** pre_dispatch | recall, once approved. */
   outcome: string | null
   refundRef: string | null
+  /** buyer | staff: who called it off (TG-425). For staff, `note` is our message to the buyer. */
+  initiatedBy?: string
+  /** relist | hold: where the item went when we cancelled before dispatch. Staff only. */
+  itemOutcome?: string | null
+  /** Staff only. */
+  decidedByName?: string | null
 }
+
+/** Why staff may cancel a paid order (TG-425); some reasons do not allow the item straight back on sale. */
+export interface StaffCancelReason { code: string; label: string; canRelist: boolean }
+
+/** A unit on the bench because we cancelled its order (TG-425). */
+export interface HeldUnit { itemId: string; reasonCode: string; note: string | null; orderNumber: string; heldAt: string }
 
 export interface StaffCancelRow {
   request: CancelRequest
@@ -1910,6 +1924,10 @@ export interface CancelDecision {
 
 /** An order line as the fulfilment desk sees it. */
 export interface StaffOrderLine extends OrderLine {
+  /** We cancelled it, rather than the buyer (TG-425). */
+  cancelledByUs?: boolean
+  /** What the buyer paid for the order: what a cancellation refunds. */
+  orderTotalMinor?: number | null
   internalSku: string | null
   title: string | null
   productModelId: string | null

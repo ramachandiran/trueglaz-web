@@ -12,7 +12,7 @@ import type {
   ShutterCheck, ShutterSupport, StaffBuyingRow, StaffSellingRow, StaffUserDetail, StaffUserRow, Technician,
   CourierCharge, MonthCount, NewCourierCharge, Statement,
   VaultItem, AddGearInput, InsuranceRequest, InsuranceQueueRow, ListingSearchResult, InsuranceStart, InsuranceTerms, InsuranceDocument, PanView, PanPhoto, StaffPanView, PriceCutView, QuoteRequestInput, AddPolicyInput, InsuranceDeskDetail, NotificationSettings, DigilockerResult, StaffPayoutAccount,
-  OrderLineEvent, ReturnEvidence, StaffOrderLine, DispatchInput, TeamView, TeamGrantResult, CancelRequest, StaffCancelRow, CancelDecision,
+  OrderLineEvent, ReturnEvidence, StaffOrderLine, DispatchInput, TeamView, TeamGrantResult, CancelRequest, StaffCancelRow, StaffCancelReason, HeldUnit, CancelDecision,
 } from './types'
 
 /**
@@ -599,6 +599,11 @@ export const api = {
   cancelRequestFor: (lineId: string) => get<CancelRequest | null>(`/order-lines/${lineId}/cancel-request`),
   cancellations: (state?: string) => get<StaffCancelRow[]>(`/cancellations${state ? `?state=${state}` : ''}`),
   approveCancel: (lineId: string, note?: string) => post<CancelDecision>(`/cancellations/${lineId}/approve`, { note: note?.trim() || null }),
+  /** Staff call off a paid order we cannot fulfil (TG-425). */
+  staffCancelReasons: () => get<StaffCancelReason[]>('/cancellations/staff-reasons'),
+  cancelByStaff: (lineId: string, body: { reasonCode: string; message: string; item?: 'hold' | 'relist' }) =>
+    post<CancelDecision>(`/order-lines/${lineId}/cancel`, body),
+  heldUnits: () => get<HeldUnit[]>('/cancellations/held'),
   declineCancel: (lineId: string, note: string) => post<CancelRequest>(`/cancellations/${lineId}/decline`, { note }),
   /** Everything that happened to a line: the buyer's part of it, or all of it for staff. */
   lineHistory: (lineId: string) => get<OrderLineEvent[]>(`/order-lines/${lineId}/history`),
