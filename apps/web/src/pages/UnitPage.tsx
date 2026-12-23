@@ -427,7 +427,7 @@ function SendHomePanel({ itemId, onDone }: { itemId: string; onDone: () => void 
     <div className="unit__notice">
       <StatusNotice tone="warn" icon="↩" action={row.leg
         ? <button className="tg-button tg-button--primary" onClick={() => setOpen('delivered')}>Mark delivered</button>
-        : <button className="tg-button tg-button--primary" onClick={() => setOpen('ship')}>Send it home</button>}>
+        : <button className="tg-button tg-button--primary" onClick={() => setOpen('ship')}>Plan return</button>}>
         {row.leg ? (
           <>
             <p><strong>On its way back to the seller.</strong> {courierName(row.leg.courierCode)} · tracking <span className="tg-mono">{row.leg.trackingNumber}</span>{row.leg.dispatchedAt ? ` · sent ${dateOnly(row.leg.dispatchedAt)}` : ''}</p>

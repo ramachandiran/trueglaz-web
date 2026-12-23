@@ -258,7 +258,7 @@ export function SendHomeDialog({ row, onClose, onDone }: { row: SendHomeRow; onC
   const name = row.model ?? row.internalSku ?? 'this unit'
   const why = sendHomeWhy(row.fromState)
   return (
-    <ActionDialog wide title={`Send ${name} home?`} confirmLabel="Mark as shipped" ready={!!courier && awb.trim().length >= 4}
+    <ActionDialog wide title={`Return ${name} to the seller`} confirmLabel="Mark as shipped" ready={!!courier && awb.trim().length >= 4}
       run={() => api.shipToSeller(row.itemId, { courierCode: courier, trackingNumber: awb.trim(), notes: note.trim() || null })}
       onClose={onClose} onDone={onDone}>
       <Facts rows={[

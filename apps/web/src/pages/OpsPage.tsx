@@ -12,6 +12,7 @@ import { QueueScreen } from '../components/QueueScreen'
 import { pageOf, useClearParams, useQueryState } from '../components/useQueryState'
 import { useSort, SortTh, type SortState, type SortValue } from '../components/useSort'
 import { downloadCsv, ExportButton, rupees } from '../components/csv'
+import { useStaffNotice } from '../components/staffNotice'
 import { ActionDialog, Comment, Facts, Field, ReceiveDialog, ReopenDialog, SendHomeDeliveredDialog, SendHomeDialog, sendHomeAddress } from '../components/OpsDialogs'
 import './OpsPage.css'
 
@@ -169,6 +170,8 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
   // The session arrives after the first render, so the open queue is derived
   // rather than stored — a technician must never land on a tab that is not there.
   const allowed: Queue[] = mode === 'requests' ? ['wanted'] : staff ? ['intake', 'shipping', 'inbound', 'inspect', 'price', 'decision', 'listed', 'home'] : ['waiting', 'progress', 'closed']
+  // A seller took an item off sale while this page is open: it moves from On sale to Return to seller (TG-412).
+  useStaffNotice(['staff_item_withdrawn'], () => { if (staff && mode === 'intake') { listed.reload(); sendHome.reload() } })
   const active = allowed.includes(queue) ? queue : allowed[0]
 
   const statusTabs = REQUEST_STATES.map((st) => ({
@@ -187,7 +190,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     staff && { key: 'price', label: 'Waiting for listing', count: listingRows.length },
     staff && { key: 'decision', label: 'Seller price', count: awaitingPrice.data?.length ?? 0 },
     staff && { key: 'listed', label: 'On sale', count: listed.data?.length ?? 0 },
-    staff && { key: 'home', label: 'Send home', count: sendHome.data?.length ?? 0 },
+    staff && { key: 'home', label: 'Return to seller', count: sendHome.data?.length ?? 0 },
     staff && { key: 'wanted', label: 'Requests', count: wanted.data?.length ?? 0 },
   ].filter(Boolean).filter((t) => allowed.includes((t as { key: Queue }).key)) as Array<{ key: string; label: string; count: number }>
 
@@ -210,8 +213,9 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     price: { ...graded, data: listingRows, error: graded.error ?? benchList.error, loading: graded.loading || benchList.loading,
              reload: () => { graded.reload(); benchList.reload(); inInspection.reload() } },
     decision: { ...awaitingPrice, reload: () => { awaitingPrice.reload(); decisionList.reload() } },
-    listed,
-    home: sendHome,
+    listed: { ...listed, loading: listed.loading && !listed.data },
+    // Reloaded behind an open dialog when news arrives, so the table stays while it loads (TG-412).
+    home: { ...sendHome, loading: sendHome.loading && !sendHome.data },
     wanted,
   }[active]
 
@@ -260,7 +264,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
   const deadline = (r: any): number => { const x = decisions.get(r.id)?.expiresAt; return x ? new Date(x).getTime() : Infinity }
   // Closed: the inspection closed most recently leads.
   const closedAt = (r: any): number => { const x = reportOf.get(r.id)?.submittedAt; return x ? new Date(x).getTime() : 0 }
-  // Send home: units still to pack first, the one waiting longest leading (TG-376).
+  // Return to seller: units still to pack first, the one waiting longest leading (TG-376).
   const since = (r: any): number => (r.since ? new Date(r.since).getTime() : 0)
   const byDefault = (rs: any[]) => [...rs].sort(active === 'decision'
     ? (a, b) => deadline(a) - deadline(b) || timeOf(b) - timeOf(a)
@@ -315,7 +319,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     <>
       <QueueScreen
         title={mode === 'requests' ? 'Buyer requests' : 'Seller intake'}
-        subtitle={mode === 'requests' ? 'Every request buyers have made: review the new ones, and see what is on the Wanted board and how the rest ended.' : `Gear coming in from sellers, from approval to on sale. ${STAGE[active].line}`}
+        subtitle={mode === 'requests' ? 'Every request buyers have made: review the new ones, and see what is on the Wanted board and how the rest ended.' : `Gear coming in from sellers, and going back to them. ${STAGE[active].line}`}
         crumbs={[{ label: 'Control room', to: '/admin' }, { label: mode === 'requests' ? 'Buyer requests' : 'Seller intake' }]}
         headActions={<>
           {mode === 'requests' && <Link to="/wanted" className="c-btn">View the board</Link>}
@@ -384,7 +388,7 @@ const STAGE: Record<Queue, { title: string; line: string }> = {
   price: { title: 'Waiting for listing', line: 'Inspections the technician has closed: confirm the grade, then set the price to list it.' },
   decision: { title: 'Seller price', line: 'Prices waiting on the seller: below their floor, a downgrade, or manual pricing. Remind them before the deadline, because when it passes the unit moves to Seller declined. The nearest deadline leads.' },
   listed: { title: 'Listed', line: 'Everything on sale now. Reprice without leaving Seller intake.' },
-  home: { title: 'Send home', line: 'Units going back to their sellers: taken off sale, unsold, declined or failed. Pack and ship each one, then mark it delivered.' },
+  home: { title: 'Return to seller', line: 'Units going back to their sellers: taken off sale, unsold, declined or failed. Pack and ship each one, then mark it delivered.' },
   wanted: { title: 'Requests', line: 'What buyers have asked for. Publish to the Wanted board or turn down.' },
 }
 
@@ -528,7 +532,7 @@ function exportQueue(queue: Queue, rows: any[], c: OpsCtx) {
       return downloadCsv('listed', ['SKU', 'Item', 'Grade', 'Seller', 'Floor (INR)', 'Price (INR)', 'Listed', 'Last updated'],
         rows.map((l) => [l.internalSku, titleWithoutGrade(l.title), gradeText(l.gradeCode), l.sellerName, rupees(l.floorMinor), rupees(l.priceMinor), l.listedAt, when(l)]))
     case 'home':
-      return downloadCsv('send-home', ['SKU', 'Item', 'Seller', 'Phone', 'Why', 'Note', 'Since', 'Bin', 'Status', 'Courier', 'Tracking', 'Address'],
+      return downloadCsv('return-to-seller', ['SKU', 'Item', 'Seller', 'Phone', 'Why', 'Note', 'Since', 'Bin', 'Status', 'Courier', 'Tracking', 'Address'],
         rows.map((r: SendHomeRow) => [r.internalSku, r.model, r.sellerName, r.sellerPhone, sendHomeWhy(r.fromState), r.note, r.since, r.binCode,
           r.leg ? 'On the way' : 'To pack', courierName(r.leg?.courierCode), r.leg?.trackingNumber, sendHomeAddress(r.address)]))
     case 'wanted':
@@ -1264,7 +1268,7 @@ function SendHomeTable({ rows, sort, reload }: { sort: SortState<any>; rows: Sen
           <tr>
             <SortTh sort={sort} k="item">Item</SortTh>
             <SortTh sort={sort} k="seller">Seller</SortTh>
-            <SortTh sort={sort} k="why">Why it goes home</SortTh>
+            <SortTh sort={sort} k="why">Why it goes back</SortTh>
             <SortTh sort={sort} k="since">Since</SortTh>
             <SortTh sort={sort} k="bin">Bin</SortTh>
             <SortTh sort={sort} k="status">Status</SortTh>
@@ -1304,7 +1308,7 @@ function SendHomeTable({ rows, sort, reload }: { sort: SortState<any>; rows: Sen
                   ) : (
                     <button className="tg-button tg-button--primary" onClick={() => d.open(
                       <SendHomeDialog key={`${r.itemId}-ship`} row={r} onClose={d.close} onDone={reload} />,
-                    )}>Send it home</button>
+                    )}>Plan return</button>
                   )}
                   <button className="tg-button" onClick={() => navigate(`/admin/units/${r.itemId}`)}>Open unit</button>
                 </span>
