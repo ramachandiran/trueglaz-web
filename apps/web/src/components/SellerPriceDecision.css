@@ -11,6 +11,7 @@
 /* Two classes, so the full width every .tg-input takes does not push the button to a second line. */
 .spd__counter .spd__counter-input { width: 150px; }
 .spd__decline { color: var(--tg-bad); }
+.spd__pan { margin: 0; padding: var(--tg-space-3); border-radius: var(--tg-radius-md); background: var(--tg-warn-soft); font-size: var(--tg-text-sm); }
 .spd__error { color: var(--tg-bad); font-size: var(--tg-text-sm); margin: 0; }
 
 /* Declining costs the seller return fees, so it asks once more. */

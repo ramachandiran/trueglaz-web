@@ -38,6 +38,9 @@ export function NewItemScreen({ route, navigation }: { route: any; navigation: a
   const filled = useRef(false)
 
   const categories = useApi(() => api.categories(), [])
+  // TG-410: staff turned the PAN down, so a new item cannot be sent until it is uploaded again.
+  const pan = useApi(() => api.pan(), [])
+  useEffect(() => navigation.addListener('focus', () => pan.reload()), [navigation]) // eslint-disable-line react-hooks/exhaustive-deps
   const brands = useApi(() => api.brands(), [])
   const models = useApi(() => api.models(), [])
 
@@ -204,6 +207,19 @@ export function NewItemScreen({ route, navigation }: { route: any; navigation: a
 
   if (categories.loading || brands.loading || (editItemId && !editing.data)) {
     return <View style={{ flex: 1, backgroundColor: t.colors.bg }}><SkeletonForm fields={5} /></View>
+  }
+
+  if (!editItemId && pan.data?.status === 'rejected') {
+    return (
+      <View style={{ flex: 1, backgroundColor: t.colors.bg, padding: t.space.x4 }}>
+        <Card style={{ gap: t.space.x3, borderColor: t.colors.warn }}>
+          <SectionTitle>Upload your PAN card again first</SectionTitle>
+          {pan.data.rejectedReason && <Txt style={{ color: t.colors.text }}>Our team said: “{pan.data.rejectedReason}”</Txt>}
+          <Muted>You can send in an item as soon as the new card is uploaded. Items already with us or on sale carry on as they are.</Muted>
+          <Button label="Upload PAN card" variant="cta" onPress={() => navigation.navigate('AddPan')} />
+        </Card>
+      </View>
+    )
   }
 
   return (

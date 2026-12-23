@@ -285,7 +285,7 @@ export function SellerItemScreen({ route, navigation }: { route: any; navigation
         <RefCard label="Item ID" code={it.internalSku} updatedAt={history[0]?.at ?? it.createdAt} since={{ label: 'Added', at: it.createdAt }} />
 
         {state === 'PRE_APPROVED' && <ShipToUs submissionId={it.submissionId} itemId={it.id} onDone={reloadAll} />}
-        {pending && <PriceDecision a={pending} onDone={reloadAll} />}
+        {pending && <PriceDecision navigation={navigation} a={pending} onDone={reloadAll} />}
         {cutDone && (
           <Notice tone="good" icon="checkmark-circle" title={`Price lowered to ${money(cutDone.currentMinor)}`}
             body={`Buyers see the new price now, and anyone who saved this item has been told. You would receive ${money(cutDone.currentNetMinor)} if it sells at this price.${cutDone.nextCutAt ? ` You can lower it again after ${dateTime(cutDone.nextCutAt)}.` : ''}`} />
@@ -547,8 +547,12 @@ function ShipToUs({ submissionId, itemId, onDone }: { submissionId: string; item
   )
 }
 
-function PriceDecision({ a, onDone }: { a: SellerApprovalView; onDone: () => void }) {
+function PriceDecision({ a, onDone, navigation }: { a: SellerApprovalView; onDone: () => void; navigation: any }) {
   const t = useTheme()
+  // Staff turned the PAN down: only declining is open until it is uploaded again (TG-410).
+  const pan = useApi(() => api.pan(), [])
+  useEffect(() => navigation.addListener('focus', () => pan.reload()), [navigation]) // eslint-disable-line react-hooks/exhaustive-deps
+  const panBlocked = pan.data?.status === 'rejected'
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const counter = useCounterOffer(a)
@@ -571,13 +575,20 @@ function PriceDecision({ a, onDone }: { a: SellerApprovalView; onDone: () => voi
       </View>
       <Muted size={t.size.xs}>You declared {gradeText(a.declaredGradeCode)}; we graded {a.assignedGradeCode ? gradeText(a.assignedGradeCode) : '—'}. These figures are locked in.</Muted>
       {error && <Txt style={{ color: t.colors.bad, fontSize: t.size.sm }}>{error}</Txt>}
-      <Button label="Accept and list" variant="cta" loading={busy} onPress={() => decide('accepted')} />
+      {panBlocked && (
+        <View style={{ backgroundColor: t.colors.warnSoft, borderRadius: t.radius.md, padding: t.space.x3, gap: t.space.x2 }}>
+          <Txt style={{ color: t.colors.text, fontWeight: t.weight.bold as never }}>Upload your PAN card again to accept or counter.</Txt>
+          {pan.data?.rejectedReason && <Txt style={{ color: t.colors.text, fontSize: t.size.sm }}>{pan.data.rejectedReason}</Txt>}
+          <Button label="Upload PAN card" variant="ghost" onPress={() => navigation.navigate('AddPan')} />
+        </View>
+      )}
+      <Button label="Accept and list" variant="cta" disabled={panBlocked} loading={busy} onPress={() => decide('accepted')} />
       {canCounter && (
         <View style={{ flexDirection: 'row', gap: t.space.x2, alignItems: 'flex-end' }}>
           <View style={{ flex: 1 }}>
             <Field label="Counter price (₹)" value={counter.text} onChangeText={counter.setText} keyboardType="number-pad" />
           </View>
-          <Button label="Counter" variant="ghost" disabled={busy || !counter.allowed} onPress={() => { if (counter.amount) void decide('countered', counter.amount) }} />
+          <Button label="Counter" variant="ghost" disabled={busy || panBlocked || !counter.allowed} onPress={() => { if (counter.amount) void decide('countered', counter.amount) }} />
         </View>
       )}
       {canCounter && (counter.quote
