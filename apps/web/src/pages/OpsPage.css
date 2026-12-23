@@ -337,3 +337,5 @@
 
 /* TG-369: a row whose next step is someone else's. */
 .ops__action-note { font-size: 13.5px; white-space: nowrap; }
+
+.insp__fail { display: grid; gap: var(--tg-space-2); margin-top: var(--tg-space-3); }

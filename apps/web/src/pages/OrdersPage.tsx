@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import {
+import { sentBackText,
   api, ApiError, dateOnly, dateTime, money, relative, useApi,
   type OrderLineSummary, type OrderSummary, type ReturnForBuyer, type ReturnEvidence,
 } from '@trueglaz/core'
@@ -559,7 +559,7 @@ function ReturnPanel({
       inspected: 'Checked. We are finishing up.',
       refunded: 'Return accepted. Your refund is being processed.',
       escalated: 'The item did not pass our check on arrival. A senior member of our team is reviewing it and will contact you.',
-      sale_stands: `After review the sale stands; the item is being sent back to you.${c.resolutionNote ? ` ${c.resolutionNote}` : ''}`,
+      sale_stands: `${sentBackText(rc)}${c.resolutionNote ? ` ${c.resolutionNote}` : ''}`,
       declined: `Declined — ${(c.decisionNote ?? 'see the history for details').replace(/[.\s]+$/, '')}. The sale has closed as delivered.`,
     }
     const reached = RETURN_REACHED[c.state]

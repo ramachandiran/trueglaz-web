@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, dateOnly, money, relative, STATE_LABELS, useApi, useSession, type SellerHome, type WantedMatch, type WantedRequest } from '@trueglaz/core'
+import { api, dateOnly, money, relative, isSaleState, sellerStateLabel, useApi, useSession, type SellerHome, type WantedMatch, type WantedRequest } from '@trueglaz/core'
 import { ErrorNote, GradeBadge, Loading } from '../components/ui'
 import './SellerHomePage.css'
 import { ModelPhoto } from '../components/ModelPhoto'
@@ -193,8 +193,9 @@ function Active({ d, first, wanted, wantedLoading }: { d: SellerHome; first: str
 }
 
 function dotFor(state: string): string {
+  if (isSaleState(state) && !['SOLD', 'ACCEPTED', 'DELIVERED', 'DISPATCHED'].includes(state)) return 'warn' // the buyer is returning it
   if (['LISTED', 'SOLD', 'ACCEPTED', 'DELIVERED', 'DISPATCHED'].includes(state)) return 'good'
-  if (['INSPECTION_FAILED', 'QUARANTINED', 'SELLER_DECLINED', 'REJECTED_PRE_INTAKE', 'RETURN_TO_SELLER', 'RETURN_REQUESTED'].includes(state)) return 'bad'
+  if (['INSPECTION_FAILED', 'QUARANTINED', 'SELLER_DECLINED', 'REJECTED_PRE_INTAKE', 'RETURN_TO_SELLER'].includes(state)) return 'bad'
   if (['AWAITING_SELLER_APPROVAL', 'RESERVED', 'PRICE_PROPOSED', 'PRE_APPROVED'].includes(state)) return 'warn'
   return 'plain'
 }
@@ -229,7 +230,7 @@ const LIST_FIRST = 8
 function Gear({ d }: { d: SellerHome }) {
   const [tab, setTab] = useState('all')
   const [all, setAll] = useState(false)
-  const stages = d.pipeline.filter((s) => s.key !== 'back' || s.count > 0)
+  const stages = d.pipeline.filter((s) => !['back', 'not_sent'].includes(s.key) || s.count > 0)
   const total = d.pipeline.reduce((n, s) => n + s.count, 0)
   const matching = d.recent.filter((r) => tab === 'all' || r.stage === tab)
   const rows = all ? matching : matching.slice(0, LIST_FIRST)
@@ -269,8 +270,8 @@ function Gear({ d }: { d: SellerHome }) {
                         <span className="sl__row-meta">{relative(r.at)}</span>
                       </span>
                       <span className="sl__row-right">
-                        <b>{r.priceMinor != null && ['LISTED', 'SOLD', 'DISPATCHED', 'DELIVERED', 'ACCEPTED'].includes(r.toState) ? money(r.priceMinor) : '—'}</b>
-                        <span className="sl__state"><i className={`sl__sdot sl__sdot--${dotFor(r.toState)}`} aria-hidden="true" />{STATE_LABELS[r.toState] ?? r.toState}</span>
+                        <b>{r.priceMinor != null && (r.toState === 'LISTED' || isSaleState(r.toState)) ? money(r.priceMinor) : '—'}</b>
+                        <span className="sl__state"><i className={`sl__sdot sl__sdot--${r.withdrawn ? 'plain' : dotFor(r.toState)}`} aria-hidden="true" />{sellerStateLabel(r.toState, r.withdrawn)}</span>
                       </span>
                     </Link>
                   </li>

@@ -70,13 +70,14 @@ export function GradeText({ code }: { code: string | null | undefined; staff?: b
 }
 
 /** Item state badge, coloured by whether the state is good news, a hold, or an end. */
-export function StateBadge({ state }: { state: string }) {
+/** `label` replaces the state's own name, for a seller reading about their own item (TG-419). */
+export function StateBadge({ state, label }: { state: string; label?: string }) {
   const bad = ['REJECTED_PRE_INTAKE', 'INSPECTION_FAILED', 'QUARANTINED', 'SELLER_DECLINED', 'RETURNED']
-  const warn = ['RETURN_REQUESTED', 'RETURN_TO_SELLER', 'UNSOLD_REVIEW', 'AWAITING_SELLER_APPROVAL']
+  const warn = ['RETURN_IN_TRANSIT', 'RETURN_RECEIVED', 'RE_INSPECTION', 'RETURN_REJECTED', 'RETURN_REQUESTED', 'RETURN_TO_SELLER', 'UNSOLD_REVIEW', 'AWAITING_SELLER_APPROVAL']
   const good = ['ACCEPTED', 'LISTED', 'DELIVERED']
   const tone = bad.includes(state) ? 'bad' : warn.includes(state) ? 'warn' : good.includes(state) ? 'good' : ''
   // TG-210: the team calls it Approve, not pre-approve.
-  const text = state === 'PRE_APPROVED' ? 'APPROVED' : state.replace(/_/g, ' ')
+  const text = label ?? (state === 'PRE_APPROVED' ? 'APPROVED' : state.replace(/_/g, ' '))
   return <span className={`tg-badge${tone ? ` tg-badge--${tone}` : ''}`}>{text}</span>
 }
 

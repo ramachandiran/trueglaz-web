@@ -138,6 +138,9 @@ export function ReturnsPage() {
     if (all.loading && !all.data) return <><PageCrumbs crumbs={crumbs} named /><Loading label="Loading the return" /></>
     if (all.error && !all.data) return <><PageCrumbs crumbs={crumbs} named /><ErrorNote error={all.error} onRetry={all.reload} /></>
     if (!r) {
+      // A unit's own page links here by the unit: go to its latest return (TG-420).
+      const ofUnit = rows.filter((x) => x.case.consignmentItemId === lineId).sort((a, b) => (b.case.requestedAt ?? '').localeCompare(a.case.requestedAt ?? ''))[0]
+      if (ofUnit) return <Navigate to={`/admin/returns/${ofUnit.orderLineId}`} replace />
       return <><PageCrumbs crumbs={crumbs} named /><p className="tg-muted">That return is not here any more. <Link to="/admin/orders?tab=returns">Back to Returns</Link></p></>
     }
     const settled = SETTLED.includes(r.case.state)
@@ -436,7 +439,7 @@ function AdminClose({ row, busy, act }: { row: ReturnCaseView; busy: boolean; ac
   const ok = note.trim().length >= 10
   return (
     <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-      <input className="tg-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why (required)" style={{ minWidth: 240 }} />
+      <input className="tg-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why (the buyer reads this)" style={{ minWidth: 240 }} />
       <button className="tg-button" disabled={busy || !ok} onClick={() => act(row.orderLineId, () => api.returnClose(row.orderLineId, 'refund', note))}>
         Refund anyway
       </button>

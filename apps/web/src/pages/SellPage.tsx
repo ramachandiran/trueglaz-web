@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useEscape } from '../components/useEscape'
 import { Link, useSearchParams } from 'react-router-dom'
 import { RETURN_STEP_LABEL,
-  api, ApiError, dateOnly, money, useApi, HAPPY_PATH, STATE_LABELS,
+  api, ApiError, dateOnly, money, useApi, HAPPY_PATH, isSaleState, sellerStateLabel,
   type SellerApprovalView, type KycStatus, type PanView, payoutHoldText,
 } from '@trueglaz/core'
 import { photoKindFor } from '../components/GearPhoto'
@@ -271,6 +271,11 @@ function TabButton({
   )
 }
 
+/** An item its seller called off before it reached us is stored with the ones we turned down; its own entry in the filter (TG-419). */
+const WITHDRAWN = 'WITHDRAWN'
+const statusKeyOf = (i: { currentState: string; withdrawnBySeller?: boolean }) =>
+  i.withdrawnBySeller && ['REJECTED_PRE_INTAKE', 'EXPIRED'].includes(i.currentState) ? WITHDRAWN : i.currentState
+
 function MyItems() {
   const items = useApi(() => api.myItems(), [])
   const models = useApi(() => api.models(), [])
@@ -286,7 +291,7 @@ function MyItems() {
   const [discardError, setDiscardError] = useState<string | null>(null)
   const byStatus = useMemo(() => {
     const counts = new Map<string, number>()
-    for (const item of rows) counts.set(item.currentState, (counts.get(item.currentState) ?? 0) + 1)
+    for (const item of rows) counts.set(statusKeyOf(item), (counts.get(statusKeyOf(item)) ?? 0) + 1)
     return counts
   }, [rows])
   const statuses = useMemo(() => {
@@ -320,7 +325,7 @@ function MyItems() {
     })
   }, [rows, sort, modelById, categoryById])
   const visibleRows = useMemo(
-    () => sortedRows.filter(({ item }) => status === 'all' || item.currentState === status),
+    () => sortedRows.filter(({ item }) => status === 'all' || statusKeyOf(item) === status),
     [sortedRows, status],
   )
 
@@ -413,7 +418,7 @@ function MyItems() {
             <option value="all">All statuses ({rows.length})</option>
             {statuses.map((s) => (
               <option key={s} value={s}>
-                {STATE_LABELS[s] ?? s} ({byStatus.get(s) ?? 0})
+                {s === WITHDRAWN ? 'Withdrawn by you' : sellerStateLabel(s)} ({byStatus.get(s) ?? 0})
               </option>
             ))}
           </select>
@@ -442,9 +447,9 @@ function MyItems() {
                 <div className="sell__widget-header">
                   <strong className="sell__widget-title">{title}</strong>
                   <div className="sell__widget-badges">
-                    {item.sale ? <SaleBadge state={item.currentState} sale={item.sale} /> : null}{!item.sale || !['SOLD', 'DISPATCHED', 'DELIVERED', 'ACCEPTED'].includes(item.currentState) ? (item.returnStep
+                    {item.sale ? <SaleBadge state={item.currentState} sale={item.sale} /> : null}{!item.sale || !isSaleState(item.currentState) ? (item.returnStep
                       ? <span className={`tg-badge${item.returnStep === 'delivered' || item.returnStep === 'problem' ? ' tg-badge--warn' : ''}`}>{RETURN_STEP_LABEL[item.returnStep]}</span>
-                      : <StateBadge state={item.currentState} />) : null}
+                      : <StateBadge state={item.withdrawnBySeller ? 'WITHDRAWN' : item.currentState} label={sellerStateLabel(item.currentState, item.withdrawnBySeller)} />) : null}
                     {item.assignedGradeCode && <GradeBadge code={item.assignedGradeCode} />}
                   </div>
                 </div>

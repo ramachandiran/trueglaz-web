@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native'
 import { BottomSheet } from '../components/BottomSheet'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import * as ImagePicker from 'expo-image-picker'
-import { api, dateTime, gradeText, money, useApi, type OrderLine, type ReturnEvidence } from '@trueglaz/core'
+import { api, dateTime, gradeText, money, useApi, type OrderLine, type OrderLineEvent, type ReturnEvidence } from '@trueglaz/core'
 import { historyEntries, LineReturnNote, OrderHistory } from '../components/LineHistoryList'
 import { LineCancel } from '../components/LineCancel'
 import { Txt } from '../components/Txt'
@@ -55,7 +55,7 @@ const LINE_STATUS: Record<string, string> = {
   delivered: 'Delivered',
   accepted: 'Completed',
   cancelled: 'Cancelled',
-  return_requested: 'Return requested',
+  return_requested: 'Return in progress',
   returned: 'Returned',
 }
 
@@ -67,22 +67,38 @@ const LINE_STATUS: Record<string, string> = {
  */
 const STAGE: Record<string, number> = { open: 2, packing: 2, dispatched: 3, delivered: 4, accepted: 6 }
 
+/** A return, step by step to the refund, from what has been recorded on the line (TG-422). */
+function returnTrack(s: string, events: OrderLineEvent[]): TrackStep[] {
+  const has = (kind: string) => events.some((e) => e.kind === kind)
+  // Cancelled while it was with the courier: it never arrived, and there was no return to ask for.
+  const recalled = events.some((e) => e.kind === 'cancel_approved' && e.data.outcome === 'recall')
+  const refunded = has('refunded')
+  const reached = refunded ? 4 : s === 'returned' ? 3 : has('return_received') ? 2 : has('return_approved') || recalled ? 1 : 0
+  const defs = [
+    recalled ? { title: 'You cancelled it', desc: undefined } : { title: 'Return requested', desc: 'We are reviewing your request.' },
+    recalled ? { title: 'Coming back to us', desc: 'The courier is bringing it back.' } : { title: 'Return approved', desc: 'Send it back to us so we can check it.' },
+    { title: recalled ? 'Back with us' : 'Returned to us', desc: has('return_escalated') && s !== 'returned' ? 'Our team is taking a closer look and will contact you.' : 'We are checking it.' },
+    { title: refunded ? 'Refunded' : 'Refund', desc: refunded ? 'Sent to how you paid.' : 'We accepted the return. Your refund is being processed.' },
+  ]
+  return [
+    { title: 'Order placed', state: 'done' },
+    ...(recalled ? [] : [{ title: 'Delivered', state: 'done' as const }]),
+    ...defs.map((d, i): TrackStep => {
+      const state: TrackStep['state'] = i < reached ? 'done' : i === reached ? 'current' : 'upcoming'
+      return { title: d.title, desc: state === 'current' || (i === 3 && refunded) ? d.desc : undefined, state, meta: state === 'current' ? 'In progress' : undefined }
+    }),
+  ]
+}
+
 /** The buyer-facing order journey, derived from the line's fulfilment state. */
-function orderSteps(orderState: string, line: OrderLine | undefined): TrackStep[] {
+function orderSteps(orderState: string, line: OrderLine | undefined, events: OrderLineEvent[] = []): TrackStep[] {
   const s = line?.state ?? 'open'
+  // A return comes first: once it is accepted its order is closed as cancelled, and "Cancelled" is not what the buyer did (TG-422).
+  if (s === 'return_requested' || s === 'returned') return returnTrack(s, events)
   if (orderState === 'cancelled' || s === 'cancelled') {
     return [
       { title: 'Order placed', state: 'done' },
       { title: 'Cancelled', desc: 'This order was cancelled.', state: 'cancelled', meta: 'Cancelled' },
-    ]
-  }
-  if (s === 'return_requested' || s === 'returned') {
-    return [
-      { title: 'Order placed', state: 'done' },
-      { title: 'Delivered', state: 'done' },
-      s === 'returned'
-        ? { title: 'Returned', desc: 'Item returned to TrueGlaz.', state: 'done', tone: 'bad', meta: 'Returned' }
-        : { title: 'Return requested', desc: "We'll be in touch about your return.", state: 'current', tone: 'bad', meta: 'In progress' },
     ]
   }
   // An order still waiting for its money is on the payment step.
@@ -241,12 +257,12 @@ export function OrderDetailScreen({ route, navigation }: { route: any; navigatio
         {lines.map((l) => <LineReturnNote key={`rn-${l.id}`} lineId={l.id} state={l.state} acceptedBy={l.acceptedBy} />)}
 
         {moved.ready ? (() => {
-          const steps = orderSteps(order.state, first)
+          const steps = orderSteps(order.state, first, histories.data?.[0])
           // The step the buyer last saw as current; the replay starts there.
           let from = 0
           if (moved.changed && moved.from) {
             const [prevOrder, prevLine] = moved.from.split('/')
-            const before = orderSteps(prevOrder, prevLine ? ({ ...first, state: prevLine } as OrderLine) : undefined)
+            const before = orderSteps(prevOrder, prevLine ? ({ ...first, state: prevLine } as OrderLine) : undefined, histories.data?.[0])
             // Replay from the first step that looks different now; the ones before it stay still.
             const diff = steps.findIndex((x, i) => before[i]?.state !== x.state || before[i]?.title !== x.title)
             from = before.length !== steps.length ? 0 : Math.max(0, diff === -1 ? steps.length : diff)

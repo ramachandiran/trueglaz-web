@@ -27,6 +27,7 @@ export function SubmissionLinkPage() {
   // Say why it cannot be sent before they press the button, not after (TG-411).
   const check = useApi(() => api.startCheck(), [])
   const block = check.data?.block
+  const { ask, dialog } = useConfirm()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -64,11 +65,21 @@ export function SubmissionLinkPage() {
     } finally { setBusy(false) }
   }
 
+  async function discard() {
+    if (!(await ask({ title: 'Discard this draft?', body: 'It has not been sent to us. Its details and photos are deleted and cannot be restored.', confirmLabel: 'Discard', destructive: true }))) return
+    setBusy(true); setError(null)
+    try {
+      await api.withdrawSubmission(id)
+      nav('/sell/manage', { replace: true })
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not discard it')
+      setBusy(false)
+    }
+  }
+
   return (
     <article className="detail">
-      <div className="detail__back-row">
-        <Link className="detail__back" to="/sell/manage">← Selling</Link>
-      </div>
+      {dialog}
       <header className="detail__head">
         <h1 className="detail__title">Finish your submission</h1>
         <p className="tg-muted">
@@ -98,6 +109,7 @@ export function SubmissionLinkPage() {
             {busy ? 'Sending…' : 'Send for review'}
           </button>
           <Link className="tg-button" to="/sell/manage">Not now</Link>
+          <button type="button" className="tg-button" disabled={busy} onClick={discard}>Discard draft</button>
         </div>
       </section>
     </article>

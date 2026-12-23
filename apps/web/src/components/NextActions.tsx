@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  api, ApiError, isAdmin, isOps, isStaff, isTechnician, STATE_LABELS, useApi, useSession,
+  api, ApiError, isAdmin, isOps, isStaff, isTechnician, isReturnMove, STATE_LABELS, useApi, useSession,
   type NextState, type Session,
 } from '@trueglaz/core'
 import './NextActions.css'
@@ -114,13 +114,17 @@ const RECIPES: Record<string, Recipe> = {
   },
   'SOLD>LISTED': {
     label: 'Cancel before dispatch',
-    hint: 'A paid order has to be refunded as well as relisted, which no screen does yet.',
-    target: { kind: 'elsewhere', where: 'not available here — it owes the buyer a refund' },
+    hint: 'A paid order has to be refunded as well as relisted.',
+    target: { kind: 'automatic', because: 'you approve the buyer’s request to cancel, under Buyer orders' },
   },
   'UNSOLD_REVIEW>LISTED': {
     label: 'Relist after a price drop',
     hint: 'Relisting has to publish a fresh catalogue row, which pricing does.',
     target: { kind: 'elsewhere', where: 'done by proposing a new price' },
+  },
+  'DISPATCHED>RETURN_IN_TRANSIT': {
+    label: 'Recalled',
+    target: { kind: 'automatic', because: 'you approve the buyer’s request to cancel, under Buyer orders' },
   },
   'DELIVERED>ACCEPTED': {
     label: 'Accepted',
@@ -140,11 +144,6 @@ const RECIPES: Record<string, Recipe> = {
  */
 const RAW_SAFE = new Set([
   'RETURN_TO_SELLER',
-  'RETURN_IN_TRANSIT',
-  'RETURN_RECEIVED',
-  'RE_INSPECTION',
-  'RELISTED',
-  'RETURN_REJECTED',
   'ARCHIVED',
 ])
 
@@ -190,7 +189,7 @@ export function NextActions({
   const [failedFallback, setFailedFallback] = useState<Recipe['fallback']>(undefined)
 
   const actions = useMemo(
-    () => nextLegalStates.map((n) => planMove(n, currentState, itemId, session)),
+    () => planMoves(nextLegalStates, currentState, itemId, session),
     [nextLegalStates, currentState, itemId, session],
   )
 
@@ -345,9 +344,25 @@ export function runMove(
   return api.transitionItem(itemId, toState, reasonCode, note)
 }
 
+/**
+ * Every move out of a state, as this person could make it. A buyer's return has
+ * several next steps in the rules but one place to take them, so it is one link (TG-420).
+ */
+export function planMoves(ns: NextState[], currentState: string, itemId: string, session: Session | null): Planned[] {
+  const seen = new Set<string>()
+  return ns.map((n) => planMove(n, currentState, itemId, session)).filter((p) => {
+    if (!p.place) return true
+    if (seen.has(p.place)) return false
+    seen.add(p.place)
+    return true
+  })
+}
+
 export interface Planned {
   state: NextState
   label: string
+  /** Set when the move is a trip to another screen that covers every next step: what that link is called. */
+  place?: string
   hint?: string
   mode: 'go' | 'act' | 'note'
   to?: string
@@ -373,6 +388,10 @@ export function planMove(n: NextState, currentState: string, itemId: string, ses
 
   if (recipe?.target.kind === 'automatic') return note(`happens when ${recipe.target.because}`)
   if (recipe?.target.kind === 'elsewhere') return note(recipe.target.where)
+  // The API refuses a return's moves by hand, whoever asks, so they never get a button of their own (TG-420).
+  if (isReturnMove(currentState, n)) {
+    return { state: n, label: 'Open the return', place: 'Open the return', hint: 'Approve, receive, check or settle it there.', mode: 'go', to: `/admin/returns/${itemId}` }
+  }
 
   const roles = n.allowedRoles
   if (roles.length === 1 && roles[0] === 'System') return note('the system does this')

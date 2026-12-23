@@ -1,5 +1,5 @@
 import { dateOnly } from './format'
-import type { OrderLineEvent } from './types'
+import type { OrderLineEvent, ReturnForBuyer } from './types'
 
 /** Couriers we hand parcels to, by the code stored on a shipment. */
 export const COURIERS: Record<string, string> = {
@@ -49,7 +49,8 @@ export function orderEventTitle(e: OrderLineEvent): string {
     case 'paid': return 'Paid'
     case 'dispatched': return `Dispatched with ${courierName(str(d.courier)) ?? 'the courier'}${str(d.tracking) ? ` · tracking ${d.tracking}` : ''}`
     case 'tracking_updated': return `Tracking number added · ${courierName(str(d.courier)) ?? ''} ${d.tracking ?? ''}`.trim()
-    case 'delivered': return `Delivered${str(d.deliveredOn) ? ` on ${dateOnly(String(d.deliveredOn))}` : ''}`
+    // TG-421: the second trip, after a return we refused.
+    case 'delivered': return d.sentBack ? `Delivered back to the buyer${str(d.deliveredOn) ? ` on ${dateOnly(String(d.deliveredOn))}` : ''}` : `Delivered${str(d.deliveredOn) ? ` on ${dateOnly(String(d.deliveredOn))}` : ''}`
     case 'return_requested': return `Return requested — ${REASONS[String(d.reason)] ?? String(d.reason ?? '')}${d.video ? ' · unboxing video attached' : ''}`
     case 'return_approved': return `Return approved${str(d.courier) ? ` · pickup by ${courierName(str(d.courier))}` : ''}${str(d.tracking) ? `, tracking ${d.tracking}` : ''}`
     case 'return_declined': return 'Return declined'
@@ -76,4 +77,12 @@ export function orderEventTone(kind: string): 'good' | 'bad' | 'warn' | 'plain' 
   if (kind === 'return_refunded' || kind === 'closed' || kind === 'delivered' || kind === 'refunded' || kind === 'cancel_approved') return 'good'
   if (kind === 'return_requested' || kind === 'cancel_requested') return 'warn'
   return 'plain'
+}
+
+/** After a refused return, where the parcel we sent back is, said to its buyer (TG-421). */
+export function sentBackText(r: ReturnForBuyer): string {
+  const b = r.sentBack
+  if (b?.deliveredAt) return `After review the sale stands. We sent the item back to you, and it was delivered on ${dateOnly(b.deliveredAt)}.`
+  const how = b?.courierCode ? ` with ${courierName(b.courierCode) ?? 'the courier'}${b.trackingNumber ? `, tracking ${b.trackingNumber}` : ''}` : ''
+  return `After review the sale stands; the item is on its way back to you${how}.`
 }

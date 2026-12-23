@@ -57,6 +57,8 @@ export function InspectPage() {
   const [suggested, setSuggested] = useState<string | null>(null)
   // TG-367: closing asks first, with what is being handed over.
   const [closing, setClosing] = useState(false)
+  const [failing, setFailing] = useState(false)
+  const [failNote, setFailNote] = useState('')
   // TG-373: the technician takes a closed one back, until staff confirm the grade.
   const [reopening, setReopening] = useState(false)
   const media = useApi(() => api.itemMedia(itemId), [itemId])
@@ -216,6 +218,17 @@ export function InspectPage() {
         overrideReason: overrideReason || null,
       })
       reports.reload()
+    } finally { setBusy(false) }
+  }
+
+  /** TG-418: failing it sends it home, so the seller is owed a reason in words written for them. */
+  async function failIt() {
+    setBusy(true); setError(null)
+    try {
+      await api.qc(report!.id, { confirm: true, outcome: 'failed', sellerNote: failNote.trim() })
+      nav('/admin/operations?tab=home')
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not sign off')
     } finally { setBusy(false) }
   }
 
@@ -484,6 +497,7 @@ export function InspectPage() {
                 ) : !isStaff(session) ? (
                   <p className="tg-muted ops__fineprint">Staff confirm the grade before the unit is priced.</p>
                 ) : (
+                  <>
                   <div className="ops__actions">
                     <button className="tg-button tg-button--primary" disabled={busy} onClick={() => signOff(true, 'graded')}>
                       Confirm {gradeStaffText(report.proposedGradeCode)}
@@ -494,11 +508,27 @@ export function InspectPage() {
                     <button className="tg-button ops__reject" disabled={busy} onClick={() => signOff(false, 'quarantined')}>
                       Quarantine
                     </button>
+                    <button className="tg-button ops__reject" disabled={busy} aria-expanded={failing} onClick={() => setFailing(!failing)}>
+                      Fail inspection
+                    </button>
                   </div>
+                  {failing && (
+                    <div className="insp__fail">
+                      <label className="tg-label" htmlFor="insp-fail">Why we cannot sell it <span className="tg-muted">(the seller reads this)</span></label>
+                      <textarea id="insp-fail" className="tg-input" rows={3} maxLength={500} value={failNote} onChange={(e) => setFailNote(e.target.value)}
+                        placeholder="e.g. There is fungus inside the lens that cleaning will not remove" />
+                      <div className="ops__actions">
+                        <button className="tg-button tg-button--primary" disabled={busy || failNote.trim().length < 10} onClick={failIt}>Fail it and tell the seller</button>
+                        <button className="tg-button" disabled={busy} onClick={() => setFailing(false)}>Cancel</button>
+                      </div>
+                    </div>
+                  )}
+                  </>
                 )}
               </div>
             ) : (
-              <p className="ops__result">QC {report.qcState} — final grade {gradeStaffText(report.finalGradeCode)}.</p>
+              <p className="ops__result">{report.outcome === 'failed' ? 'Failed inspection. It goes back to the seller, who has been told why.'
+                : <>QC {report.qcState} — final grade {gradeStaffText(report.finalGradeCode)}.</>}</p>
             )}
           </section>
 

@@ -138,7 +138,7 @@ export function StateMenu({
     }
   }
 
-  const name = (m: Planned) => STATE_LABELS[m.state.toState] ?? m.state.toState
+  const name = (m: Planned) => m.place ?? STATE_LABELS[m.state.toState] ?? m.state.toState
 
   if (moves.length === 0) {
     return (
