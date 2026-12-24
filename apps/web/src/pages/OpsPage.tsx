@@ -321,7 +321,7 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
     <>
       <QueueScreen
         title={mode === 'requests' ? 'Buyer requests' : 'Seller intake'}
-        subtitle={mode === 'requests' ? 'Every request buyers have made: review the new ones, and see what is on the Wanted board and how the rest ended.' : `Gear coming in from sellers, and going back to them. ${STAGE[active].line}`}
+        subtitle={mode === 'requests' ? 'Every request buyers have made: review the new ones, and see what is on the Wanted board and how the rest ended.' : ''}
         crumbs={[{ label: 'Control room', to: '/admin' }, { label: mode === 'requests' ? 'Buyer requests' : 'Seller intake' }]}
         headActions={<>
           {mode === 'requests' && <Link to="/wanted" className="c-btn">View the board</Link>}
@@ -380,22 +380,6 @@ export function OpsPage({ mode = 'intake' }: { mode?: 'intake' | 'requests' }) {
 
 /** The order of the Return to seller tab: what needs staff first. */
 const HOME_ORDER = ['problem', 'packing', 'on_the_way', 'delivered']
-
-/** Each stage's heading and its one line (TG-198). */
-const STAGE: Record<Queue, { title: string; line: string }> = {
-  intake: { title: 'Intake', line: 'New submissions to approve or reject. A rejection gives the seller a reason.' },
-  shipping: { title: 'Awaiting shipment', line: 'Approved boxes the seller has not posted yet. Remind them, give more time, or let the label lapse. The one most past its ship-by date leads.' },
-  inbound: { title: 'Inbound', line: 'Boxes the seller has posted and that are on their way to the hub. Receive each one when it arrives.' },
-  inspect: { title: 'Inspection', line: 'Units on the bench, oldest first. Assign, inspect, grade or log defects.' },
-  waiting: { title: 'Waiting for inspection', line: 'Units staff have sent to your bench. Start the inspection when you pick one up.' },
-  progress: { title: 'In inspection', line: 'Inspections you have started. Answers save as you go; close the inspection once every required answer is in.' },
-  closed: { title: 'Closed', line: 'Inspections you closed in the last 14 days, and where each unit is now.' },
-  price: { title: 'Waiting for listing', line: 'Inspections the technician has closed: confirm the grade, then set the price to list it.' },
-  decision: { title: 'Seller price', line: 'Prices waiting on the seller: below their floor, a downgrade, or manual pricing. Remind them before the deadline, because when it passes the unit moves to Seller declined. The nearest deadline leads.' },
-  listed: { title: 'Listed', line: 'Everything on sale now. Reprice without leaving Seller intake.' },
-  home: { title: 'Return to seller', line: 'Units going back to their sellers: taken off sale, unsold, declined or failed. Pack and ship each one, then mark it delivered. It closes when the seller confirms they have it.' },
-  wanted: { title: 'Requests', line: 'What buyers have asked for. Publish to the Wanted board or turn down.' },
-}
 
 /** Hours since a unit arrived, red past the window. */
 function WaitingCell({ at, windowHours }: { at: string | null | undefined; windowHours: number }) {
