@@ -1,4 +1,5 @@
 import { OfflineNotice } from './components/OfflineNotice'
+import { DemoBanner } from './components/DemoBanner'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { isOps, isSeller, isStaff, useSession } from '@trueglaz/core'
 import { AppShell } from './components/AppShell'
@@ -89,6 +90,7 @@ export function App() {
     <BrowserRouter>
       <NavTracker />
       <RouteTitle />
+      <DemoBanner />
       <OfflineNotice />
       <Routes>
         <Route element={<AppShell />}>

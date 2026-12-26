@@ -1,0 +1,30 @@
+.demo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.4rem 1rem;
+  background: #92400e; /* amber-800 */
+  color: #fffbeb;      /* amber-50  */
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  text-align: center;
+  border-bottom: 1px solid #b45309;
+}
+
+.demo-banner__text { max-width: 70ch; }
+.demo-banner__text strong { letter-spacing: 0.02em; text-transform: uppercase; }
+
+.demo-banner__dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #fbbf24; /* amber-400 */
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.3);
+}
+
+@media (max-width: 640px) {
+  .demo-banner { padding: 0.4rem 0.75rem; font-size: 0.75rem; }
+  .demo-banner__dot { display: none; }
+}
