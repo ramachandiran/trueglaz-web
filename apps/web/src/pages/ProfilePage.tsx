@@ -10,6 +10,7 @@ import { PanStep } from '../components/PanStep'
 import { NotificationsPanel } from '../components/NotificationsPanel'
 import { NotificationChoices } from '../components/NotificationChoices'
 import { AccountData } from '../components/AccountData'
+import { Reveal, maskPhone, maskIp } from '../components/Reveal'
 import { ErrorNote, Loading } from '../components/ui'
 import './ProfilePage.css'
 
@@ -208,7 +209,11 @@ function Overview({ me, seller, requests, kycStatus, kycLabel, pan, showPan }: {
         <div>
           <span className="ov__hi">{greeting()}</span>
           <h1 id="ov-name" className="ov__name">{me.displayName}</h1>
-          <span className="ov__contact">{[me.email, me.phone].filter(Boolean).join(' · ') || 'No contact on file'}</span>
+          <span className="ov__contact">
+            {me.email || (!me.phone && 'No contact on file')}
+            {me.email && me.phone && ' · '}
+            {me.phone && <Reveal value={me.phone} masked={maskPhone(me.phone)} what="phone number" />}
+          </span>
         </div>
         <a href="#details" className="tg-button ov__edit">Edit details</a>
       </section>
@@ -564,9 +569,13 @@ function Addresses() {
                 <strong>{a.label || a.recipientName}</strong>
                 {a.isDefault && <span className="tg-badge tg-badge--good profile__default">Default</span>}
                 <p className="tg-muted profile__address-body">
-                  {a.recipientName} · {a.line1}{a.line2 ? `, ${a.line2}` : ''}, {a.city}
-                  {a.state ? `, ${a.state}` : ''} {a.pincode}
-                  {a.phoneE164 ? ` · ${a.phoneE164}` : ''}
+                  {a.recipientName} ·{' '}
+                  <Reveal
+                    value={`${a.line1}${a.line2 ? `, ${a.line2}` : ''}, ${a.city}${a.state ? `, ${a.state}` : ''} ${a.pincode}${a.phoneE164 ? ` · ${a.phoneE164}` : ''}`}
+                    masked={`•••, ${a.city}${a.state ? `, ${a.state}` : ''} ${a.pincode}`}
+                    label="Show full address"
+                    what="address"
+                  />
                 </p>
               </div>
               <div className="profile__address-actions">
@@ -898,7 +907,7 @@ function Security({ me }: { me: Profile; onChanged: () => void }) {
         </div>
         <div>
           <span className="profile__label">Phone</span>
-          <p className="profile__value">{me.phone ?? <span className="tg-muted">Not set</span>}</p>
+          <p className="profile__value">{me.phone ? <Reveal value={me.phone} masked={maskPhone(me.phone)} what="phone number" /> : <span className="tg-muted">Not set</span>}</p>
         </div>
       </div>
 
@@ -941,7 +950,9 @@ function SessionRow({ session }: { session: SessionInfo }) {
         <strong>{describe(session.userAgent)}</strong>
         {session.current && <span className="tg-badge tg-badge--good profile__default">This device</span>}
         <p className="tg-muted profile__address-body">
-          {session.ipAddress ?? 'unknown address'}
+          {session.ipAddress
+            ? <Reveal value={session.ipAddress} masked={maskIp(session.ipAddress)} label="Show IP" what="sign-in IP address" />
+            : 'unknown address'}
           {session.lastSeenAt && ` · last used ${dateTime(session.lastSeenAt)}`}
           {session.signedInAt && ` · signed in ${dateOnly(session.signedInAt)}`}
         </p>

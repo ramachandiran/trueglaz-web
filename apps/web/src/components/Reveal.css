@@ -1,0 +1,13 @@
+.reveal { display: inline-flex; align-items: baseline; gap: 0.4rem; }
+.reveal__value--masked { letter-spacing: 0.04em; }
+.reveal__btn {
+  font: inherit;
+  font-size: 0.8125em;
+  color: var(--tg-link, #1d4ed8);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.reveal__btn:hover { opacity: 0.8; }
