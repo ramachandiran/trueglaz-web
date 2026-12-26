@@ -77,7 +77,7 @@ export function TermsPage() {
         <h3>A2. What you are buying</h3>
         <ul>
           <li>Every item is pre-owned and has been inspected by a TrueGlaz technician before it is listed.</li>
-          <li>Each listing shows our grade, the defects we found and photographs of the actual unit, not stock images.</li>
+          <li>Each listing shows our grade and the defects we found. Photographs are of the actual unit; until a listing's own photographs have been added it shows a picture of the model, labelled "Not this unit".</li>
           <li>The grade is our honest assessment on the TrueGlaz grading scale below. Specifications come from the manufacturer's published data.</li>
           <li>Any remaining manufacturer warranty is stated on the listing. Otherwise items are sold as graded, with the return rights in A6.</li>
         </ul>

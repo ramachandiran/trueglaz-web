@@ -112,7 +112,7 @@ function Hero({ inStock, hours, popular, title }: { inStock: number; hours: numb
       <HomeSearch popular={popular} />
       <ul className="hero__trust">
         <li>Inspected by us</li>
-        <li>Every defect photographed</li>
+        <li>Every defect written up</li>
         <li>{windowText(hours)} to return</li>
         <li>Seller paid only after you keep it</li>
       </ul>
@@ -309,7 +309,7 @@ function VaultInvite() {
 function Promises({ hours }: { hours: number }) {
   const items: { title: string; body: string }[] = [
     { title: 'Inspected by us', body: 'Bench-tested and graded in our workshop, not by the seller.' },
-    { title: 'Every defect written down', body: 'Marks, haze, worn grips: listed and photographed before you buy.' },
+    { title: 'Every defect written down', body: 'Marks, haze, worn grips: recorded in the condition report before you buy, with photos of the unit where we have them.' },
     { title: `${windowText(hours)} to return`, body: 'After delivery. Not as described? Send it back for a full refund.' },
     { title: 'Seller paid only after', body: 'Your money is held until the return window closes or you keep it.' },
   ]
