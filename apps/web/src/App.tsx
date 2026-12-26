@@ -77,9 +77,12 @@ function SmartHome() {
     // A technician is an ops user but not a staff one, and Inventory is a staff
     // screen: they inspect what is on their bench, they do not browse the shelf.
     if (isOps(session)) return <Navigate to="/admin/operations" replace />
-    // A seller lands on their selling home, unless they last switched to
-    // Buying on this device: then the switch would bounce straight back.
-    if (isSeller(session) && storedMarketView() !== 'buying') return <Navigate to="/sell" replace />
+    // Buying is the default for everyone — browsing asks for no commitment, and
+    // selling is opt-in (demo bug #2). A seller lands on their selling home only
+    // when they have explicitly switched to Selling on this device; otherwise
+    // (never switched, or switched back to Buying) they land on the shop like
+    // any buyer, and reach Selling through the one-click view switch.
+    if (isSeller(session) && storedMarketView() === 'selling') return <Navigate to="/sell" replace />
   }
 
   return <HomePage />
