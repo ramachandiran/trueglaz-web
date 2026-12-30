@@ -81,6 +81,19 @@ jobs:
             --distribution-id "${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}" \
             --paths "/index.html" "/"
 
+      # Attaches the security-headers Response Headers Policy to the
+      # distribution. The static S3/CloudFront responses otherwise carry no
+      # HSTS/CSP/etc. (the API sets its own). Idempotent: once attached this is a
+      # read-only no-op. continue-on-error so a deploy is never blocked if the
+      # role lacks the CloudFront policy/distribution permissions — the log then
+      # says what to grant, or run deploy/apply-web-security-headers.sh once by
+      # hand with the deploy credentials.
+      - name: Ensure security-headers policy
+        continue-on-error: true
+        env:
+          DISTRIBUTION_ID: ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}
+        run: ./deploy/apply-web-security-headers.sh
+
       - name: Check the site is actually serving
         run: |
           set -euo pipefail
