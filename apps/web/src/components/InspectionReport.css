@@ -94,10 +94,15 @@
   color: var(--tg-text);
 }
 
-/* A quiet marker: useful when scanning for what moved the grade, and not
-   competing with the answer itself. */
+/* A quiet pill: useful when scanning for what moved the grade, and not
+   competing with the answer itself. Rendered as a separated chip so it never
+   runs into the label text beside it (e.g. "Condition" + marker). */
 .report__affects {
-  margin-left: var(--tg-space-1);
+  display: inline-block;
+  margin-left: var(--tg-space-2);
+  padding: 1px 6px;
+  border: 1px solid var(--tg-border);
+  border-radius: 999px;
   font-size: 0.66rem;
   color: var(--tg-text-muted);
   white-space: nowrap;

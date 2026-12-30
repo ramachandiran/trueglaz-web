@@ -116,6 +116,12 @@ export function AccountMenu() {
             <Link className="account__link" role="menuitem" to="/orders" onClick={() => setOpen(false)}>
               My orders
             </Link>
+            <Link className="account__link" role="menuitem" to="/vault" onClick={() => setOpen(false)}>
+              Gear Vault
+            </Link>
+            <Link className="account__link" role="menuitem" to="/wishlist" onClick={() => setOpen(false)}>
+              Wishlist
+            </Link>
             <Link className="account__link" role="menuitem" to="/how-it-works" onClick={() => setOpen(false)}>
               How it works
             </Link>

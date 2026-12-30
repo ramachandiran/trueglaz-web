@@ -1,16 +1,30 @@
 import { api, useApi } from '@trueglaz/core'
+import { isDemoMode } from '../state/demo'
 import './LegalPages.css'
 
 /**
  * Contact us (TG-222): how to reach TrueGlaz, nothing to fill in. Every detail
  * comes from Admin → Settings → Company, so it is edited in one place and
  * matches what is printed on every invoice.
+ *
+ * On the demo the Company profile is unset, so the legal identity would be blank
+ * -- misleading for a shop that takes money. In demo mode we therefore show
+ * clearly-marked placeholders for the Indian-commerce details a real operator
+ * must fill in (legal entity, registered address, GSTIN, grievance officer,
+ * jurisdiction) before launch; in production the real values from the Company
+ * profile show instead, and these placeholders never appear.
  */
 export function ContactPage() {
   const meta = useApi(() => api.meta(), [])
   const s = meta.data?.support
-  const company = s?.legalName ?? s?.name
-  const nothing = !meta.loading && !s?.email && !s?.phone && !s?.address
+  const demo = isDemoMode()
+  const ph = (v: string | null | undefined, placeholder: string) => v || (demo ? placeholder : null)
+  const company = ph(s?.legalName ?? s?.name, '[LEGAL ENTITY NAME — set in Admin → Company]')
+  const address = ph(s?.address, '[Registered address — set in Admin → Company]')
+  const gstin = ph(s?.gstin, '[GSTIN — set before launch]')
+  const grievance = ph(s?.grievanceOfficerName, '[Grievance Officer name — set before launch]')
+  const jurisdiction = demo ? '[Courts of CITY, India — set before launch]' : null
+  const nothing = !meta.loading && !demo && !s?.email && !s?.phone && !s?.address
 
   return (
     <article className="legal">
@@ -37,29 +51,30 @@ export function ContactPage() {
             <strong className="reach__value">{s.phone}</strong>
           </div>
         )}
-        {s?.grievanceOfficerName && (
+        {grievance && (
           <div className="tg-card reach__card">
             <span className="reach__label">Grievance Officer</span>
-            <strong className="reach__value">{s.grievanceOfficerName}</strong>
-            {s.grievanceOfficerTitle && <span className="tg-muted">{s.grievanceOfficerTitle}</span>}
-            {s.email && <span className="tg-muted">{s.email}</span>}
+            <strong className="reach__value">{grievance}</strong>
+            {s?.grievanceOfficerTitle && <span className="tg-muted">{s.grievanceOfficerTitle}</span>}
+            {s?.email && <span className="tg-muted">{s.email}</span>}
           </div>
         )}
-        {s?.address && (
+        {address && (
           <div className="tg-card reach__card">
             <span className="reach__label">Registered address</span>
             <address className="reach__value reach__address">
               {company && <>{company}<br /></>}
-              {s.address}
+              {address}
             </address>
           </div>
         )}
-        {(company || s?.gstin || s?.website) && (
+        {(company || gstin || s?.website || jurisdiction) && (
           <div className="tg-card reach__card">
             <span className="reach__label">Company</span>
             <dl className="reach__facts">
               {company && <div><dt>Name</dt><dd>{company}</dd></div>}
-              {s?.gstin && <div><dt>GSTIN</dt><dd className="tg-mono">{s.gstin}</dd></div>}
+              {gstin && <div><dt>GSTIN</dt><dd className="tg-mono">{gstin}</dd></div>}
+              {jurisdiction && <div><dt>Jurisdiction</dt><dd>{jurisdiction}</dd></div>}
               {s?.website && <div><dt>Website</dt><dd>{s.website.replace(/^https?:\/\//, '')}</dd></div>}
             </dl>
           </div>

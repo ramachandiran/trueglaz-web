@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { api, LEGAL_VERSIONS, money, useApi, useGrades } from '@trueglaz/core'
 import { GradeBadge } from '../components/ui'
+import { isDemoMode } from '../state/demo'
 import './LegalPages.css'
 
 /** Bump whenever the wording changes, so people can see which version they read. */
@@ -23,7 +24,12 @@ export function TermsPage() {
     return Number.isFinite(v) && v > 0 ? v : fallback
   }
   const s = meta.data?.support
-  const company = s?.legalName ?? s?.name ?? 'TrueGlaz'
+  const demo = isDemoMode()
+  // On the demo the Company profile is unset; show clearly-marked placeholders for
+  // the legal identity a real operator must fill in before launch (bug #11).
+  const company = s?.legalName ?? s?.name ?? (demo ? '[LEGAL ENTITY NAME — set before launch]' : 'TrueGlaz')
+  const address = s?.address ?? (demo ? '[registered address — set before launch]' : null)
+  const gstin = s?.gstin ?? (demo ? '[GSTIN]' : null)
   const returnHours = meta.data?.returnWindowHours ?? n('return_window_hours', 24)
   const shipping = meta.data ? money(meta.data.shippingMinor) : money(n('shipping_flat_minor', 40000))
   const holdMinutes = n('reservation_timeout_minutes', 15)
@@ -50,6 +56,7 @@ export function TermsPage() {
           <li><a href="#selling">Part B: Consignment Terms (selling)</a></li>
           <li><a href="#general">Part C: General terms</a></li>
           <li><a href="#grievances">Grievances</a></li>
+          <li><a href="#law">Governing law and jurisdiction</a></li>
           <li><Link to="/refund-policy">Returns and refund policy</Link> (separate page)</li>
         </ol>
       </nav>
@@ -58,7 +65,7 @@ export function TermsPage() {
         <h2>Who we are</h2>
         <p>
           TrueGlaz is a marketplace for pre-owned camera gear, run by <strong>{company}</strong>
-          {s?.address ? <>, {s.address}</> : null}{s?.gstin ? <> (GSTIN <span className="tg-mono">{s.gstin}</span>)</> : null}.
+          {address ? <>, {address}</> : null}{gstin ? <> (GSTIN <span className="tg-mono">{gstin}</span>)</> : null}.
           Sellers consign their gear to us. We take custody of it, inspect and grade it, list it, and sell it to buyers on the
           seller's behalf. In these terms "we" and "us" mean TrueGlaz, "you" means the person using the site or app.
         </p>
@@ -77,7 +84,7 @@ export function TermsPage() {
         <h3>A2. What you are buying</h3>
         <ul>
           <li>Every item is pre-owned and has been inspected by a TrueGlaz technician before it is listed.</li>
-          <li>Each listing shows our grade, the defects we found and photographs of the actual unit, not stock images.</li>
+          <li>Each listing shows our grade and the defects we found. Photographs are of the actual unit; until a listing's own photographs have been added it shows a picture of the model, labelled "Not this unit".</li>
           <li>The grade is our honest assessment on the TrueGlaz grading scale below. Specifications come from the manufacturer's published data.</li>
           <li>Any remaining manufacturer warranty is stated on the listing. Otherwise items are sold as graded, with the return rights in A6.</li>
         </ul>
@@ -209,10 +216,18 @@ export function TermsPage() {
       <section id="grievances" className="legal__section">
         <h2>Grievances</h2>
         <p>
-          {s?.grievanceOfficerName ? <>Our Grievance Officer is <strong>{s.grievanceOfficerName}</strong>{s.grievanceOfficerTitle ? <>, {s.grievanceOfficerTitle}</> : null}. </> : null}If something has gone wrong, write to {email ?? 'our support team'}
+          {(s?.grievanceOfficerName ?? (demo ? '[Grievance Officer name — set before launch]' : null)) ? <>Our Grievance Officer is <strong>{s?.grievanceOfficerName ?? '[Grievance Officer name — set before launch]'}</strong>{s?.grievanceOfficerTitle ? <>, {s.grievanceOfficerTitle}</> : null}. </> : null}If something has gone wrong, write to {email ?? 'our support team'}
           {s?.phone ? <> or call {s.phone}</> : null}. Every way to
           reach us is on our <Link to="/contact">Contact us</Link> page. We acknowledge every complaint within 48 hours and aim to resolve it
           within one month of receiving it.
+        </p>
+      </section>
+
+      <section id="law" className="legal__section">
+        <h2>Governing law and jurisdiction</h2>
+        <p>
+          These terms are governed by the laws of India. Any dispute arising out of them is subject to the exclusive
+          jurisdiction of the courts at our registered office{demo ? ' ([CITY, STATE — set before launch])' : ''}, India.
         </p>
       </section>
     </article>

@@ -58,7 +58,7 @@ export function HowItWorksPage() {
           <h2>We inspect and grade it</h2>
           <ul>
             <li>25-point check for cameras, 27 for lenses</li>
-            <li>Every defect written down and photographed</li>
+            <li>Every defect written up in the condition report</li>
             <li>Graded A+ to D, priced from real sales</li>
           </ul>
           <div className="how__badges">
@@ -87,7 +87,7 @@ export function HowItWorksPage() {
             </li>
             <li className="is-grade">
               <strong>Read the condition report</strong>
-              <span>What our technician checked, what they found and photographs of every defect. This unit, not a stock picture.</span>
+              <span>What our technician checked and every defect they found, with photographs of the unit where we have them. Until a listing's own photos are added it shows a picture of the model, labelled "Not this unit".</span>
               <em className="how__tag">Graded by TrueGlaz, not the seller</em>
             </li>
             <li>
@@ -181,7 +181,7 @@ export function HowItWorksPage() {
               <li>Shutter count for cameras</li>
               <li>Serial checked against stolen-goods lists</li>
             </ul>
-            <p>Each defect is listed on the item with a photo, whatever the grade.</p>
+            <p>Each defect is listed in the item's condition report, whatever the grade.</p>
           </div>
         </div>
       </section>
