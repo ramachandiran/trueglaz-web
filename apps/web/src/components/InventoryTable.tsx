@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { STATE_LABELS, dateOnly, gradeStaffText, dateTime, money, type InventoryRow } from '@trueglaz/core'
 import { paymentFacts, captureProvenance } from './PaymentCapture'
+import { downloadCsv, rupees, ExportButton, type CsvCell } from './csv'
 import { GradeBadge, StateBadge } from './ui'
 import './InventoryTable.css'
 
@@ -60,6 +61,8 @@ export function InventoryTable({ rows }: { rows: InventoryRow[] }) {
             Clear {active} filter{active > 1 ? 's' : ''}
           </button>
         )}
+        <span className="stock__bar-spacer" />
+        <ExportButton shown={visible.length} total={rows.length} onExport={() => exportInventoryCsv(visible)} />
       </div>
 
       <div className="stock__scroll">
@@ -130,6 +133,20 @@ export function InventoryTable({ rows }: { rows: InventoryRow[] }) {
                   <td className="stock__num">{r.listingPriceMinor != null ? money(r.listingPriceMinor) : (r.askingAmountMinor != null ? <span className="tg-muted">{money(r.askingAmountMinor)} asked</span> : '—')}</td>
                   <td>{r.listingState ?? <span className="tg-muted">—</span>}</td>
                   <td>{r.orderState ?? <span className="tg-muted">—</span>}</td>
+                  <td>
+                    {r.payment?.state === 'captured' ? (
+                      <span className="stock__pay">
+                        <span className={`stock__pay-tag${r.payment.manuallyReconciled ? ' stock__pay-tag--manual' : ''}`}>
+                          {r.payment.manuallyReconciled ? 'By hand' : 'Gateway'}
+                        </span>
+                        {(r.payment.txnId || r.payment.gatewayRef) && (
+                          <span className="tg-mono stock__pay-ref">{r.payment.txnId ?? r.payment.gatewayRef}</span>
+                        )}
+                      </span>
+                    ) : (
+                      <span className="tg-muted">—</span>
+                    )}
+                  </td>
                   <td>{r.payoutState ?? <span className="tg-muted">—</span>}</td>
                   <td className="tg-muted stock__when">{dateOnly(r.updatedAt)}</td>
                 </tr>
@@ -285,7 +302,7 @@ function comesWith(r: InventoryRow): string {
 const itemName = (r: InventoryRow) =>
   r.modelName ?? r.modelFreeText ?? r.listingTitle ?? 'Unnamed unit'
 
-type SortKey = 'sku' | 'item' | 'category' | 'state' | 'grade' | 'seller' | 'bin' | 'price' | 'listing' | 'order' | 'payout' | 'updated'
+type SortKey = 'sku' | 'item' | 'category' | 'state' | 'grade' | 'seller' | 'bin' | 'price' | 'listing' | 'order' | 'payment' | 'payout' | 'updated'
 
 const COLUMNS: { key: SortKey; label: string; filter: boolean; optionLabel?: (v: string) => string }[] = [
   { key: 'sku', label: 'SKU', filter: false },
@@ -298,6 +315,7 @@ const COLUMNS: { key: SortKey; label: string; filter: boolean; optionLabel?: (v:
   { key: 'price', label: 'Price', filter: false },
   { key: 'listing', label: 'Listing', filter: true },
   { key: 'order', label: 'Order', filter: true },
+  { key: 'payment', label: 'Payment', filter: true },
   { key: 'payout', label: 'Payout', filter: true },
   { key: 'updated', label: 'Updated', filter: false },
 ]
@@ -314,9 +332,47 @@ function valueOf(r: InventoryRow, key: string): string {
     case 'bin': return r.binCode ?? ''
     case 'listing': return r.listingState ?? ''
     case 'order': return r.orderState ?? ''
+    case 'payment': return paymentLabel(r)
     case 'payout': return r.payoutState ?? ''
     default: return ''
   }
+}
+
+/** How a unit's payment shows in the Payment column and its filter. */
+function paymentLabel(r: InventoryRow): string {
+  const p = r.payment
+  if (!p || p.state !== 'captured') return ''
+  return p.manuallyReconciled ? 'Recorded by hand' : 'Gateway'
+}
+
+/**
+ * Export what is on screen (TG-430): the filtered, sorted units with their full
+ * payment capture — so reconciliation against the bank statement happens in a
+ * sheet, not by opening each unit's dossier one at a time. Only non-sensitive
+ * gateway fields, the same ones already shown; card numbers never leave the API.
+ */
+function exportInventoryCsv(rows: InventoryRow[]) {
+  const head = [
+    'SKU', 'Item', 'Brand', 'Type', 'State', 'Grade', 'Seller', 'Bin',
+    'Price (₹)', 'Listing', 'Order', 'Order state',
+    'Payment', 'Payment state', 'Method', 'Reference', 'Gateway txn ID', 'Bank RRN',
+    'Auth code', 'Gateway response', 'Amount captured (₹)', 'Captured at', 'Recorded by hand by',
+    'Payout state', 'Payout amount (₹)', 'Updated',
+  ]
+  const body: CsvCell[][] = rows.map((r) => {
+    const p = r.payment
+    const captured = p?.state === 'captured'
+    return [
+      r.internalSku, itemName(r), r.brandName, r.categoryName, r.currentState,
+      r.assignedGradeCode ?? r.declaredGradeCode, r.sellerName, r.binCode,
+      rupees(r.listingPriceMinor ?? r.askingAmountMinor), r.listingState, r.orderNumber, r.orderState,
+      paymentLabel(r) || (p ? p.state : ''), p?.state, p?.method, p?.gatewayRef, p?.txnId, p?.rrn,
+      p?.authCode, p?.responseText ?? p?.responseCode, captured ? rupees(p?.amountMinor) : '',
+      p?.capturedAt ? dateTime(p.capturedAt) : '', p?.manuallyReconciled ? (p.reconciledByName ?? 'yes') : '',
+      r.payoutState, rupees(r.payoutNetMinor), dateOnly(r.updatedAt),
+    ]
+  })
+  downloadCsv('inventory', head, body)
 }
 
 function compare(a: InventoryRow, b: InventoryRow, key: SortKey): number {
