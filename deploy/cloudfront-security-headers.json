@@ -1,6 +1,6 @@
 {
   "Name": "trueglaz-web-security-headers",
-  "Comment": "Security headers for the TrueGlaz web SPA served through CloudFront (demo.trueglaz.com). The API sets its own headers; this covers the static S3/CloudFront responses, which otherwise carry none.",
+  "Comment": "Security headers for the TrueGlaz web SPA (demo.trueglaz.com).",
   "SecurityHeadersConfig": {
     "StrictTransportSecurity": {
       "Override": true,
