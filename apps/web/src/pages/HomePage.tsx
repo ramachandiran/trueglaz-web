@@ -347,7 +347,7 @@ function greeting(): string {
  * Empty data never shows an empty box: every tile has a fallback or is left out.
  */
 function Me({ b, vault }: { b: BuyerHome | null; vault: VaultItem[] | null }) {
-  const onTheWay = b?.stats.inProgress ?? 0
+  const onTheWay = b?.stats.onTheWay ?? 0
   const ask = b?.asks.find((a) => (a.matchCount ?? 0) > 0) ?? null
   const items = vault ?? []
   const insured = items.filter((i) => i.policy).length

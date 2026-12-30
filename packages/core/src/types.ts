@@ -2158,7 +2158,7 @@ export interface BuyerHome {
   actions: BuyerAction[]
   orders: BuyerOrder[]
   asks: BuyerAsk[]
-  stats: { inProgress: number; bought: number; spentMinor: number; openAsks: number }
+  stats: { inProgress: number; onTheWay: number; bought: number; spentMinor: number; openAsks: number }
   returnWindowHours: number
 }
 
