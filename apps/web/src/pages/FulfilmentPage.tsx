@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { rowOpen } from '../components/rowOpen'
 import { GradeBadge } from '../components/ui'
-import { api, ApiError, CANCEL_REASONS, dateOnly, dateTime, isAdmin, money, STAFF_CANCEL_REASONS, useApi, useSession, type CancelRequest, type StaffCancelRow, type StaffOrderLine } from '@trueglaz/core'
+import { api, ApiError, CANCEL_REASONS, dateOnly, dateTime, isAdmin, money, STAFF_CANCEL_REASONS, useApi, useSession, type CancelRequest, type PaymentCapture, type StaffCancelRow, type StaffOrderLine } from '@trueglaz/core'
+import { paymentFacts, captureProvenance } from '../components/PaymentCapture'
 import { QueueScreen } from '../components/QueueScreen'
 import { useQueryState } from '../components/useQueryState'
 import { useSort, SortTh } from '../components/useSort'
@@ -53,6 +54,7 @@ const todayIST = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/
 type Dialog =
   | { kind: 'staff-cancel'; line: StaffOrderLine }
   | { kind: 'dispatch'; line: StaffOrderLine }
+  | { kind: 'record-payment'; line: StaffOrderLine }
   | { kind: 'deliver'; line: StaffOrderLine }
   | { kind: 'tracking'; line: StaffOrderLine }
   | { kind: 'close'; line: StaffOrderLine }
@@ -276,7 +278,8 @@ export function FulfilmentPage() {
         )}
       </QueueScreen>
 
-      {dialog?.kind === 'dispatch' && <DispatchDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
+      {dialog?.kind === 'dispatch' && <DispatchDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} onRecordPayment={() => setDialog({ kind: 'record-payment', line: dialog.line })} />}
+      {dialog?.kind === 'record-payment' && <RecordPaymentDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
       {dialog?.kind === 'deliver' && <DeliverDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
       {dialog?.kind === 'tracking' && <TrackingDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
       {dialog?.kind === 'close' && <CloseDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
@@ -476,7 +479,26 @@ function useSubmit(onDone: () => void) {
   return { busy, error, setError, run }
 }
 
-function DispatchDialog({ line, onClose, onDone }: { line: StaffOrderLine; onClose: () => void; onDone: () => void }) {
+function PaymentBlock({ p }: { p: PaymentCapture }) {
+  const captured = p.state === 'captured'
+  const note = captureProvenance(p)
+  return (
+    <div className={`ful__pay${captured ? ' ful__pay--ok' : ''}`}>
+      <div className="ful__pay-head">
+        <span className="ful__pay-title">Payment</span>
+        <span className={`tg-badge${captured ? ' ful__pay-badge' : ''}`}>{captured ? '● Captured' : p.state}</span>
+      </div>
+      <dl className="ful__pay-facts">
+        {paymentFacts(p).map((f) => (
+          <div key={f.k}><dt>{f.k}</dt><dd className={f.mono ? 'tg-mono' : undefined}>{f.v}</dd></div>
+        ))}
+      </dl>
+      {note && <p className="ful__pay-note">{note}</p>}
+    </div>
+  )
+}
+
+function DispatchDialog({ line, onClose, onDone, onRecordPayment }: { line: StaffOrderLine; onClose: () => void; onDone: () => void; onRecordPayment: () => void }) {
   const [courier, setCourier] = useState('bluedart')
   const [other, setOther] = useState('')
   const [tracking, setTracking] = useState('')
@@ -484,6 +506,8 @@ function DispatchDialog({ line, onClose, onDone }: { line: StaffOrderLine; onClo
   const [on, setOn] = useState(todayIST())
   const [notes, setNotes] = useState('')
   const s = useSubmit(onDone)
+  const admin = isAdmin(useSession().session)
+  const paid = line.payment?.state === 'captured'
   const code = courier === 'other' ? other.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') : courier
   const rupees = Number(cost)
   const valid = code.length >= 2 && cost.trim() !== '' && Number.isFinite(rupees) && rupees >= 0
@@ -491,8 +515,10 @@ function DispatchDialog({ line, onClose, onDone }: { line: StaffOrderLine; onClo
   return (
     <ConfirmDialog
       open title={`Dispatch ${line.title?.split('·')[0].trim() ?? 'item'}`} confirmLabel="Dispatch" busy={s.busy}
+      confirmDisabled={!paid}
       onCancel={onClose}
       onConfirm={() => {
+        if (!paid) { s.setError('Record the payment against this order before dispatching.'); return }
         if (!valid) { s.setError('Choose the courier and enter what it cost.'); return }
         s.run(() => api.dispatchLine(line.id, {
           courierCode: code, trackingNumber: tracking.trim() || null, courierCostMinor: Math.round(rupees * 100),
@@ -501,6 +527,16 @@ function DispatchDialog({ line, onClose, onDone }: { line: StaffOrderLine; onClo
       }}
     >
       <p className="tg-muted">Order {line.orderNumber} · to {line.buyerName ?? 'the buyer'}. The buyer is told the courier and tracking number; the cost and note stay with staff.</p>
+      {line.payment
+        ? <PaymentBlock p={line.payment} />
+        : (
+          <div className="ful__pay ful__pay--none" role="note">
+            <p><strong>No captured payment is mapped to this order.</strong> It can’t be dispatched until a payment is recorded against it.</p>
+            {admin
+              ? <button type="button" className="tg-button tg-button--primary" onClick={onRecordPayment}>Record payment…</button>
+              : <p className="tg-muted">An admin can record the payment after confirming the bank statement.</p>}
+          </div>
+        )}
       <div className="ful__form">
         <label className="ful__field">
           <span>Courier</span>
@@ -527,6 +563,90 @@ function DispatchDialog({ line, onClose, onDone }: { line: StaffOrderLine; onClo
           <textarea className="tg-input" rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Packaging, insurance, anything the next person should know" />
         </label>
       </div>
+      {s.error && <p className="ops__error" role="alert">{s.error}</p>}
+    </ConfirmDialog>
+  )
+}
+
+const PAY_METHODS = ['IMPS', 'NEFT', 'RTGS', 'UPI', 'card', 'netbanking'] as const
+const PAY_SOURCES: Array<{ value: string; label: string }> = [
+  { value: 'bank_transfer', label: 'Bank transfer' },
+  { value: 'icici', label: 'ICICI gateway (confirmed in dashboard)' },
+  { value: 'other', label: 'Other' },
+]
+
+/**
+ * Record a payment by hand (admin): for an order the gateway never auto-captured
+ * — a direct bank transfer, or a gateway callback that never arrived. The amount
+ * must match the order total, and it can only be saved once the operator confirms
+ * they matched it on the bank statement. Posts to the admin pay endpoint, which
+ * records a captured payment mapped to the order and holds the money in escrow.
+ */
+function RecordPaymentDialog({ line, onClose, onDone }: { line: StaffOrderLine; onClose: () => void; onDone: () => void }) {
+  const total = line.orderTotalMinor ?? null
+  const [amount, setAmount] = useState(total != null ? String(total / 100) : '')
+  const [method, setMethod] = useState<string>('IMPS')
+  const [source, setSource] = useState<string>('bank_transfer')
+  const [reference, setReference] = useState('')
+  const [fee, setFee] = useState('')
+  const [confirmed, setConfirmed] = useState(false)
+  const s = useSubmit(onDone)
+
+  const rupees = Number(amount)
+  const amountMatches = total != null && Number.isFinite(rupees) && Math.round(rupees * 100) === total
+  const feeNum = fee.trim() === '' ? null : Number(fee)
+  const feeOk = feeNum == null || (Number.isFinite(feeNum) && feeNum >= 0)
+  const valid = reference.trim().length >= 4 && amountMatches && feeOk && confirmed
+
+  return (
+    <ConfirmDialog
+      open title={`Record payment — Order ${line.orderNumber ?? ''}`.trim()} confirmLabel="Record payment" busy={s.busy}
+      confirmDisabled={!valid}
+      onCancel={onClose}
+      onConfirm={() => {
+        if (!amountMatches) { s.setError('The amount must equal the order total.'); return }
+        if (reference.trim().length < 4) { s.setError('Enter the transaction / UTR reference.'); return }
+        if (!confirmed) { s.setError('Confirm you have matched this on the bank statement.'); return }
+        const ref = reference.trim()
+        s.run(() => api.recordPayment(line.orderId, {
+          gateway: source,
+          gatewayRef: ref,
+          method,
+          idempotencyKey: `manual:${source}:${ref}`,
+          gatewayFeeMinor: feeNum != null ? Math.round(feeNum * 100) : null,
+        }))
+      }}
+    >
+      <p className="tg-muted">No gateway capture was received for this order. Enter the payment <strong>only after you have matched it on the bank statement</strong>. The amount must equal the order total.</p>
+      <div className="ful__form">
+        <label className="ful__field"><span>Amount received (₹)</span>
+          <input className="tg-input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} />
+          <em className={amountMatches || total == null ? 'tg-muted' : 'ful__pay-badge'} style={{ fontSize: 12 }}>
+            {total != null ? `Order total ${money(total)}${amountMatches ? ' · matches' : ' · must match'}` : 'Order total unknown'}
+          </em>
+        </label>
+        <label className="ful__field"><span>Payment method</span>
+          <select className="tg-select" value={method} onChange={(e) => setMethod(e.target.value)}>
+            {PAY_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
+          </select>
+        </label>
+        <label className="ful__field"><span>Source</span>
+          <select className="tg-select" value={source} onChange={(e) => setSource(e.target.value)}>
+            {PAY_SOURCES.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+          </select>
+        </label>
+        <label className="ful__field"><span>Transaction / UTR reference</span>
+          <input className="tg-input tg-mono" value={reference} maxLength={80} onChange={(e) => setReference(e.target.value)} />
+        </label>
+        <label className="ful__field"><span>Gateway / bank fee (₹) <em className="tg-muted">(optional)</em></span>
+          <input className="tg-input" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value.replace(/[^0-9.]/g, ''))} placeholder="e.g. 24" />
+        </label>
+      </div>
+      <label className="ful__confirm">
+        <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+        <span>I have verified this payment against the bank statement.
+          <em className="tg-muted"> Recording a payment marks the order paid, holds the money in escrow and lets it be dispatched.</em></span>
+      </label>
       {s.error && <p className="ops__error" role="alert">{s.error}</p>}
     </ConfirmDialog>
   )
@@ -732,7 +852,8 @@ export function FulfilmentRecordPage() {
         {active === 'shipments' && <UnitShipments itemId={l.consignmentItemId} />}
       </div>
 
-      {dialog?.kind === 'dispatch' && <DispatchDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
+      {dialog?.kind === 'dispatch' && <DispatchDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} onRecordPayment={() => setDialog({ kind: 'record-payment', line: dialog.line })} />}
+      {dialog?.kind === 'record-payment' && <RecordPaymentDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
       {dialog?.kind === 'deliver' && <DeliverDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
       {dialog?.kind === 'tracking' && <TrackingDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}
       {dialog?.kind === 'close' && <CloseDialog line={dialog.line} onClose={() => setDialog(null)} onDone={finished} />}

@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { STATE_LABELS, dateOnly, gradeStaffText, dateTime, money, type InventoryRow } from '@trueglaz/core'
+import { paymentFacts, captureProvenance } from './PaymentCapture'
 import { GradeBadge, StateBadge } from './ui'
 import './InventoryTable.css'
 
@@ -228,6 +229,14 @@ function ItemDossier({ row: r, onClose }: { row: InventoryRow; onClose: () => vo
           <Fact k="Payout amount" v={r.payoutNetMinor != null ? money(r.payoutNetMinor) : null} />
           <Fact k="Paid at" v={r.payoutPaidAt ? dateTime(r.payoutPaidAt) : null} />
         </Group>
+
+        {r.payment && (
+          <Group title="Payment capture">
+            <Fact k="Status" v={r.payment.state === 'captured' ? 'Captured' : r.payment.state} />
+            {paymentFacts(r.payment).map((f) => <Fact key={f.k} k={f.k} v={f.v} mono={f.mono} />)}
+            {captureProvenance(r.payment) && <Fact k="Reconciled" v={captureProvenance(r.payment)} wide />}
+          </Group>
+        )}
 
         <Group title="Dates">
           <Fact k="State" v={STATE_LABELS[r.currentState] ?? r.currentState} />

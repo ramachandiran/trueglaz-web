@@ -75,3 +75,18 @@ dialog.confirm:has(.ful__form), dialog.confirm:has(.ret__review) { width: min(60
 .ret__bench-note > span { font-weight: 600; }
 .ret__bench-note .tg-input { width: 100%; height: 40px; min-width: 0; }
 .ret__bench-note .tg-input[aria-invalid="true"] { border-color: var(--tg-bad); }
+
+/* Payment capture block on the dispatch dialog, and the manual record-payment confirmation (TG). */
+.ful__pay { border: 1px solid var(--tg-border); border-radius: var(--tg-radius, 10px); padding: 12px 14px; margin: 4px 0 14px; background: var(--tg-surface-2, #faf8f0); }
+.ful__pay--ok { border-color: #bfe6cc; background: #f3fbf5; }
+.ful__pay--none { border-color: var(--tg-warn-border, #e6d6ad); background: var(--tg-warn-bg, #fdf6e3); display: grid; gap: 8px; }
+.ful__pay--none .tg-button { justify-self: start; }
+.ful__pay-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.ful__pay-title { font-weight: 600; font-size: 14px; }
+.ful__pay-badge { color: #0a7d3c; background: #e3f6e9; border-color: #bfe6cc; }
+.ful__pay-facts { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13px; }
+.ful__pay-facts dt { color: var(--tg-muted); }
+.ful__pay-facts dd { margin: 0; }
+.ful__pay-note { margin: 10px 0 0; font-size: 12px; color: var(--tg-muted); }
+.ful__confirm { display: flex; gap: 10px; align-items: flex-start; border: 1.5px solid #bfe6cc; background: #eefbf2; border-radius: 10px; padding: 11px 13px; margin: 14px 0 2px; font-size: 13.5px; line-height: 1.4; }
+.ful__confirm input { margin-top: 2px; width: 17px; height: 17px; accent-color: #0a7d3c; }

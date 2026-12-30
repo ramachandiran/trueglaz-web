@@ -521,6 +521,40 @@ export interface Payment {
   capturedAt: string | null
 }
 
+/**
+ * A captured payment mapped to an order, as staff and admins see it: the money,
+ * the gateway's own capture details (txn id, bank RRN, auth code, response),
+ * and — for a payment an admin recorded by hand after matching the bank
+ * statement — who reconciled it and when. Non-sensitive fields only.
+ */
+export interface PaymentCapture {
+  state: string
+  gateway: string
+  gatewayRef: string
+  method: string | null
+  amountMinor: number
+  capturedAt: string | null
+  responseCode?: string | null
+  responseText?: string | null
+  txnId?: string | null
+  rrn?: string | null
+  authCode?: string | null
+  paymentMode?: string | null
+  paymentDateTime?: string | null
+  manuallyReconciled?: boolean
+  reconciledByName?: string | null
+  reconciledAt?: string | null
+}
+
+/** Record a payment by hand (admin): the gateway/bank reference confirmed on the statement. */
+export interface RecordPaymentInput {
+  gateway: string
+  gatewayRef: string
+  method?: string | null
+  idempotencyKey: string
+  gatewayFeeMinor?: number | null
+}
+
 export interface OrderDetail {
   order: Order
   lines: OrderLine[]
@@ -1248,6 +1282,10 @@ export interface InventoryRow {
   soldAt: string | null
   createdAt: string | null
   updatedAt: string | null
+
+  /** The captured payment behind the sale, with the gateway's capture details (admin). */
+  orderId?: string | null
+  payment?: PaymentCapture | null
 }
 
 /** A tax document: what the buyer paid, or what the seller was charged. */
@@ -1950,6 +1988,8 @@ export interface StaffOrderLine extends OrderLine {
   /** Where the parcel goes: the order's own snapshot (recipientName, line1, line2, city, state, pincode...). */
   deliveryAddress?: Record<string, unknown>
   buyerPhone?: string | null
+  /** The captured payment behind this order, shown before dispatch; null until paid. */
+  payment?: PaymentCapture | null
 }
 
 export interface DispatchInput {
