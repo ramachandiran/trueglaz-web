@@ -616,6 +616,13 @@ export function CheckoutPage() {
               <li><IconClock /> {windowText(hours)} after delivery to return it if it is not as described.</li>
             </ul>
 
+            <p className="co__muted co__legal">
+              By paying you agree to our{' '}
+              <a href="/terms" target="_blank" rel="noopener noreferrer">Terms</a> and{' '}
+              <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy policy</a>,
+              including the returns and refund policy.
+            </p>
+
             <div className="co__nav">
               <button type="button" className="co__back" onClick={() => go(hosted ? 'delivery' : 'payment')}>{hosted ? '← Back to delivery' : '← Back to payment'}</button>
               <button className="tg-button tg-button--primary co__next co__pay" disabled={busy || left === 0} onClick={startPayment}>
