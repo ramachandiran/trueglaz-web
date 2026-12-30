@@ -33,7 +33,16 @@ export function ProfilePage() {
   const requests = useApi(() => (session ? api.mySellerRequests() : Promise.resolve([])), [session?.userId])
   const showPan = (pan.data?.status ?? 'none') !== 'none' || (kyc.data?.status ?? 'not_started') !== 'not_started'
   const { hash } = useLocation()
-  const key = hash.slice(1) as SectionKey
+  // Friendly/legacy deep links map to the real section keys, so /profile#payments
+  // and /profile#data land on the right place instead of falling back to the
+  // overview (TG P2 #13).
+  const HASH_ALIASES: Record<string, SectionKey> = {
+    payments: 'bank', payouts: 'bank', payout: 'bank',
+    data: 'your-data', 'my-data': 'your-data',
+    notifications_settings: 'notification-choices', 'notification-settings': 'notification-choices',
+  }
+  const raw = hash.slice(1)
+  const key = (HASH_ALIASES[raw] ?? raw) as SectionKey
   const active: SectionKey = SECTIONS.includes(key) ? key : 'overview'
   const top = useRef<HTMLDivElement>(null)
 
@@ -976,11 +985,16 @@ function describe(userAgent: string | null): string {
           : ua.includes('windows') ? 'Windows'
             : ua.includes('linux') ? 'Linux'
               : 'Unknown device'
-  const browser = ua.includes('edg/') ? 'Edge'
-    : ua.includes('chrome') ? 'Chrome'
-      : ua.includes('safari') ? 'Safari'
-        : ua.includes('firefox') ? 'Firefox'
-          : null
+  // On iOS every browser is Safari's engine and reports a distinct token
+  // (crios/fxios/edgios); plain 'chrome'/'safari' tests would otherwise label
+  // all of them wrong. Order matters: Chrome's UA also contains 'safari', and
+  // Edge's contains 'chrome' (TG P2 #18).
+  const browser = ua.includes('edgios') || ua.includes('edg/') ? 'Edge'
+    : ua.includes('crios') ? 'Chrome'
+      : ua.includes('fxios') || ua.includes('firefox') ? 'Firefox'
+        : ua.includes('chrome') ? 'Chrome'
+          : ua.includes('safari') ? 'Safari'
+            : null
   return browser ? `${browser} on ${os}` : os
 }
 

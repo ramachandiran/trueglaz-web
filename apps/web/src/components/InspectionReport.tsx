@@ -81,7 +81,7 @@ export function InspectionReport({
                   <div className="report__label">
                     <span>{a.label}</span>
                     {a.affectsGrade && (
-                      <span className="report__affects" title="This answer feeds the grade">grades</span>
+                      <span className="report__affects" title="This answer feeds the grade">Affects grade</span>
                     )}
                   </div>
                   <div className={`report__value${a.answerType === 'text' ? ' report__value--prose' : ''}${valueTone(a)}`}>
