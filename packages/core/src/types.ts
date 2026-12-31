@@ -1648,6 +1648,13 @@ export interface Meta {
   paymentGateway: string
   /** Whether an admin can refund through the gateway rather than in its dashboard. */
   gatewayRefunds: boolean
+  /**
+   * Whether buyers can check out. False on a soft launch where payments are
+   * disabled: the site is live for browsing and seller onboarding, but the buy
+   * call to action is hidden and the server refuses to open a payment.
+   * Absent on older servers; treat a missing value as open.
+   */
+  checkoutOpen?: boolean
   /** The platform's return window after delivery, in hours. */
   returnWindowHours: number
   /** How to reach us, from the company profile; for Help screens. */

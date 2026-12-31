@@ -375,6 +375,23 @@ export function CheckoutPage() {
   const shipping = order?.shippingMinor ?? meta.data?.shippingMinor ?? 40000
   const total = order?.totalMinor ?? d.listing.priceMinor + shipping
   const banks = methods.data?.banks ?? []
+  // Soft launch: payments are disabled server-side, so even a direct link to
+  // /checkout/:id must not offer to pay. The buy call to action is already
+  // hidden on the listing; this closes the back door.
+  if (meta.data?.checkoutOpen === false && step !== 'done') {
+    return (
+      <main className="co co--handover">
+        <section className="co__panel co__handover" role="status">
+          <h1 className="co__h">Buying isn’t open yet</h1>
+          <p className="co__lede">
+            TrueGlaz is live for browsing and for sellers to list their gear, but checkout hasn’t opened yet.
+            Save {title} to your wishlist and you’ll be ready the moment it does.
+          </p>
+          <p className="co__muted"><Link to={`/listings/${d.listing.id}`}>Back to the listing</Link> · <Link to="/">Keep browsing</Link></p>
+        </section>
+      </main>
+    )
+  }
   if (handOver) {
     return (
       <main className="co co--handover">
