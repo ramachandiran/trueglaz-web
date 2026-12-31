@@ -216,3 +216,14 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* Export sits at the right of the toolbar; Payment column badge (TG-430). */
+.stock__bar-spacer { flex: 1 1 auto; }
+.stock__pay { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.stock__pay-tag {
+  font-size: var(--tg-text-xs); font-weight: 600; line-height: 1;
+  padding: 2px 7px; border-radius: 999px;
+  color: #0a7d3c; background: #e3f6e9; border: 1px solid #bfe6cc;
+}
+.stock__pay-tag--manual { color: #8a5a00; background: #fdf1d6; border-color: #e6d6ad; }
+.stock__pay-ref { font-size: var(--tg-text-xs); color: var(--tg-text-muted); max-width: 11ch; overflow: hidden; text-overflow: ellipsis; }

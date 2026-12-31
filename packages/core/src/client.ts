@@ -12,7 +12,7 @@ import type {
   ShutterCheck, ShutterSupport, StaffBuyingRow, StaffSellingRow, StaffUserDetail, StaffUserRow, Technician,
   CourierCharge, MonthCount, NewCourierCharge, Statement,
   VaultItem, AddGearInput, InsuranceRequest, InsuranceQueueRow, ListingSearchResult, InsuranceStart, InsuranceTerms, InsuranceDocument, PanView, PanPhoto, StaffPanView, PriceCutView, QuoteRequestInput, AddPolicyInput, InsuranceDeskDetail, NotificationSettings, DigilockerResult, StaffPayoutAccount,
-  OrderLineEvent, ReturnEvidence, StaffOrderLine, DispatchInput, TeamView, TeamGrantResult, CancelRequest, StaffCancelRow, StaffCancelReason, HeldUnit, CancelDecision,
+  OrderLineEvent, ReturnEvidence, StaffOrderLine, DispatchInput, Payment, RecordPaymentInput, TeamView, TeamGrantResult, CancelRequest, StaffCancelRow, StaffCancelReason, HeldUnit, CancelDecision,
 } from './types'
 
 /**
@@ -936,6 +936,8 @@ export const api = {
   orderLines: (state?: string) =>
     get<StaffOrderLine[]>(`/order-lines${state ? `?state=${encodeURIComponent(state)}` : ''}`),
   dispatchLine: (id: string, body: DispatchInput) => post<OrderLine>(`/order-lines/${id}/dispatch`, body),
+  /** Admin: record a payment by hand after matching it on the bank statement (TG). */
+  recordPayment: (orderId: string, body: RecordPaymentInput) => post<Payment>(`/orders/${orderId}/pay`, body),
   updateTracking: (id: string, trackingNumber: string) => post<OrderLine>(`/order-lines/${id}/tracking`, { trackingNumber }),
   deliverLine: (id: string, body: { deliveredOn?: string | null; remarks?: string | null } = {}) =>
     post<OrderLine>(`/order-lines/${id}/deliver`, body),
