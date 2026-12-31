@@ -144,19 +144,29 @@ export function ListingDetailPage() {
           ) : d.listing.state === 'published' ? (
             <>
               <p className="buybox__stock">In stock — and there is only one.</p>
-              <button
-                className="tg-button buybox__cta"
-                onClick={() =>
-                  session
-                    ? nav(`/checkout/${d.listing.id}`)
-                    : nav('/sign-in', { state: { from: `/checkout/${d.listing.id}` } })
-                }
-              >
-                Buy this one
-              </button>
-              <p className="buybox__hold tg-muted">
-                Checkout holds it for 15 minutes so nobody buys it from under you.
-              </p>
+              {meta.data?.checkoutOpen === false ? (
+                // Soft launch: payments are disabled, so there is no buy button to
+                // dangle. Browsing and saving still work; buying opens later.
+                <p className="buybox__soon" role="status">
+                  Buying isn’t open yet — we’re still rolling out. Save it and you’ll be ready the moment checkout opens.
+                </p>
+              ) : (
+                <>
+                  <button
+                    className="tg-button buybox__cta"
+                    onClick={() =>
+                      session
+                        ? nav(`/checkout/${d.listing.id}`)
+                        : nav('/sign-in', { state: { from: `/checkout/${d.listing.id}` } })
+                    }
+                  >
+                    Buy this one
+                  </button>
+                  <p className="buybox__hold tg-muted">
+                    Checkout holds it for 15 minutes so nobody buys it from under you.
+                  </p>
+                </>
+              )}
               <WishlistButton key={`${d.listing.id}:${session?.userId ?? ''}`} listingId={d.listing.id} saved={!!d.saved} />
             </>
           ) : fromOrder ? null : (
